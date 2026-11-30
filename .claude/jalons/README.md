@@ -23,3 +23,4 @@ Le lot 10 et T-112 sont hors du périmètre de lancement (décision du 2026-11-0
 | [Lot 9, API publique (T-105 à T-114)](2026-11-lot-9-api.md) | 8 novembre 2026 | clos |
 | [Chantier : audit d'avant-lancement et relectures de sécurité (8 novembre)](2026-11-relectures-8-novembre.md) | 8 novembre 2026 | clos |
 | [Chantier : correctifs décidés le 9 novembre (A1 à E)](2026-11-correctifs-9-novembre.md) | 9 novembre 2026 en cours | en cours |
+| [Chantier : identité numérique (logo, couleurs, kit)](2026-11-identite-numerique.md) | 30 novembre 2026 en cours | en cours |
