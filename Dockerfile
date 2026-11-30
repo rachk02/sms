@@ -11,6 +11,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     DJANGO_SETTINGS_MODULE=config.settings.prod
 
+# Résolveur DNS borné (décision A10) : getaddrinfo n'a pas de délai en Python,
+# et l'échéance d'une livraison de webhook ne couvre pas la résolution du nom.
+# La glibc lit RES_OPTIONS au lancement du processus et l'ajoute aux options de
+# resolv.conf, que le moteur de conteneurs réécrit : deux secondes par essai,
+# deux essais. Vaut pour le service web et pour les workers, quel que soit
+# l'orchestrateur qui lance l'image.
+ENV RES_OPTIONS="timeout:2 attempts:2"
+
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./

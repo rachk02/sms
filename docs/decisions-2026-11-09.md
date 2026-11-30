@@ -156,6 +156,16 @@ Aucun commit en attente à l'ouverture de la journée.
   configuration de production.
 - **A10. Résolveur DNS des workers** : `timeout:2` et `attempts:2` dans
   Docker Compose. Registre : relecture de l'API publique, résolution DNS.
+  Appliqué le 30 novembre, dans le `Dockerfile` plutôt que dans Docker
+  Compose : le `docker-compose.yml` du dépôt ne lance que les services d'appui
+  du poste de développement, aucun worker, et le fichier de production n'existe
+  pas encore. `ENV RES_OPTIONS="timeout:2 attempts:2"` : la glibc de l'image le
+  lit au lancement de chaque processus et l'ajoute aux options de
+  `resolv.conf`, que le moteur de conteneurs réécrit. Le réglage suit l'image,
+  donc vaut pour le web et pour tous les workers, quel que soit l'orchestrateur.
+  Test : `tests/test_image.py`. Les valeurs par défaut de la glibc sont cinq
+  secondes et deux essais. Le poste de développement (workers lancés sur
+  l'hôte) n'est pas concerné.
 - **A11. Acceptés** : le temps de réponse d'une clé au préfixe inconnu ;
   l'apostrophe sur un numéro saisi comme texte. Le port libre est remplacé par
   A5. Registre : relectures de l'API publique et des exports.
