@@ -103,6 +103,40 @@ Ce ne sont pas des choix faits, mais des décisions qui manquent.
   qui s'en servent.
   Tranché le 9 novembre (B4), voir `decisions-2026-11-09.md`.
 
+## Relectures de sécurité E, 30 novembre 2026
+
+Quatre relectures en lecture seule : portail, campagnes, passerelle, registre
+de crédits. Les défauts certains sont corrigés avec leur test (voir
+`decisions-2026-11-09.md`, section E). Restent :
+
+- **Type de campagne choisi par le client** (à trancher) : l'écran et
+  `campagnes.services.creer` acceptent TRANSACTIONNEL et OTP sur la seule
+  déclaration du client. Une campagne ainsi déclarée échappe à la fenêtre
+  légale (`diffusion.hors_fenetre`, `diffusion.retenue`) et passe par les files
+  prioritaires, communes à tous les clients d'un opérateur. Aucun document ne
+  dit qui décide qu'une campagne est transactionnelle. Options : une
+  autorisation donnée au client par le back-office ; les campagnes de l'écran
+  toujours soumises à la fenêtre, seuls les envois unitaires de l'API
+  exemptés ; laisser ainsi, risque accepté. Non corrigé.
+- **Accusés Jasmin de niveau 1 en erreur** (à vérifier) :
+  `jasmin.interpreter_rappel` écarte tout rappel qui n'est pas de niveau 2. Si
+  le SMSC refuse le `submit_sm`, Jasmin n'enverrait que le rappel de niveau 1,
+  avec l'erreur ESME : le message resterait SOUMIS, passerait SANS_ACCUSE et
+  serait facturé au règlement à la livraison. Le comportement de Jasmin vient
+  de la mémoire du relecteur, pas des sources : à vérifier sur Jasmin 0.11
+  avant tout correctif, qui toucherait la corrélation des accusés.
+- **TRUNCATE sur le registre** (durcissement) : `docker/postgres/init/01-roles.sh`
+  et `02-backoffice.sh` donnent TRUNCATE aux rôles applicatif, worker et
+  back-office ; le déclencheur de `credits_registre` ne couvre que UPDATE et
+  DELETE, ligne par ligne. Aucun chemin applicatif ne s'en sert. Fermeture
+  possible : retirer TRUNCATE sur cette table à ces rôles, ou un déclencheur
+  `BEFORE TRUNCATE`. Touche aux rôles de la base : non fait.
+- **Connexion refusée comptée au sort inconnu** (risque restant) : toute
+  `OSError` à l'appel de Jasmin, même un refus de connexion où rien n'est
+  parti, laisse le marqueur de soumission ; le message finit en file au sort
+  inconnu, à vérifier à la main. Distinguer le refus de connexion du délai
+  dépassé changerait le chemin de soumission et de reprise : non fait.
+
 ## Relecture de sécurité de l'API publique, 8 novembre 2026
 
 Trois défauts certains y ont été relevés et se corrigent chacun par son commit

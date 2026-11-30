@@ -439,6 +439,21 @@ registre de crédits ; écrans du portail hors authentification. Un correctif
 dans une zone délicate porte ses tests de concurrence et de rejeu, et reste en
 local jusqu'à l'accord de l'utilisateur.
 
+Fait le 30 novembre, quatre relectures en lecture seule, chaque constat revu
+dans le code avant correction. Portail : valeur postée injectée dans une
+expression Alpine de `campagnes/nouvelle.html` (ffbd64b). Campagnes : un
+segment désactivé levait une erreur que ni l'écran (erreur 500) ni
+l'ordonnanceur (récurrence bloquée) n'attendaient (c0735b4). Passerelle : la
+passerelle gardée par le worker d'envoi restait tombée après un seul délai
+dépassé chez Jasmin (82326f4) ; le sort inconnu d'un message déjà en file
+levait une transition interdite (b25a58b). Registre de crédits, en local sur
+la branche `correctif-e-credits` : la réservation d'un envoi unitaire au sort
+inconnu était rendue (1ab5b2a) ; deux remboursements à la clôture simultanés
+remboursaient deux fois (ee01530). Écartés et consignés dans
+`a-confirmer.md` : type de campagne choisi par le client, accusés Jasmin de
+niveau 1 en erreur, TRUNCATE sur le registre, connexion refusée comptée au
+sort inconnu.
+
 ## Ordre de travail
 
 Documentation des décisions, puis A2, A3, A1, A4, la corrélation des accusés
