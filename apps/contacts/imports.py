@@ -35,6 +35,9 @@ from .models import Import, ImportRejet, ImportTransit, Liste
 
 PAQUET = 1000
 LIGNES_APERCU = 20
+# Décision B6 : 500 000 lignes au plus par fichier, lignes vides et ligne
+# d'entêtes non comptées. La borne de 1 Go décompressé (fichiers) est gardée.
+MAX_LIGNES = 500_000
 CHAMPS_FIXES = ("numero", "nom", "prenom", "ville")
 MAX_CHAMPS_PERSONNALISES = 10
 FILE_IMPORT = "import.contacts"
@@ -49,6 +52,14 @@ SYNONYMES = {
 
 class MappageInvalide(ValueError):
     pass
+
+
+class FichierTropLong(ValueError):
+    def __init__(self):
+        borne = f"{MAX_LIGNES:,}".replace(",", " ")
+        super().__init__(
+            f"Fichier trop long : {borne} lignes au plus. Découpez-le en plusieurs fichiers."
+        )
 
 
 def cle_entete(entete: str) -> str:
@@ -69,7 +80,8 @@ def _est_numero(valeur: str) -> bool:
 
 def deposer(*, client, flux, nom_origine: str) -> Import:
     """Dépose le fichier (type reconnu au contenu, 200 Mo au plus) et crée
-    l'import, en attente de son mappage. Lève FichierRefuse."""
+    l'import, en attente de son mappage. Lève FichierRefuse. Le nombre de
+    lignes (MAX_LIGNES) se contrôle au traitement, qui lit le fichier."""
     fichier = fichiers.deposer(
         client=client, famille=Fichier.Famille.IMPORT, flux=flux, nom_origine=nom_origine
     )
@@ -273,6 +285,8 @@ def traiter(import_id) -> Import:
             if not any(v.strip() for v in valeurs):
                 continue  # ligne vide : ni importée ni rejetée
             total += 1
+            if total > MAX_LIGNES:
+                raise FichierTropLong()
             brut = _valeur(valeurs, colonnes["numero"])
             try:
                 if not brut:
@@ -312,7 +326,7 @@ def traiter(import_id) -> Import:
                 _ecrire_paquet(import_, valides, rejets, total, rejetees)
                 valides, rejets = [], []
         _ecrire_paquet(import_, valides, rejets, total, rejetees)
-    except FichierIllisible as erreur:
+    except (FichierIllisible, FichierTropLong) as erreur:
         # Une moitié de fichier importée est pire qu'un échec franc.
         _vider(import_)
         Import.objects.filter(id=import_.id).update(

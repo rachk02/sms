@@ -192,3 +192,50 @@ def test_un_fichier_au_type_non_admis_est_refuse_a_son_contenu(client):
         imports.deposer(
             client=client, flux=io.BytesIO(b"%PDF-1.7 pas un import"), nom_origine="liste.csv"
         )
+
+
+def _classeur(lignes):
+    from openpyxl import Workbook
+
+    classeur = Workbook(write_only=True)
+    feuille = classeur.create_sheet()
+    for ligne in lignes:
+        feuille.append(ligne)
+    tampon = io.BytesIO()
+    classeur.save(tampon)
+    return tampon.getvalue()
+
+
+def _importer_au_format(client, format_, lignes):
+    if format_ == "csv":
+        contenu, nom = "".join(";".join(ligne) + "\n" for ligne in lignes).encode(), "c.csv"
+    else:
+        contenu, nom = _classeur(lignes), "c.xlsx"
+    import_ = imports.deposer(client=client, flux=io.BytesIO(contenu), nom_origine=nom)
+    imports.lancer(import_, imports.proposer_mappage(imports.apercu(import_)))
+    return imports.traiter(import_.id)
+
+
+@pytest.mark.parametrize("format_", ["csv", "xlsx"])
+def test_un_fichier_a_la_borne_de_lignes_s_importe(client, monkeypatch, format_):
+    # Décision B6, borne réduite pour le test : l'entête et les lignes vides
+    # ne comptent pas.
+    monkeypatch.setattr(imports, "MAX_LIGNES", 3)
+    lignes = [["numero", "nom"], ["70111111", "A"], ["", ""], ["70111112", "B"], ["70111113", "C"]]
+    fini = _importer_au_format(client, format_, lignes)
+    assert fini.etat == Import.Etat.TERMINE
+    assert (fini.lignes_total, fini.lignes_acceptees) == (3, 3)
+
+
+@pytest.mark.parametrize("format_", ["csv", "xlsx"])
+def test_un_fichier_au_dela_de_la_borne_de_lignes_echoue_sans_rien_integrer(
+    client, monkeypatch, format_
+):
+    monkeypatch.setattr(imports, "MAX_LIGNES", 3)
+    lignes = [["numero", "nom"]] + [[f"7011111{n}", "X"] for n in range(4)]
+    fini = _importer_au_format(client, format_, lignes)
+    assert fini.etat == Import.Etat.ECHOUE
+    assert fini.erreur == "Fichier trop long : 3 lignes au plus. Découpez-le en plusieurs fichiers."
+    assert not Contact.objects.filter(client=client).exists()
+    assert not ImportTransit.objects.filter(import_lie=fini).exists()
+    assert not ImportRejet.objects.filter(import_lie=fini).exists()

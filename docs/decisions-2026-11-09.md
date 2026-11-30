@@ -233,6 +233,16 @@ Aucun commit en attente à l'ouverture de la journée.
   couvre déjà douze mois. Registre : points ouverts, T-89.
 - **B6. Imports** : 500 000 lignes au plus ; la borne de 1 Go décompressé est
   gardée. Registre : relecture des exports et des imports.
+  Appliqué le 30 novembre, au traitement par le worker d'import
+  (`contacts/imports.py`, `MAX_LIGNES`), seul endroit où le fichier est lu en
+  entier : le dépôt ne lit que le début. La borne vaut pour les trois formats
+  (CSV, tableur, document), qui passent par la même boucle. Comptées : les
+  lignes de données non vides, comme `lignes_total` ; l'entête et les lignes
+  vides ne comptent pas. Au-delà, l'import échoue comme un fichier illisible :
+  rien n'est intégré, la table de transit et les rejets sont vidés, et le
+  client lit « Fichier trop long : 500 000 lignes au plus. Découpez-le en
+  plusieurs fichiers. » La page de dépôt annonce la borne. `DECOMPRESSE_MAX`
+  (1 Go) inchangé.
 
 ## C. Métier
 

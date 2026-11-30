@@ -1,9 +1,10 @@
 """Lecture en flux des fichiers d'import.
 
-Un fichier peut compter deux millions de lignes : il n'est jamais chargé en
-mémoire. Chaque lecteur rend les lignes une à une, avec leur numéro, sous la
-forme d'une liste de valeurs texte. Un fichier abîmé arrête la lecture sur une
-erreur qui nomme la ligne fautive, jamais sur un plantage.
+Un fichier peut compter des centaines de milliers de lignes (l'import en
+admet 500 000) : il n'est jamais chargé en mémoire. Chaque lecteur rend les
+lignes une à une, avec leur numéro, sous la forme d'une liste de valeurs texte.
+Un fichier abîmé arrête la lecture sur une erreur qui nomme la ligne fautive,
+jamais sur un plantage.
 
 - CSV : ligne à ligne, séparateur deviné sur le début du fichier, encodage
   UTF-8 (avec ou sans marque) ou, à défaut, Windows-1252, fréquent pour les
