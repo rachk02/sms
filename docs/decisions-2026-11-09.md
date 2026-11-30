@@ -225,6 +225,22 @@ Aucun commit en attente à l'ouverture de la journée.
   Le rôle applicatif perd ses droits sur `core_evenement_traite` si, et
   seulement si, le service web ne s'en sert pas ; dans une migration dédiée de
   `core`. Registre : points ouverts.
+  Préparé le 30 novembre sur la branche locale `correctif-b4`, non poussé
+  (accord de l'utilisateur attendu, zone voisine du cloisonnement). Recensement
+  des appelants de `traiter_une_fois`, seule porte de la table : `workers/accuses.py`
+  (quatre abonnements), `workers/webhook.py` (événements des clients, alertes de
+  l'exploitation) et `apps.core.bus.traiter_message`, appelé par aucun service ;
+  tous tournent dans des workers, avec `SMS_CONNEXION_PAR_DEFAUT=WORKER`, donc
+  sous le rôle worker. Aucune vue, aucun service appelé par le web, aucun écran
+  d'administration ne lit la table. Migration `core 0045` : retire SELECT,
+  INSERT, UPDATE et DELETE à tout rôle qui en a sur la table, n'en est pas le
+  propriétaire et ne contourne pas le cloisonnement (le rôle applicatif), sans
+  nommer de rôle ; worker et back-office gardent les leurs ; TRUNCATE, accordé
+  sur le poste de développement seul pour vider la base des tests, n'est pas
+  touché. Aucune politique de cloisonnement touchée. Test : sous le rôle
+  applicatif, lire la table ou appeler `traiter_une_fois` lève « permission
+  denied » ; deux tests qui l'appelaient sous ce rôle passent sous celui des
+  workers, comme en exploitation.
 - **B5. Rétention du journal** : douze mois consultables, puis purge par
   partition mensuelle des partitions de plus de douze mois pleins. La purge est
   construite mais **inactive tant que `JOURNAL_RETENTION_MOIS` n'est pas réglé
