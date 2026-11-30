@@ -48,6 +48,18 @@ def test_la_limite_garde_le_mois_entame_et_les_mois_pleins_regles(maintenant, mo
     assert services.limite_de_retention(mois, maintenant) == limite
 
 
+def test_sans_identifiants_du_proprietaire_rien_n_est_efface(settings, caplog):
+    # L'ordonnanceur tourne sous le rôle worker : en production, la connexion du
+    # propriétaire peut lui manquer. La purge le dit et n'efface rien.
+    settings.DATABASES = {
+        alias: reglages for alias, reglages in settings.DATABASES.items() if alias != "proprietaire"
+    }
+    settings.JOURNAL_RETENTION_MOIS = "12"
+    with caplog.at_level(logging.ERROR):
+        assert services.purger_partitions_anciennes() == []
+    assert "POSTGRES_PROPRIETAIRE_USER" in caplog.text
+
+
 def test_seules_les_partitions_au_nom_attendu_sont_lues():
     assert services._mois_de_partition("journal_message", "journal_message_2025_10") == date(
         2025, 10, 1

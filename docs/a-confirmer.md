@@ -70,6 +70,12 @@ Ce ne sont pas des choix faits, mais des décisions qui manquent.
 - **T-89, clôture** : la durée de rétention du journal des messages, laissée à
   trancher depuis le lot 6.
   Tranché le 9 novembre (B5), voir `decisions-2026-11-09.md`.
+  Purge construite et inactive le 30 novembre. Pour l'activer : régler
+  `JOURNAL_RETENTION_MOIS` (douze au moins, après validation juridique) et
+  fournir les identifiants du propriétaire à l'ordonnanceur.
+- **D2, vitesse des tests** : reporté le 30 novembre faute de Docker. La
+  conversion des fichiers en transaction simple se mesure avant et après, et
+  se vérifie, sur une base locale.
 - **T-110, documentation** : le troisième critère (un intégrateur réussit un
   premier envoi en bac à sable sans poser de question) se vérifie avec une
   personne qui ne connaît pas le projet.

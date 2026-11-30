@@ -199,13 +199,22 @@ def purger_partitions_anciennes(maintenant: datetime | None = None) -> list[str]
     Inactive tant que `JOURNAL_RETENTION_MOIS` n'est pas posé : rien n'est
     effacé. Une valeur illisible ou sous douze mois n'efface rien non plus et
     l'écrit au journal applicatif. Passe par la connexion du propriétaire,
-    seul à pouvoir supprimer une partition. Renvoie les partitions effacées."""
+    seul à pouvoir supprimer une partition ; sans ses identifiants, rien n'est
+    effacé et l'erreur est journalisée. Renvoie les partitions effacées."""
     try:
         mois = retention_mois()
     except RetentionInvalide as erreur:
         journal.error("Purge du journal suspendue : %s", erreur)
         return []
     if mois is None:
+        return []
+    if "proprietaire" not in settings.DATABASES:
+        # Seul le propriétaire peut supprimer une partition ; ses identifiants
+        # ne sont fournis qu'aux processus qui en ont besoin (charte).
+        journal.error(
+            "Purge du journal suspendue : JOURNAL_RETENTION_MOIS est réglé, mais les "
+            "identifiants du propriétaire (POSTGRES_PROPRIETAIRE_USER) manquent à ce processus."
+        )
         return []
     limite = limite_de_retention(mois, maintenant)
     effacees = []

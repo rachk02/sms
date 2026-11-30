@@ -244,6 +244,12 @@ Aucun commit en attente à l'ouverture de la journée.
   entier écrit en chiffres ASCII ; un refus n'efface rien et s'écrit en erreur
   au journal applicatif. Une partition au nom inattendu est laissée en place.
   Les compteurs pré-agrégés (`journal_compteur`) ne sont pas touchés.
+  Relecture de la session responsable : l'ordonnanceur tourne sous le rôle
+  worker et n'a pas forcément la connexion du propriétaire. Sans elle, la purge
+  n'efface rien et écrit une erreur au journal applicatif. L'activation demande
+  donc deux réglages dans l'environnement de l'ordonnanceur :
+  `JOURNAL_RETENTION_MOIS` et les identifiants du propriétaire
+  (`POSTGRES_PROPRIETAIRE_USER`, `POSTGRES_PROPRIETAIRE_PASSWORD`).
 - **B6. Imports** : 500 000 lignes au plus ; la borne de 1 Go décompressé est
   gardée. Registre : relecture des exports et des imports.
   Appliqué le 30 novembre, au traitement par le worker d'import
@@ -420,6 +426,10 @@ poussé avec l'accord de l'utilisateur.
   (`tests/test_workers.py`, `apps/api/tests/test_rappels.py`,
   `apps/journal/tests/test_transitions.py`) et peuvent échouer de même sur un
   exécuteur chargé.
+  Reporté le 30 novembre faute de Docker : la décision exige de mesurer la
+  durée des tests avant et après chaque fichier converti, et de vérifier que
+  la conversion ne casse rien ; sans base locale, ni l'un ni l'autre n'est
+  possible. À reprendre quand l'utilisateur autorisera Docker.
 
 ## E. Relectures de sécurité restantes
 
