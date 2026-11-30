@@ -137,6 +137,11 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   `--appliquer` lancé aussitôt après peut lire un compte en retard et rejouer
   moins de messages. Il suffit de le relancer ; le rapport de la commande dit
   combien ont été lus. Constaté par la CI du lot 3, sur le test (C6-bis).
+  Correction du 30 novembre : la cause était fausse. Relu cinq secondes, le
+  compte restait à 0 : les messages rendus un à un par rejet ne revenaient
+  pas de façon fiable. C6-ter lit par un canal dédié, que le courtier vide
+  en rendant au rebut tout message non acquitté quand il se ferme ; la
+  remarque sur la relance ne vaut plus, sous réserve de la CI.
 - **Connexion refusée comptée au sort inconnu** (risque restant) : toute
   `OSError` à l'appel de Jasmin, même un refus de connexion où rien n'est
   parti, laisse le marqueur de soumission ; le message finit en file au sort
