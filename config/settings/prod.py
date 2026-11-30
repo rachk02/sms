@@ -11,6 +11,15 @@ WEBHOOKS_ADRESSES_PRIVEES = False
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True
+# Deux appels internes arrivent en http sur le réseau interne et ne suivent pas
+# les redirections : le rappel de Jasmin (un accusé redirigé serait perdu) et le
+# relevé des métriques. Chacun s'authentifie par un jeton (403 ou 401 sans lui).
+# Django cherche ces motifs dans le chemin sans son premier slash, avec search :
+# les motifs sont ancrés, pour qu'aucun autre chemin ne passe en clair.
+SECURE_REDIRECT_EXEMPT = [
+    r"^rappels/jasmin/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z",
+    r"^metriques\Z",
+]
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SESSION_COOKIE_SECURE = True

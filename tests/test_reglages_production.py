@@ -1,5 +1,6 @@
 """Réglages de production : aucune valeur du poste de développement par défaut."""
 
+import json
 import os
 import subprocess
 import sys
@@ -55,3 +56,61 @@ def test_la_production_refuse_de_demarrer_sur_une_valeur_de_developpement(variab
     sortie = _demarrer(**variables)
     assert sortie.returncode != 0
     assert "ImproperlyConfigured" in sortie.stderr
+
+
+SONDE_REDIRECTION = """
+import django; django.setup()
+import json
+from django.http import HttpResponse
+from django.middleware.security import SecurityMiddleware
+from django.test import RequestFactory
+
+middleware = SecurityMiddleware(lambda requete: HttpResponse("passe"))
+fabrique = RequestFactory(HTTP_HOST="sms.exemple.bf")
+chemins = json.loads(%r)
+resultats = {}
+for chemin in chemins:
+    requete = fabrique.post(chemin)
+    reponse = middleware(requete)
+    resultats[chemin] = [reponse.status_code, reponse.get("Location", "")]
+print(json.dumps(resultats))
+"""
+
+UUID = "0198f2a4-7c3b-7d10-9a52-3e1f4b6c8d90"
+
+
+def _statuts(chemins):
+    environnement = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "SMS_"))}
+    environnement |= ENV_WEB
+    sortie = subprocess.run(
+        [sys.executable, "-c", SONDE_REDIRECTION % json.dumps(chemins)],
+        capture_output=True,
+        text=True,
+        env=environnement,
+    )
+    assert sortie.returncode == 0, sortie.stderr
+    return {chemin: statut for chemin, (statut, _) in json.loads(sortie.stdout).items()}
+
+
+def test_les_deux_appels_internes_en_http_ne_sont_pas_rediriges_en_production():
+    chemins = [f"/rappels/jasmin/{UUID}", "/metriques"]
+    assert _statuts(chemins) == {chemin: 200 for chemin in chemins}
+
+
+def test_aucun_autre_chemin_n_est_exempte_de_la_redirection_vers_https():
+    chemins = [
+        "/",
+        "/connexion",
+        "/v1/messages",
+        "/admin/",
+        "/rappels/",
+        "/rappels/jasmin/",
+        "/rappels/jasmin/pas-un-identifiant",
+        f"/rappels/jasmin/{UUID}/suite",
+        f"/rappels/jasmin/{UUID}%0A",
+        f"/autre/rappels/jasmin/{UUID}",
+        "/metriques/suite",
+        "/metriques-autre",
+        "/x/metriques",
+    ]
+    assert _statuts(chemins) == {chemin: 301 for chemin in chemins}

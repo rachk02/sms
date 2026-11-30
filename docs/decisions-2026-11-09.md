@@ -104,6 +104,15 @@ Aucun commit en attente à l'ouverture de la journée.
   routes soient authentifiées (jeton, liste d'adresses). Si le rappel de
   Jasmin ne l'est pas, rien n'est exempté avant d'en reparler. Registre :
   relecture de la configuration de production.
+  Appliqué le 30 novembre : les deux routes sont authentifiées (jeton par
+  connecteur, 403 sans lui ; jeton Bearer pour les métriques, 401 sans lui).
+  Deux motifs ancrés dans `config/settings/prod.py`, car Django les cherche
+  avec `search` dans le chemin sans son premier slash : un motif non ancré
+  exempterait tout chemin qui le contient. Tests dans
+  `tests/test_reglages_production.py`, avec le vrai `SecurityMiddleware` sous
+  les réglages de production : les deux chemins passent en http, treize autres
+  (dont des chemins voisins) restent redirigés. À contrôler en production : le
+  mandataire inverse doit écraser `X-Forwarded-Proto`.
 - **A8. Politique de sécurité du contenu** en mode `Report-Only` en
   production dès maintenant ; elle devient bloquante à la refonte du
   frontend. Registre : relecture de la configuration de production.
