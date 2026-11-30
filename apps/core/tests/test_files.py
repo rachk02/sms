@@ -145,3 +145,60 @@ def test_un_message_toujours_en_echec_suit_les_paliers_puis_finit_au_rebut():
     assert ENTETE_PALIER not in rebut.headers
     assert rebut.message_id == "cle-1"
     assert rebut.body == b"notification"
+
+
+def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
+    """Décision C6 : à blanc, rien ne bouge ; avec appliquer, un message dont la
+    file d'origine est connue y retourne, compteur de tentatives remis à zéro ;
+    un message sans origine connue reste au rebut."""
+    from apps.core.files import ENTETE_REJEU, rejouer_rebut
+
+    topologie = _topologie()
+    origine = topologie.nom("webhooks.sortants")
+
+    async def scenario():
+        connexion = await bus.connecter()
+        async with connexion:
+            canal = await connexion.channel()
+            await declarer(canal, topologie)
+            try:
+                for corps, entetes in (
+                    (
+                        b"a-rejouer",
+                        {ENTETE_FILE: origine, ENTETE_TENTATIVE: 6, ENTETE_ERREUR: "503"},
+                    ),
+                    (b"orphelin", {ENTETE_FILE: "file-inconnue", ENTETE_TENTATIVE: 6}),
+                ):
+                    await canal.default_exchange.publish(
+                        aio_pika.Message(corps, headers=entetes, message_id=corps.decode()),
+                        routing_key=topologie.rebut,
+                    )
+                rebut = await canal.declare_queue(topologie.rebut, passive=True)
+                cible = await canal.declare_queue(origine, passive=True)
+
+                a_blanc = await rejouer_rebut(canal, topologie=topologie)
+                assert [(r.message_id, r.rejouable) for r in a_blanc] == [
+                    ("a-rejouer", True),
+                    ("orphelin", False),
+                ]
+                rebut = await canal.declare_queue(topologie.rebut, passive=True)
+                assert rebut.declaration_result.message_count == 2
+                assert await cible.get(fail=False) is None
+
+                rejoues = await rejouer_rebut(canal, appliquer=True, topologie=topologie)
+                assert sum(r.rejouable for r in rejoues) == 1
+                message = await _attendre(cible, 5)
+                assert message.body == b"a-rejouer"
+                assert ENTETE_TENTATIVE not in message.headers
+                assert message.headers[ENTETE_REJEU] == 1
+                assert message.headers[ENTETE_FILE] == origine
+                await message.ack()
+                reste = await _attendre(rebut, 5)
+                assert reste.body == b"orphelin"
+                await reste.reject(requeue=True)
+                rebut = await canal.declare_queue(topologie.rebut, passive=True)
+                assert rebut.declaration_result.message_count == 1
+            finally:
+                await _nettoyer(canal, topologie)
+
+    asyncio.run(scenario())

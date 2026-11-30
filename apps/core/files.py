@@ -10,7 +10,8 @@ de sa file d'origine et pour en-tête le palier atteint. Chaque palier est une
 file dotée d'une durée de vie, qui renvoie ses messages expirés vers l'échange
 par défaut : la clé de routage d'origine les ramène dans leur file. Après le
 dernier palier, un nouvel échec envoie le message dans `rebut`, que personne ne
-consomme et qu'un humain inspecte.
+consomme et qu'un humain inspecte. Une fois la cause réparée, `rejouer_rebut`
+(commande du même nom) renvoie ces messages dans leur file d'origine.
 """
 
 from dataclasses import dataclass, field
@@ -54,6 +55,8 @@ ENTETE_TENTATIVE = "sms-tentative"
 ENTETE_PALIER = "sms-palier"
 ENTETE_FILE = "sms-file-origine"
 ENTETE_ERREUR = "sms-erreur"
+# Nombre de fois qu'un message est sorti du rebut (décision C6).
+ENTETE_REJEU = "sms-rejeu"
 
 
 @dataclass(frozen=True)
@@ -157,3 +160,72 @@ async def echouer(
         destination = topologie.file_palier(tentative)
     await message.ack()
     return destination
+
+
+@dataclass(frozen=True)
+class Rejeu:
+    message_id: str | None
+    file_origine: str
+    erreur: str
+    # Vrai si le message est reparti (ou repartirait, à blanc) vers sa file.
+    rejouable: bool
+
+
+def files_d_origine(topologie: Topologie = TOPOLOGIE) -> set[str]:
+    """Les files dont un message peut venir : trafic et abonnements, rebut exclu."""
+    return {topologie.nom(base) for base in (*topologie.files, *ABONNEMENTS) if base != "rebut"}
+
+
+async def rejouer_rebut(
+    canal, *, appliquer: bool = False, topologie: Topologie = TOPOLOGIE, limite: int | None = None
+) -> list[Rejeu]:
+    """Renvoie les messages du rebut dans leur file d'origine (décision C6).
+
+    À blanc par défaut : les messages sont lus puis laissés au rebut, dans leur
+    ordre. Avec `appliquer`, chaque message dont la file d'origine est connue
+    y est republié par l'échange par défaut, son compteur de tentatives remis
+    à zéro (il reparcourt tous les paliers), puis retiré du rebut ; les autres
+    y restent. Le canal doit confirmer les publications (le défaut d'aio-pika).
+    Un consommateur rejoué traite par `traiter_une_fois` ou par un état déjà
+    atteint : un message rejoué deux fois n'a pas d'effet double.
+    """
+    file = await canal.declare_queue(topologie.rebut, durable=True)
+    nombre = file.declaration_result.message_count
+    if limite is not None:
+        nombre = min(nombre, limite)
+    connues = files_d_origine(topologie)
+    lus, rapport = [], []
+    try:
+        for _ in range(nombre):
+            message = await file.get(fail=False)
+            if message is None:
+                break
+            lus.append(message)
+            entetes = dict(message.headers or {})
+            origine = str(entetes.get(ENTETE_FILE, ""))
+            rejouable = origine in connues
+            rapport.append(
+                Rejeu(message.message_id, origine, str(entetes.get(ENTETE_ERREUR, "")), rejouable)
+            )
+            if not (appliquer and rejouable):
+                continue
+            for cle in (ENTETE_TENTATIVE, ENTETE_PALIER):
+                entetes.pop(cle, None)
+            entetes[ENTETE_REJEU] = int(entetes.get(ENTETE_REJEU, 0)) + 1
+            await canal.default_exchange.publish(
+                aio_pika.Message(
+                    message.body,
+                    headers=entetes,
+                    message_id=message.message_id,
+                    content_type=message.content_type,
+                    delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                ),
+                routing_key=origine,
+            )
+            await message.ack()
+            lus.pop()
+    finally:
+        # Ce qui reste lu sans être rejoué retourne au rebut.
+        for message in lus:
+            await message.reject(requeue=True)
+    return rapport

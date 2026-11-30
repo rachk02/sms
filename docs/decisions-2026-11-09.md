@@ -340,6 +340,17 @@ Aucun commit en attente à l'ouverture de la journée.
   rebut dans leur file d'origine ; à blanc par défaut, le vrai rejeu avec
   `--appliquer`. Le rejeu d'un accusé est déjà sans effet en double. Avec un
   test, après E.
+  Appliqué le 30 novembre : `manage.py rejouer_rebut [--appliquer]
+  [--limite N]`, sur `apps.core.files.rejouer_rebut`. À blanc, les messages
+  sont lus, listés (identifiant, file d'origine, dernière erreur) et rendus au
+  rebut. Avec `--appliquer`, un message dont la file d'origine (en-tête
+  `sms-file-origine`) est une file connue y est republié par l'échange par
+  défaut, ce qui vaut aussi pour les files abonnées au bus ; ses en-têtes de
+  tentative et de palier sont retirés, il reparcourt donc tous les paliers ;
+  l'en-tête `sms-rejeu` compte ses sorties du rebut ; il n'est retiré du rebut
+  qu'après la confirmation de la publication. Un message sans file d'origine
+  connue reste au rebut. Test contre le vrai RabbitMQ
+  (`apps/core/tests/test_files.py`).
 
 ## Corrélation des accusés quand Redis tombe
 
