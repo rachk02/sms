@@ -142,6 +142,9 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   pas de façon fiable. C6-ter lit par un canal dédié, que le courtier vide
   en rendant au rebut tout message non acquitté quand il se ferme ; la
   remarque sur la relance ne vaut plus, sous réserve de la CI.
+  Si l'acquittement d'un message republié ne passait pas, la fermeture du
+  canal le rendrait au rebut alors qu'il est déjà reparti : il serait rejoué
+  deux fois, ce que les consommateurs absorbent par `traiter_une_fois`.
 - **Connexion refusée comptée au sort inconnu** (risque restant) : toute
   `OSError` à l'appel de Jasmin, même un refus de connexion où rien n'est
   parti, laisse le marqueur de soumission ; le message finit en file au sort
