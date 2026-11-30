@@ -124,6 +124,9 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   unitaires et l'envoi de test d'une campagne (un message, au numéro du
   client) gardent la file prioritaire et l'exemption. Le type reste affiché à
   titre d'information.
+  Choix consigné, accordé par la session responsable : l'envoi de test reste
+  un envoi unitaire prioritaire, hors fenêtre, parce qu'il ne compte qu'un
+  message, adressé au numéro du client lui-même.
 - **Accusés Jasmin de niveau 1 en erreur** (à vérifier) :
   `jasmin.interpreter_rappel` écarte tout rappel qui n'est pas de niveau 2. Si
   le SMSC refuse le `submit_sm`, Jasmin n'enverrait que le rappel de niveau 1,
