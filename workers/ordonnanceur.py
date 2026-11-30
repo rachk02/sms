@@ -78,7 +78,7 @@ class Ordonnanceur(Worker):
     periode_partitions_s = 3_600.0
     periode_supervision_s = 15.0
     periode_sans_accuse_s = 60.0
-    periode_rapprochement_s = 86_400.0
+    periode_quotidienne_s = 86_400.0
     periode_paiements_s = 60.0
     periode_reprise_paiements_s = 900.0
 
@@ -101,7 +101,7 @@ class Ordonnanceur(Worker):
         from apps.campagnes.planification import planifier
         from apps.contacts.services import effacer_comptes_clos
         from apps.core import bus
-        from apps.credits.rapprochement import rapprocher
+        from apps.credits import rapprochement
         from apps.journal.services import creer_partitions_a_venir
         from apps.paiements.services import facturer_en_attente
         from apps.paiements.services import relancer as relancer_paiements
@@ -131,7 +131,7 @@ class Ordonnanceur(Worker):
                 # -inf : les deux tâches tournent dès le premier tour, quelle que soit
                 # l'origine arbitraire de time.monotonic().
                 derniere_partition = derniere_supervision = dernier_constat = float("-inf")
-                dernier_rapprochement = derniere_relance = derniere_reprise = float("-inf")
+                derniere_quotidienne = derniere_relance = derniere_reprise = float("-inf")
                 while not self.arret.is_set():
                     if time.monotonic() - derniere_partition >= self.periode_partitions_s:
                         await sync_to_async(creer_partitions_a_venir)()
@@ -150,11 +150,15 @@ class Ordonnanceur(Worker):
                         await sync_to_async(traiter_echeances)()
                         # Page publique d'état, poussée chaque minute (T-103).
                         await sync_to_async(publier_page_etat)()
+                        # Rapprochement du registre à 02 h 00, heure de
+                        # Ouagadougou, une fois par jour, même après un
+                        # redémarrage (décision C3).
+                        if await sync_to_async(rapprochement.est_du)():
+                            await sync_to_async(rapprochement.rapprocher)()
                         dernier_constat = time.monotonic()
-                    # Une fois par jour, et au démarrage : le rapprochement ne fait que
-                    # lire et alerter, le refaire après un redémarrage ne coûte rien.
-                    if time.monotonic() - dernier_rapprochement >= self.periode_rapprochement_s:
-                        await sync_to_async(rapprocher)()
+                    # Une fois par jour, et au démarrage : ces tâches ne font que
+                    # purger ou contrôler, les refaire après un redémarrage ne coûte rien.
+                    if time.monotonic() - derniere_quotidienne >= self.periode_quotidienne_s:
                         # Contacts des comptes clos depuis trente jours (T-89).
                         await sync_to_async(effacer_comptes_clos)()
                         # Compteurs des campagnes terminées contre le journal (T-91).
@@ -163,7 +167,7 @@ class Ordonnanceur(Worker):
                         await sync_to_async(purger_idempotence)()
                         # Messages du bac à sable de plus de trente jours (T-113).
                         await sync_to_async(purger_essais)()
-                        dernier_rapprochement = time.monotonic()
+                        derniere_quotidienne = time.monotonic()
                     # Paiements en attente revérifiés, rappel reçu ou non, puis
                     # expirés au-delà du délai (T-86).
                     if time.monotonic() - derniere_relance >= self.periode_paiements_s:

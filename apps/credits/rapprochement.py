@@ -11,14 +11,26 @@ toutes dans le même instantané, et une opération en cours (écriture au regis
 et mise à jour du cache dans la même transaction) n'y fait pas apparaître de
 faux écart. Appelé par l'ordonnanceur, sous le rôle worker, qui voit tous les
 clients.
+
+Heure fixe (décision C3) : une fois par jour à 02 h 00, heure de Ouagadougou.
+L'ordonnanceur demande `est_du()` chaque minute ; le passage est dû si aucun
+n'a eu lieu depuis la dernière échéance de 02 h 00. L'instant du dernier
+passage est celui que lit déjà la supervision (`CLE_DERNIER`) : un
+redémarrage dans la journée ne relance pas le rapprochement et ne répète
+donc pas ses alertes. Un ordonnanceur arrêté à 02 h 00 rattrape le passage
+manqué à son démarrage, une fois.
 """
 
 import json
 import logging
 import time
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from datetime import time as heure
+from zoneinfo import ZoneInfo
 
 from django.db import connection
+from django.utils import timezone
 
 from apps.core.evenements import publier
 
@@ -28,6 +40,8 @@ EVENEMENT = "credits.rapprochement.ecart"
 # Le dernier passage, lu par la supervision du back-office (T-104) : le web ne
 # relance pas la requête, il lit ce que le worker a constaté.
 CLE_DERNIER = "sms:rapprochement:dernier"
+FUSEAU = ZoneInfo("Africa/Ouagadougou")
+HEURE = heure(2, 0)
 
 ECARTS = """
 WITH registre AS (
@@ -123,6 +137,22 @@ def rapprocher() -> list[Ecart]:
         ),
     )
     return trouves
+
+
+def echeance(maintenant: datetime | None = None) -> datetime:
+    """La dernière échéance de 02 h 00, heure de Ouagadougou, atteinte à
+    `maintenant`."""
+    local = (maintenant or timezone.now()).astimezone(FUSEAU)
+    du_jour = datetime.combine(local.date(), HEURE, tzinfo=FUSEAU)
+    return du_jour if local >= du_jour else du_jour - timedelta(days=1)
+
+
+def est_du(maintenant: datetime | None = None) -> bool:
+    """Vrai si aucun rapprochement n'a eu lieu depuis la dernière échéance."""
+    precedent = dernier()
+    if precedent is None:
+        return True
+    return precedent["le"] < echeance(maintenant).timestamp()
 
 
 def dernier() -> dict | None:

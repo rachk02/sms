@@ -431,6 +431,8 @@ alerte par courriel aux agents d'exploitation.
 - Le rapprochement tourne toutes les vingt-quatre heures depuis le démarrage de
   l'ordonnanceur, pas à heure fixe ; un redémarrage le relance et peut répéter
   une alerte. Justification non écrite.
+  Appliqué le 30 novembre (C3) : 02 h 00, heure de Ouagadougou, sans
+  répétition après un redémarrage.
 - L'alerte est une ligne d'erreur et un événement ; son destinataire relève du
   module des notifications. Justification : ce module n'est pas encore écrit.
 

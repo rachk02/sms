@@ -276,6 +276,18 @@ Aucun commit en attente à l'ouverture de la journée.
 - **C3. T-80, rapprochement à heure fixe** : une fois par jour à 02 h 00,
   heure de Ouagadougou, sans répéter l'alerte après un redémarrage.
   Registre : T-80.
+  Appliqué le 30 novembre. `credits.rapprochement.est_du` : le passage est dû
+  si aucun n'a eu lieu depuis la dernière échéance de 02 h 00 (fuseau
+  `Africa/Ouagadougou`). L'ordonnanceur le demande chaque minute. L'instant du
+  dernier passage est celui que la supervision lit déjà dans Redis
+  (`sms:rapprochement:dernier`) : un redémarrage dans la journée ne relance
+  rien, donc ne répète aucune alerte. Choix faits en appliquant, par
+  délégation de l'utilisateur du 30 novembre : un ordonnanceur arrêté à 02 h 00
+  rattrape le passage manqué à son démarrage, une fois, plutôt que de sauter
+  un jour ; si la clé Redis est perdue (Redis vidé), le passage repart une
+  fois au démarrage. Les autres tâches quotidiennes (effacement des comptes
+  clos, contrôle des campagnes terminées, purges) gardent leur rythme de
+  vingt-quatre heures depuis le démarrage : elles ne lèvent pas d'alerte.
 - **C4. Alertes vers les agents** : l'alerte critique de fraude et l'écart du
   rapprochement partent par courriel aux agents d'exploitation actifs, par un
   consommateur d'événements placé dans la couche que la charte permet.
