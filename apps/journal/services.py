@@ -670,13 +670,29 @@ def _sort_inconnu(message, passerelle, source) -> Message:
         passerelle.connecteur.nom,
         extra={"message_id": str(message.id), "connecteur_id": str(passerelle.connecteur.id)},
     )
-    changer_etat(
-        _verrouiller(message),
-        Etat.EN_FILE,
-        source=source,
-        details={"motif": MOTIF_SORT_INCONNU, "connecteur": passerelle.connecteur.nom},
-        motif_echec=MOTIF_SORT_INCONNU,
-    )
+    courant = _verrouiller(message)
+    details = {"motif": MOTIF_SORT_INCONNU, "connecteur": passerelle.connecteur.nom}
+    if courant.etat != Etat.EN_FILE:
+        changer_etat(
+            courant, Etat.EN_FILE, source=source, details=details, motif_echec=MOTIF_SORT_INCONNU
+        )
+    elif courant.motif_echec != MOTIF_SORT_INCONNU:
+        # Déjà en file (campagne reprise après une pause) : la transition vers
+        # le même état n'existe pas. L'état ne change pas ; le motif et
+        # l'événement s'écrivent, pour que l'exploitation retrouve le message.
+        # Déjà posés (relivraison), il n'y a rien à ajouter (relecture E).
+        maintenant = timezone.now()
+        Message.objects.filter(id=message.id, date_reception=message.date_reception).update(
+            motif_echec=MOTIF_SORT_INCONNU, modifie_le=maintenant
+        )
+        Evenement.objects.create(
+            client_id=courant.client_id,
+            message_id=courant.id,
+            etat=Etat.EN_FILE,
+            horodatage=maintenant,
+            source=source,
+            details=details,
+        )
     return Message.objects.get(id=message.id, date_reception=message.date_reception)
 
 

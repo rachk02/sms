@@ -124,6 +124,42 @@ def test_une_passerelle_qui_ne_sait_pas_retrouver_une_soumission_ne_resoumet_pas
     assert (repris.etat, repris.motif_echec) == (Etat.EN_FILE, MOTIF_SORT_INCONNU)
 
 
+def test_un_message_deja_en_file_au_sort_inconnu_garde_son_etat_et_prend_le_motif(message):
+    # Relecture de sécurité E : une campagne reprise après une pause remet ses
+    # messages EN_FILE ; le sort inconnu levait alors une transition interdite,
+    # et le message finissait au rebut sans motif.
+    from django.db import transaction
+
+    from apps.journal.services import changer_etat
+
+    with transaction.atomic():
+        changer_etat(
+            Message.objects.select_for_update().get(id=message.id),
+            Etat.EN_FILE,
+            source=Evenement.Source.WORKER,
+        )
+    passerelle = Jasmin(_connecteur(Connecteur.Type.SMPP), url="http://127.0.0.1:9")
+    appels = []
+
+    def soumettre_puis_mourir(soumission):
+        appels.append(soumission)
+        raise Coupure
+
+    passerelle.soumettre = soumettre_puis_mourir
+    with pytest.raises(Coupure):
+        soumettre(message, passerelle)
+
+    repris = soumettre(message, passerelle)
+    assert len(appels) == 1
+    assert (repris.etat, repris.motif_echec) == (Etat.EN_FILE, MOTIF_SORT_INCONNU)
+    signales = Evenement.objects.filter(message_id=message.id, details__motif=MOTIF_SORT_INCONNU)
+    assert signales.count() == 1
+
+    # Relivré encore : rien n'est resoumis, aucun événement de plus.
+    assert soumettre(message, passerelle).etat == Etat.EN_FILE
+    assert len(appels) == 1 and signales.count() == 1
+
+
 def test_soumettre_refuse_une_transaction_deja_ouverte(message):
     from django.db import transaction
 
