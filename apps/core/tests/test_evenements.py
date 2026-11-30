@@ -10,7 +10,7 @@ import uuid
 import aio_pika
 import pytest
 from asgiref.sync import sync_to_async
-from django.db import connections
+from django.db import ProgrammingError, connections
 
 from apps.core import bus
 from apps.core.evenements import publier, traiter_une_fois
@@ -35,7 +35,19 @@ def test_le_role_applicatif_ecrit_dans_la_boite_d_envoi_sans_pouvoir_la_lire():
     assert _sortants(cle).exists()
 
 
-def test_un_evenement_traite_deux_fois_ne_produit_qu_un_traitement():
+def test_le_role_applicatif_n_a_aucun_droit_sur_les_evenements_traites():
+    # Décision B4 : seuls les workers consomment des événements.
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        EvenementTraite.objects.exists()
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        traiter_une_fois("test", "cle-web", lambda: None)
+    assert not EvenementTraite.objects.using("worker").filter(cle_idempotence="cle-web").exists()
+
+
+# Les consommateurs tournent sous le rôle des workers.
+
+
+def test_un_evenement_traite_deux_fois_ne_produit_qu_un_traitement(en_tant_que_worker):
     appels = []
     assert traiter_une_fois("test", "cle-1", lambda: appels.append(1)) is True
     assert traiter_une_fois("test", "cle-1", lambda: appels.append(1)) is False
@@ -43,7 +55,9 @@ def test_un_evenement_traite_deux_fois_ne_produit_qu_un_traitement():
     assert appels == [1, 1]
 
 
-def test_un_traitement_qui_echoue_ne_laisse_pas_de_trace_et_pourra_etre_rejoue():
+def test_un_traitement_qui_echoue_ne_laisse_pas_de_trace_et_pourra_etre_rejoue(
+    en_tant_que_worker,
+):
     def en_echec():
         raise RuntimeError("panne")
 
