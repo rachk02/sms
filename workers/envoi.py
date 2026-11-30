@@ -96,13 +96,21 @@ class WorkerEnvoi(Worker):
         """Consommation à la soumission, ou libération d'un refus. Idempotent :
         une relivraison après une soumission déjà faite ne consomme pas deux fois.
         Un message de campagne non soumis ne coûte rien et ne touche pas à la
-        réservation de sa campagne, qui peut déjà être close (T-64)."""
+        réservation de sa campagne, qui peut déjà être close (T-64).
+
+        Un envoi unitaire non soumis ne rend sa réservation que s'il est fini
+        (rejeté, annulé). Resté en file au sort inconnu, il est peut-être chez
+        l'opérateur : sa réservation reste active jusqu'à la vérification
+        (relecture de sécurité E)."""
+        from apps.core.etats import ETATS_TERMINAUX
         from apps.credits.services import SansReservation, solder_message
         from apps.journal.models import Message
 
         if message.nature == Message.Nature.SYSTEME:
             return  # obligation de la plateforme : ni réservation ni registre (T-71)
         if message.campagne_id and message.date_soumission is None:
+            return
+        if message.date_soumission is None and message.etat not in ETATS_TERMINAUX:
             return
 
         try:
