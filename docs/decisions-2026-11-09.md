@@ -446,6 +446,17 @@ poussé avec l'accord de l'utilisateur.
   durée des tests avant et après chaque fichier converti, et de vérifier que
   la conversion ne casse rien ; sans base locale, ni l'un ni l'autre n'est
   possible. À reprendre quand l'utilisateur autorisera Docker.
+  Close le 30 novembre sans conversion, accordé par la session responsable.
+  Les 14 fichiers transactionnels à la seule connexion default, sans fil
+  d'exécution, sans on_commit et sans asyncio, ont été examinés : 13 changent
+  de rôle par en_tant_que_backoffice ou en_tant_que_worker, fixtures qui
+  rebranchent la connexion default et déclarent elles-mêmes transactional_db
+  (conftest.py) ; retirer le marqueur n'y changerait rien. Les 3 tests
+  transactionnels de test_cloisonnement prouvent ce qui se passe à la fin
+  d'une transaction et doivent le rester. Aucune mesure n'était donc utile.
+  L'autre piste du bilan du 8 novembre, ne vider que les tables touchées
+  (conftest et création de la base de test), est notée pour l'utilisateur, non
+  ouverte.
 
 ## E. Relectures de sécurité restantes
 

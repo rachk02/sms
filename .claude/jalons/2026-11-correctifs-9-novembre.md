@@ -3,8 +3,8 @@
 - Objectif : Appliquer les décisions de docs/decisions-2026-11-09.md, dans l'ordre fixé.
 - Périmètre : A1 à A10, B1 à B6, C1 à C6, D1, D2, E.
 - Ouverture : 2026-11-09 08:33:22
-- Clôture : en cours
-- Statut : en cours
+- Clôture : 2026-11-30 21:20:40
+- Statut : clos
 
 ## Décisions
 
@@ -42,6 +42,7 @@
 - ffbd64b, c0735b4, 82326f4, b25a58b, a37a12a : E, hors zones délicates : injection Alpine, segment désactivé, passerelle tombée gardée, sort inconnu d'un message en file, documentation (2026-11-30 18:55:36) ; en local, relecture demandée
 - 1ab5b2a, ee01530 : E, registre de crédits, branche locale correctif-e-credits : réservation au sort inconnu gardée, remboursement à la clôture sous verrou (2026-11-30 18:55:36) ; non poussé, accord de l'utilisateur attendu
 - a3e7771, b3348e4, eef8fb9 : B4 (test du consommateur mort sous le rôle des workers) et branche crédits fusionnés sur main après tests à base en local et accord de l'utilisateur ; poussé (2026-11-30 20:51:48)
+- d8e8491, 379898b, 3fb9ef4 : type de campagne, option b, relu et approuvé, poussé ; l'envoi de test reste unitaire et prioritaire, choix consigné au registre
 - d8e8491 : type de campagne, option b (2026-11-30 20:51:48) ; en local, relecture demandée
 
 ## Reste à faire et risques
@@ -59,4 +60,11 @@
 
 ## Bilan
 
-À la clôture.
+Clos le 2026-11-30 21:20:40.
+
+- Livré : A1 à A10, B1 à B6 (B5 construite et inactive), C1 à C6, D1, E (sécurité, crédits et option b du type de campagne).
+- Vérifié en CI sur main : run 46502947230 (C6-quater, 1499 passés) ; run 46508556600 (fusions B4 et crédits, 1504 passés, 4 ignorés) ; run 46510801593 (option b, 1506 passés, 4 ignorés).
+- Vérifié en local, base et courtier réels : C6-quater quinze fois de suite et sa contre-épreuve ; branche crédits (109 tests de credits, test_cloture et sa contre-épreuve sans verrou) ; aller-retour de la migration 0045 lu par has_table_privilege ; option b (17 tests, les 4 nouveaux rouges sans le correctif).
+- Reporté puis clos sans conversion : D2, première piste (2026-11-30 21:20:40) ; la piste du vidage limité aux tables touchées est notée pour l'utilisateur, non ouverte.
+- Reste à l'utilisateur : la durée de conservation de B5, après avis juridique.
+- Avant déploiement : adresses des webhooks hors 443 et 8443 (A5) ; devise XOF exacte du futur fournisseur de paiement (B2) ; absence de doublon paiement: avant la migration credits 0007 ; mandataire inverse qui écrase X-Forwarded-Proto ; levée des écarts de la politique de sécurité du contenu à la refonte (A8).

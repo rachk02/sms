@@ -76,6 +76,11 @@ Ce ne sont pas des choix faits, mais des décisions qui manquent.
 - **D2, vitesse des tests** : reporté le 30 novembre faute de Docker. La
   conversion des fichiers en transaction simple se mesure avant et après, et
   se vérifie, sur une base locale.
+  Close le 30 novembre sans conversion : aucun fichier ne s'y prête (13 des
+  14 candidats changent de rôle par une fixture qui impose transactional_db,
+  test_cloisonnement doit rester transactionnel ; détail dans
+  `decisions-2026-11-09.md`). Piste pour l'utilisateur, non ouverte : ne
+  vider que les tables touchées par un test.
 - **T-110, documentation** : le troisième critère (un intégrateur réussit un
   premier envoi en bac à sable sans poser de question) se vérifie avec une
   personne qui ne connaît pas le projet.
