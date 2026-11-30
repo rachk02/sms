@@ -678,6 +678,11 @@ def rembourser_cloture(client, *, agent, reference: str, adresse_ip=None) -> Rem
         raise RemboursementRefuse("Indiquez la référence du virement de remboursement.")
     if client.etat != Client.Etat.CLOTURE:
         raise RemboursementRefuse("Le solde ne se rembourse qu'à la clôture du compte.")
+    # Le solde d'abord, avant toute lecture : un second remboursement lancé en
+    # même temps attend ici, puis lit un solde nul et il est refusé. Ordre des
+    # verrous : solde, puis factures, puis numérotation des avoirs ; aucun
+    # autre chemin ne prend les factures avant le solde (relecture E).
+    credits.verrouiller_solde(client.id)
     if credits.solde(client.id).reserve:
         raise RemboursementRefuse(
             "Des réservations sont encore actives : attendre la fin des campagnes annulées."
