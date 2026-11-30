@@ -25,8 +25,7 @@ class Command(BaseCommand):
         async def rejouer():
             connexion = await bus.connecter()
             async with connexion:
-                canal = await connexion.channel()
-                return await files.rejouer_rebut(canal, appliquer=appliquer, limite=limite)
+                return await files.rejouer_rebut(connexion, appliquer=appliquer, limite=limite)
 
         rapport = asyncio.run(rejouer())
         for rejeu in rapport:

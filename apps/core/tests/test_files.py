@@ -51,9 +51,9 @@ async def _attendre(file, delai_s):
 
 async def _compter(canal, nom, attendu, delai_s=5):
     """Le nombre de messages prêts dans la file, relu jusqu'à `attendu` ou la
-    fin du délai. Un message rendu par `reject(requeue=True)` n'est confirmé
-    par aucune réponse du courtier : une déclaration passive lancée juste
-    après peut le compter encore en cours de remise."""
+    fin du délai : un message rendu au rebut à la fermeture d'un canal y
+    revient sans réponse du courtier qui le confirme. Il exige la valeur
+    exacte et ne masque donc pas une perte."""
     fin = time.monotonic() + delai_s
     while True:
         compte = (await canal.declare_queue(nom, passive=True)).declaration_result.message_count
@@ -186,10 +186,9 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
                         aio_pika.Message(corps, headers=entetes, message_id=corps.decode()),
                         routing_key=topologie.rebut,
                     )
-                rebut = await canal.declare_queue(topologie.rebut, passive=True)
                 cible = await canal.declare_queue(origine, passive=True)
 
-                a_blanc = await rejouer_rebut(canal, topologie=topologie)
+                a_blanc = await rejouer_rebut(connexion, topologie=topologie)
                 assert [(r.message_id, r.rejouable) for r in a_blanc] == [
                     ("a-rejouer", True),
                     ("orphelin", False),
@@ -197,7 +196,7 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
                 assert await _compter(canal, topologie.rebut, 2) == 2
                 assert await cible.get(fail=False) is None
 
-                rejoues = await rejouer_rebut(canal, appliquer=True, topologie=topologie)
+                rejoues = await rejouer_rebut(connexion, appliquer=True, topologie=topologie)
                 assert sum(r.rejouable for r in rejoues) == 1
                 message = await _attendre(cible, 5)
                 assert message.body == b"a-rejouer"
@@ -205,9 +204,11 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
                 assert message.headers[ENTETE_REJEU] == 1
                 assert message.headers[ENTETE_FILE] == origine
                 await message.ack()
-                reste = await _attendre(rebut, 5)
-                assert reste.body == b"orphelin"
-                await reste.reject(requeue=True)
+                # Seul l'orphelin reste : un nouvel essai à blanc le relit, et
+                # le laisse encore au rebut.
+                assert await _compter(canal, topologie.rebut, 1) == 1
+                reste = await rejouer_rebut(connexion, topologie=topologie)
+                assert [(r.message_id, r.rejouable) for r in reste] == [("orphelin", False)]
                 assert await _compter(canal, topologie.rebut, 1) == 1
             finally:
                 await _nettoyer(canal, topologie)

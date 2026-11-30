@@ -177,30 +177,37 @@ def files_d_origine(topologie: Topologie = TOPOLOGIE) -> set[str]:
 
 
 async def rejouer_rebut(
-    canal, *, appliquer: bool = False, topologie: Topologie = TOPOLOGIE, limite: int | None = None
+    connexion,
+    *,
+    appliquer: bool = False,
+    topologie: Topologie = TOPOLOGIE,
+    limite: int | None = None,
 ) -> list[Rejeu]:
     """Renvoie les messages du rebut dans leur file d'origine (décision C6).
 
-    À blanc par défaut : les messages sont lus puis laissés au rebut, dans leur
-    ordre. Avec `appliquer`, chaque message dont la file d'origine est connue
-    y est republié par l'échange par défaut, son compteur de tentatives remis
-    à zéro (il reparcourt tous les paliers), puis retiré du rebut ; les autres
-    y restent. Le canal doit confirmer les publications (le défaut d'aio-pika).
-    Un consommateur rejoué traite par `traiter_une_fois` ou par un état déjà
-    atteint : un message rejoué deux fois n'a pas d'effet double.
+    À blanc par défaut : les messages sont lus puis laissés au rebut. Avec
+    `appliquer`, chaque message dont la file d'origine est connue y est
+    republié par l'échange par défaut, son compteur de tentatives remis à zéro
+    (il reparcourt tous les paliers), puis retiré du rebut ; les autres y
+    restent. Un consommateur rejoué traite par `traiter_une_fois` ou par un
+    état déjà atteint : un message rejoué deux fois n'a pas d'effet double.
+
+    Les lectures passent par un canal ouvert pour l'occasion, qui confirme ses
+    publications (le défaut d'aio-pika) et qui est fermé à la fin : c'est le
+    courtier qui rend alors au rebut tout message lu et non acquitté. Un rejet
+    message par message ne revenait pas de façon fiable (CI du 30 novembre).
     """
-    file = await canal.declare_queue(topologie.rebut, durable=True)
-    nombre = file.declaration_result.message_count
-    if limite is not None:
-        nombre = min(nombre, limite)
     connues = files_d_origine(topologie)
-    lus, rapport = [], []
-    try:
+    rapport = []
+    async with connexion.channel() as lecture:
+        file = await lecture.declare_queue(topologie.rebut, durable=True)
+        nombre = file.declaration_result.message_count
+        if limite is not None:
+            nombre = min(nombre, limite)
         for _ in range(nombre):
             message = await file.get(fail=False)
             if message is None:
                 break
-            lus.append(message)
             entetes = dict(message.headers or {})
             origine = str(entetes.get(ENTETE_FILE, ""))
             rejouable = origine in connues
@@ -212,7 +219,7 @@ async def rejouer_rebut(
             for cle in (ENTETE_TENTATIVE, ENTETE_PALIER):
                 entetes.pop(cle, None)
             entetes[ENTETE_REJEU] = int(entetes.get(ENTETE_REJEU, 0)) + 1
-            await canal.default_exchange.publish(
+            await lecture.default_exchange.publish(
                 aio_pika.Message(
                     message.body,
                     headers=entetes,
@@ -222,10 +229,6 @@ async def rejouer_rebut(
                 ),
                 routing_key=origine,
             )
+            # Publication confirmée : le message quitte le rebut.
             await message.ack()
-            lus.pop()
-    finally:
-        # Ce qui reste lu sans être rejoué retourne au rebut.
-        for message in lus:
-            await message.reject(requeue=True)
     return rapport
