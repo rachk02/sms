@@ -145,6 +145,16 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   Si l'acquittement d'un message republié ne passait pas, la fermeture du
   canal le rendrait au rebut alors qu'il est déjà reparti : il serait rejoué
   deux fois, ce que les consommateurs absorbent par `traiter_une_fois`.
+  Cause prouvée le 30 novembre, en local contre RabbitMQ 4.3.6 : les messages
+  n'avaient jamais quitté le rebut (`rabbitmqctl` les montrait prêts). Le
+  test lisait le compte par `declare_queue(passive=True)` d'un canal robuste,
+  qui rend pour une file déjà déclarée un objet gardé en cache et son compte
+  d'alors, sans rien demander au courtier. C6-quater : la commande lit jusqu'à
+  épuisement, bornée par `--limite`, et le test vérifie par relecture et par
+  le compte du canal sous-jacent. Jusqu'à ce que la CI de C6-quater soit
+  verte, personne ne lance `rejouer_rebut`, nulle part, même à blanc.
+  Piège à retenir : ne jamais lire un compte de file par une déclaration
+  passive sur un canal robuste qui a déjà déclaré cette file.
 - **Connexion refusée comptée au sort inconnu** (risque restant) : toute
   `OSError` à l'appel de Jasmin, même un refus de connexion où rien n'est
   parti, laisse le marqueur de soumission ; le message finit en file au sort
