@@ -1640,7 +1640,7 @@ class TicketAdmin(admin.ModelAdmin):
             (
                 message,
                 [
-                    (piece.fichier.nom_origine, lien(piece.fichier))
+                    (piece.fichier.nom_origine, lien(piece.fichier, telechargement=True))
                     for piece in message.pieces.all()
                 ],
             )

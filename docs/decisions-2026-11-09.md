@@ -109,6 +109,20 @@ Aucun commit en attente à l'ouverture de la journée.
 - **A6. Pièces jointes servies aux agents en téléchargement**
   (`response-content-disposition=attachment`), après relecture de tous les
   appelants de `fichiers.lien`. Registre : relecture du support.
+  Appliqué le 30 novembre, après relecture des appelants. Il n'y en a que
+  quatre, tous du code applicatif, sans alias ni appel par un autre nom :
+  l'export de contacts (`contacts/recherche.py`, CSV, lien de cinq minutes),
+  les pièces d'un dossier de revue et le mandat d'un identifiant
+  (`backoffice/admin.py`, PDF et images déposés par le client, vus par les
+  agents), et les pièces jointes d'un ticket (même fichier, même famille de
+  fichiers que les pièces du dossier : le choix se fait donc à l'appel, pas
+  par la famille). Seul ce dernier passe en téléchargement ; les trois autres
+  gardent leur comportement. Le nom proposé à l'agent est nettoyé (caractères de
+  contrôle et de format, séparateurs, barres) et porte toujours l'extension du
+  type reconnu au contenu, pour qu'un `x.html` qui est un PDF ne s'enregistre
+  pas en page web. Étendre le téléchargement aux pièces du dossier de revue
+  et au mandat est possible en une ligne par appel, mais change l'usage des
+  agents de conformité (aperçu dans le navigateur) : à décider.
 - **A7. Appels internes en http** : `SECURE_REDIRECT_EXEMPT` pour le seul
   chemin du rappel de Jasmin et celui des métriques, à condition que ces deux
   routes soient authentifiées (jeton, liste d'adresses). Si le rappel de

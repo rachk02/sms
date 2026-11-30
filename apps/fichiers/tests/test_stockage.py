@@ -77,6 +77,18 @@ def test_le_lien_signe_donne_le_fichier_puis_expire(client):
     assert refus.value.code == 403
 
 
+def test_le_lien_de_telechargement_est_servi_en_piece_jointe_par_le_stockage(client):
+    """A6, contre le vrai stockage : l'en-tête demandé dans le lien signé revient dans la
+    réponse, le contenu reste le même ; un lien ordinaire ne le porte pas."""
+    fichier = _deposer(client, nom="rccm de l'entreprise é.pdf")
+    with urllib.request.urlopen(services.lien(fichier, telechargement=True), timeout=10) as reponse:
+        assert reponse.read() == PDF
+        assert reponse.headers["Content-Disposition"] == services.en_tete_de_telechargement(fichier)
+        assert reponse.headers["Content-Disposition"].startswith("attachment;")
+    with urllib.request.urlopen(services.lien(fichier), timeout=10) as reponse:
+        assert reponse.headers["Content-Disposition"] is None
+
+
 def test_le_lien_par_defaut_vaut_quinze_minutes(client):
     fichier = _deposer(client)
     assert "X-Amz-Expires=900" in services.lien(fichier)

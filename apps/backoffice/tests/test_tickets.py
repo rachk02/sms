@@ -129,3 +129,44 @@ def test_une_demande_par_telephone_se_ressaisit_en_ticket(client, dossier):
     )
     assert reponse.status_code == 200
     assert Ticket.objects.filter(canal=Ticket.Canal.TELEPHONE).count() == 1
+
+
+def test_les_pieces_jointes_d_un_ticket_se_telechargent_chez_l_agent(client, dossier, monkeypatch):
+    """A6 : le lien d'une pièce jointe au ticket demande au stockage un
+    téléchargement, avec le nom du client nettoyé ; la signature le couvre."""
+    from urllib.parse import parse_qs, unquote, urlsplit
+
+    from minio import Minio
+
+    from apps.fichiers import services as fichiers
+    from apps.fichiers.models import Fichier
+    from apps.support.models import PieceTicket
+
+    local = Minio("minio.test:9000", access_key="a", secret_key="b-secret", region="us-east-1")
+    monkeypatch.setattr(fichiers, "_stockage", lambda: local)
+    compte, _, ticket = dossier
+    message = MessageTicket.objects.filter(ticket=ticket).first()
+    fichier = Fichier.objects.create(
+        client=compte,
+        famille=Fichier.Famille.PIECE,
+        chemin=f"clients/{compte.id}/piece/essai.pdf",
+        nom_origine="facture\r\nSet-Cookie: x=1.html",
+        type_mime="application/pdf",
+        taille_octets=2048,
+    )
+    PieceTicket.objects.create(client=compte, message=message, fichier=fichier)
+    client.force_login(_agent("support@el-immeka.test", roles.SUPPORT))
+
+    page = client.get(f"/admin/support/ticket/{ticket.id}/traiter/").content.decode()
+
+    liens = [
+        morceau.split('"', 1)[0].replace("&amp;", "&")
+        for morceau in page.split('href="')[1:]
+        if "X-Amz-Signature" in morceau.split('"', 1)[0]
+    ]
+    assert len(liens) == 1
+    requete = parse_qs(urlsplit(liens[0]).query)
+    en_tete = requete["response-content-disposition"][0]
+    assert en_tete.startswith("attachment; filename=")
+    assert "\r" not in en_tete and "\n" not in en_tete
+    assert unquote(en_tete.split("filename*=UTF-8''", 1)[1]).endswith(".html.pdf")

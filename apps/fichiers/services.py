@@ -13,12 +13,13 @@ flux : il ne passe jamais tout entier en mémoire.
 import io
 import shutil
 import tempfile
+import unicodedata
 import uuid
 import zipfile
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import cache
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from django.conf import settings
 from django.utils import timezone
@@ -205,9 +206,58 @@ def ouvrir(fichier: Fichier):
     return temporaire
 
 
-def lien(fichier: Fichier, duree: timedelta = DUREE_LIEN) -> str:
-    """Lien signé vers le fichier, à produire après contrôle des droits."""
-    return _stockage().presigned_get_object(settings.MINIO_BUCKET, fichier.chemin, expires=duree)
+def _a_remplacer(caractere: str) -> bool:
+    """Caractères de contrôle, de format (espace de largeur nulle, inversion du sens
+    d'écriture), séparateurs de ligne et de paragraphe, et toute espace autre que la
+    simple espace."""
+    categorie = unicodedata.category(caractere)
+    return categorie.startswith("C") or (categorie.startswith("Z") and caractere != " ")
+
+
+def _nom_de_telechargement(fichier: Fichier) -> str:
+    """Le nom sous lequel le fichier s'enregistre chez l'agent. Il vient du client :
+    les caractères de contrôle (retour à la ligne compris) sont remplacés, et
+    l'extension est toujours celle du type reconnu au contenu. Sans cela, un
+    fichier nommé `x.html` mais qui est un PDF s'enregistrerait en `.html`, et
+    s'ouvrirait comme une page depuis le poste de l'agent."""
+    nom = "".join(
+        "_" if _a_remplacer(caractere) else caractere
+        for caractere in (fichier.nom_origine or "").replace("/", "_").replace("\\", "_")
+    ).strip(" .")
+    suffixe = f".{extension(fichier)}"
+    admis = (suffixe, ".jpeg") if suffixe == ".jpg" else (suffixe,)
+    if not nom.lower().endswith(admis):
+        nom = f"{nom or 'piece'}{suffixe}"
+    return nom
+
+
+def en_tete_de_telechargement(fichier: Fichier) -> str:
+    """Valeur de `Content-Disposition` : un téléchargement, jamais un affichage dans
+    le navigateur. Le nom paraît deux fois : en ASCII entre guillemets pour les
+    vieux lecteurs (guillemet et barre oblique inverse remplacés), et en UTF-8
+    pourcent-encodé (RFC 6266 et 5987), seul porteur des accents."""
+    nom = _nom_de_telechargement(fichier)
+    radical, _, suffixe = nom.rpartition(".")
+    ascii_ = unicodedata.normalize("NFKD", radical).encode("ascii", "ignore").decode()
+    ascii_ = "".join("_" if caractere in r'"\;%' else caractere for caractere in ascii_)
+    if not any(caractere.isalnum() for caractere in ascii_):
+        ascii_ = "piece"
+    return f"attachment; filename=\"{ascii_}.{suffixe}\"; filename*=UTF-8''{quote(nom, safe='')}"
+
+
+def lien(fichier: Fichier, duree: timedelta = DUREE_LIEN, *, telechargement: bool = False) -> str:
+    """Lien signé vers le fichier, à produire après contrôle des droits. Avec
+    `telechargement`, le stockage le sert en pièce à télécharger et non à afficher
+    (`response-content-disposition`, inclus dans la signature) : pour tout fichier
+    déposé par un client et ouvert par un agent."""
+    entetes = (
+        {"response-content-disposition": en_tete_de_telechargement(fichier)}
+        if telechargement
+        else None
+    )
+    return _stockage().presigned_get_object(
+        settings.MINIO_BUCKET, fichier.chemin, expires=duree, response_headers=entetes
+    )
 
 
 def supprimer(fichier: Fichier) -> None:

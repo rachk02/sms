@@ -310,6 +310,11 @@ confirmer :
   relire. Vérifier en préproduction que le stockage répond avec
   `X-Content-Type-Options: nosniff`.
   Tranché le 9 novembre (A6), voir `decisions-2026-11-09.md`.
+  Appliqué le 30 novembre : `fichiers.lien(..., telechargement=True)` pour les
+  pièces jointes des tickets vues par les agents. Les autres appelants (export
+  de contacts, pièces du dossier de revue et mandat d'un identifiant) gardent
+  leur lien ordinaire. À vérifier en préproduction : l'en-tête
+  `Content-Disposition` revient bien du stockage, et `nosniff` avec lui.
 - **Taille des envois contrôlée après réception.** La borne de 5 Mo est
   vérifiée une fois tout le fichier reçu par Django. Le mandataire inverse
   doit borner la taille des requêtes.
