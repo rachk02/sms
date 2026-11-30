@@ -231,6 +231,19 @@ Aucun commit en attente à l'ouverture de la journée.
   dans l'environnement**, sans valeur par défaut : rien n'est effacé avant que
   l'utilisateur l'ait réglé, après validation juridique. Le dossier de preuve
   couvre déjà douze mois. Registre : points ouverts, T-89.
+  Construite le 30 novembre, inactive. `journal.services.purger_partitions_anciennes`,
+  appelée par l'ordonnanceur avec les tâches quotidiennes : sans
+  `JOURNAL_RETENTION_MOIS` (vide dans `.env.example`, aucune valeur par défaut
+  dans les réglages), elle ne fait rien. Réglée à N, elle garde le mois entamé
+  et les N mois pleins qui le précèdent, et efface (DROP TABLE, par la
+  connexion du propriétaire) les partitions de `journal_message` et de
+  `journal_evenement` plus anciennes, chacune dans sa transaction, avec une
+  ligne au journal applicatif par partition. Choix faits en appliquant, par
+  délégation de l'utilisateur du 30 novembre : la valeur est refusée sous
+  douze mois (le dossier de preuve en couvre douze), ou si elle n'est pas un
+  entier écrit en chiffres ASCII ; un refus n'efface rien et s'écrit en erreur
+  au journal applicatif. Une partition au nom inattendu est laissée en place.
+  Les compteurs pré-agrégés (`journal_compteur`) ne sont pas touchés.
 - **B6. Imports** : 500 000 lignes au plus ; la borne de 1 Go décompressé est
   gardée. Registre : relecture des exports et des imports.
   Appliqué le 30 novembre, au traitement par le worker d'import

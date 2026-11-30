@@ -1,9 +1,11 @@
 """Porte d'écriture du module journal."""
 
 import logging
+import re
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
+from django.conf import settings
 from django.db import connection, connections, transaction
 from django.utils import timezone
 
@@ -141,6 +143,92 @@ def creer_partitions_a_venir(mois_d_avance: int = 2) -> list[str]:
                 )
                 creees.append(curseur.fetchone()[0])
     return creees
+
+
+# Rétention du journal (décision B5). Le dossier de preuve d'un numéro couvre
+# douze mois : la durée réglée ne descend jamais en dessous.
+RETENTION_MINIMUM_MOIS = 12
+PARTITIONS = """
+SELECT enfant.relname
+FROM pg_inherits
+JOIN pg_class enfant ON enfant.oid = pg_inherits.inhrelid
+WHERE pg_inherits.inhparent = %s::regclass
+ORDER BY enfant.relname
+"""
+
+
+class RetentionInvalide(ValueError):
+    pass
+
+
+def retention_mois() -> int | None:
+    """La durée réglée dans `JOURNAL_RETENTION_MOIS`, ou None si elle ne l'est
+    pas. Lève RetentionInvalide si elle est illisible ou sous douze mois."""
+    brut = str(settings.JOURNAL_RETENTION_MOIS or "").strip()
+    if not brut:
+        return None
+    if not brut.isascii() or not brut.isdigit():
+        raise RetentionInvalide(f"JOURNAL_RETENTION_MOIS illisible : {brut[:20]!r}.")
+    mois = int(brut)
+    if mois < RETENTION_MINIMUM_MOIS:
+        raise RetentionInvalide(
+            f"JOURNAL_RETENTION_MOIS vaut {mois} : {RETENTION_MINIMUM_MOIS} mois au moins."
+        )
+    return mois
+
+
+def limite_de_retention(mois: int, maintenant: datetime | None = None) -> date:
+    """Premier jour du plus ancien mois gardé : le mois courant, entamé, et les
+    `mois` mois pleins qui le précèdent restent ; tout mois antérieur part. Les
+    partitions sont bornées en UTC."""
+    maintenant = (maintenant or timezone.now()).astimezone(UTC)
+    rang = maintenant.year * 12 + maintenant.month - 1 - mois
+    return date(rang // 12, rang % 12 + 1, 1)
+
+
+def _mois_de_partition(table: str, partition: str) -> date | None:
+    trouve = re.fullmatch(rf"{re.escape(table)}_(\d{{4}})_(\d{{2}})", partition)
+    if not trouve:
+        return None
+    return date(int(trouve[1]), int(trouve[2]), 1)
+
+
+def purger_partitions_anciennes(maintenant: datetime | None = None) -> list[str]:
+    """Efface les partitions du journal plus anciennes que la rétention réglée.
+
+    Inactive tant que `JOURNAL_RETENTION_MOIS` n'est pas posé : rien n'est
+    effacé. Une valeur illisible ou sous douze mois n'efface rien non plus et
+    l'écrit au journal applicatif. Passe par la connexion du propriétaire,
+    seul à pouvoir supprimer une partition. Renvoie les partitions effacées."""
+    try:
+        mois = retention_mois()
+    except RetentionInvalide as erreur:
+        journal.error("Purge du journal suspendue : %s", erreur)
+        return []
+    if mois is None:
+        return []
+    limite = limite_de_retention(mois, maintenant)
+    effacees = []
+    with connections["proprietaire"].cursor() as curseur:
+        for table in TABLES_PARTITIONNEES:
+            curseur.execute(PARTITIONS, [table])
+            for (partition,) in curseur.fetchall():
+                debut = _mois_de_partition(table, partition)
+                if debut is None:
+                    journal.warning("Partition au nom inattendu laissée en place : %s.", partition)
+                    continue
+                if debut >= limite:
+                    continue
+                with transaction.atomic(using="proprietaire"):
+                    curseur.execute(f'DROP TABLE "{partition}"')
+                journal.warning(
+                    "Partition %s effacée (rétention de %s mois, limite %s).",
+                    partition,
+                    mois,
+                    limite,
+                )
+                effacees.append(partition)
+    return effacees
 
 
 # Compteurs du suivi (T-67) : la colonne qu'une transition incrémente.

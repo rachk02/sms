@@ -102,7 +102,7 @@ class Ordonnanceur(Worker):
         from apps.contacts.services import effacer_comptes_clos
         from apps.core import bus
         from apps.credits import rapprochement
-        from apps.journal.services import creer_partitions_a_venir
+        from apps.journal.services import creer_partitions_a_venir, purger_partitions_anciennes
         from apps.paiements.services import facturer_en_attente
         from apps.paiements.services import relancer as relancer_paiements
         from apps.support.page_etat import publier as publier_page_etat
@@ -167,6 +167,9 @@ class Ordonnanceur(Worker):
                         await sync_to_async(purger_idempotence)()
                         # Messages du bac à sable de plus de trente jours (T-113).
                         await sync_to_async(purger_essais)()
+                        # Partitions du journal au-delà de la rétention réglée ;
+                        # rien tant que JOURNAL_RETENTION_MOIS n'est pas posé (B5).
+                        await sync_to_async(purger_partitions_anciennes)()
                         derniere_quotidienne = time.monotonic()
                     # Paiements en attente revérifiés, rappel reçu ou non, puis
                     # expirés au-delà du délai (T-86).

@@ -247,6 +247,12 @@ FACTURATION_EMETTEUR = {
     "adresse": env("FACTURATION_ADRESSE", ""),
 }
 
+# Rétention du journal des messages (décision B5), en mois pleins : au-delà,
+# les partitions mensuelles sont effacées. Pas de valeur par défaut : vide, la
+# purge ne fait rien. Douze au moins ; la durée se règle après validation
+# juridique, par l'utilisateur.
+JOURNAL_RETENTION_MOIS = env("JOURNAL_RETENTION_MOIS", "")
+
 # Espace servi par ce processus. « client » : le portail et l'API des clients,
 # rôle applicatif, sans administration. « backoffice » : l'administration des
 # agents EL-IMMEKA, joignable du seul réseau interne, avec
