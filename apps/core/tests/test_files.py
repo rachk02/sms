@@ -49,6 +49,19 @@ async def _attendre(file, delai_s):
     raise AssertionError(f"aucun message dans {file.name} après {delai_s} s")
 
 
+async def _compter(canal, nom, attendu, delai_s=5):
+    """Le nombre de messages prêts dans la file, relu jusqu'à `attendu` ou la
+    fin du délai. Un message rendu par `reject(requeue=True)` n'est confirmé
+    par aucune réponse du courtier : une déclaration passive lancée juste
+    après peut le compter encore en cours de remise."""
+    fin = time.monotonic() + delai_s
+    while True:
+        compte = (await canal.declare_queue(nom, passive=True)).declaration_result.message_count
+        if compte == attendu or time.monotonic() >= fin:
+            return compte
+        await asyncio.sleep(0.02)
+
+
 def test_il_y_a_treize_files_de_trafic():
     assert len(FILES) == 13
     assert len(set(FILES)) == 13
@@ -181,8 +194,7 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
                     ("a-rejouer", True),
                     ("orphelin", False),
                 ]
-                rebut = await canal.declare_queue(topologie.rebut, passive=True)
-                assert rebut.declaration_result.message_count == 2
+                assert await _compter(canal, topologie.rebut, 2) == 2
                 assert await cible.get(fail=False) is None
 
                 rejoues = await rejouer_rebut(canal, appliquer=True, topologie=topologie)
@@ -196,8 +208,7 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
                 reste = await _attendre(rebut, 5)
                 assert reste.body == b"orphelin"
                 await reste.reject(requeue=True)
-                rebut = await canal.declare_queue(topologie.rebut, passive=True)
-                assert rebut.declaration_result.message_count == 1
+                assert await _compter(canal, topologie.rebut, 1) == 1
             finally:
                 await _nettoyer(canal, topologie)
 
