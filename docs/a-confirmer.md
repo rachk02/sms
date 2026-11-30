@@ -131,6 +131,13 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   DELETE, ligne par ligne. Aucun chemin applicatif ne s'en sert. Fermeture
   possible : retirer TRUNCATE sur cette table à ces rôles, ou un déclencheur
   `BEFORE TRUNCATE`. Touche aux rôles de la base : non fait.
+- **Réservation d'un envoi unitaire au sort inconnu** (branche locale
+  `correctif-e-credits`, non poussée) : gardée tant qu'un accusé pourrait
+  arriver, puis rendue par l'ordonnanceur (`liberer_sorts_inconnus`). La
+  requête ne lit que les messages reçus dans les trente jours sous la limite
+  de validité (`RATTRAPAGE_SORTS_INCONNUS`) : après un arrêt de l'ordonnanceur
+  plus long, la réservation d'un message plus ancien se rend à la main par
+  l'exploitation (`credits.services.liberer`).
 - **Connexion refusée comptée au sort inconnu** (risque restant) : toute
   `OSError` à l'appel de Jasmin, même un refus de connexion où rien n'est
   parti, laisse le marqueur de soumission ; le message finit en file au sort

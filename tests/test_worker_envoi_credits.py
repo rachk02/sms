@@ -23,7 +23,7 @@ from apps.telecom import correlation
 from apps.telecom.jasmin import Jasmin
 from apps.telecom.models import Connecteur
 from workers.envoi import WorkerEnvoi
-from workers.ordonnanceur import liberer_sorts_inconnus
+from workers.ordonnanceur import RATTRAPAGE_SORTS_INCONNUS, liberer_sorts_inconnus
 
 pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker"])
 
@@ -115,6 +115,11 @@ def test_un_envoi_unitaire_au_sort_inconnu_garde_sa_reservation(client):
     # Passé la validité de la corrélation, aucun accusé ne peut plus arriver :
     # l'ordonnanceur rend la réservation, une seule fois ; le message reste en file.
     assert liberer_sorts_inconnus() == 0
+    # Au-delà de la profondeur de rattrapage, le message n'est plus lu.
+    trop_tard = (
+        timezone.now() + correlation.validite() + RATTRAPAGE_SORTS_INCONNUS + timedelta(days=1)
+    )
+    assert liberer_sorts_inconnus(trop_tard) == 0
     plus_tard = timezone.now() + correlation.validite() + timedelta(hours=1)
     assert liberer_sorts_inconnus(plus_tard) == 1
     assert liberer_sorts_inconnus(plus_tard) == 0

@@ -9,6 +9,7 @@ lui.
 
 import asyncio
 import time
+from datetime import timedelta
 
 from .base import Worker, arreter_battement, battre, installer_arret, journal, lancer
 
@@ -74,17 +75,24 @@ def solder_envois_unitaires(taille: int = 500) -> int:
 # Envois hors campagne restés en file au sort inconnu (soumission interrompue,
 # passerelle incapable d'en dire le sort) : leur réservation est gardée tant
 # qu'un accusé pourrait encore arriver, puis rendue. Lecture par la clé exacte
-# du message, date de réception comprise.
+# du message, date de réception comprise, bornée des deux côtés (charte : pas
+# de lecture de journal_message sans plage de dates).
 SORTS_INCONNUS_A_LIBERER = """
 SELECT r.id, r.client_id, r.message_id
 FROM credits_reservation AS r
 JOIN journal_message AS m ON m.id = r.message_id AND m.date_reception = r.message_date_reception
 WHERE r.etat = 'ACTIVE' AND r.message_id IS NOT NULL
-  AND m.etat = %s AND m.motif_echec = %s AND m.date_soumission IS NULL
-  AND m.soumission_debutee_le < %s AND m.date_reception < %s
+  AND r.message_date_reception >= %(plancher)s AND r.message_date_reception < %(limite)s
+  AND m.date_reception >= %(plancher)s AND m.date_reception < %(limite)s
+  AND m.etat = %(etat)s AND m.motif_echec = %(motif)s AND m.date_soumission IS NULL
+  AND m.soumission_debutee_le < %(limite)s
 ORDER BY r.cree_le
-LIMIT %s
+LIMIT %(taille)s
 """
+# Profondeur de rattrapage sous la limite : couvre un ordonnanceur arrêté
+# jusqu'à un mois. Un message plus ancien n'est plus lu ; sa réservation se
+# rend à la main par l'exploitation (registre : docs/a-confirmer.md).
+RATTRAPAGE_SORTS_INCONNUS = timedelta(days=30)
 
 
 def liberer_sorts_inconnus(maintenant=None, taille: int = 500) -> int:
@@ -104,7 +112,14 @@ def liberer_sorts_inconnus(maintenant=None, taille: int = 500) -> int:
     limite = (maintenant or timezone.now()) - validite()
     with connection.cursor() as curseur:
         curseur.execute(
-            SORTS_INCONNUS_A_LIBERER, [Etat.EN_FILE, MOTIF_SORT_INCONNU, limite, limite, taille]
+            SORTS_INCONNUS_A_LIBERER,
+            {
+                "plancher": limite - RATTRAPAGE_SORTS_INCONNUS,
+                "limite": limite,
+                "etat": Etat.EN_FILE,
+                "motif": MOTIF_SORT_INCONNU,
+                "taille": taille,
+            },
         )
         lignes = curseur.fetchall()
     for reservation_id, client_id, message_id in lignes:
