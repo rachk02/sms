@@ -125,15 +125,28 @@ def test_les_messages_en_file_a_la_fermeture_attendent_puis_repartent(client, wo
     assert campagne.cout_reel == 6 * PRIX
 
 
-def test_une_campagne_transactionnelle_part_le_dimanche(client, worker, horloge):
+@pytest.mark.parametrize("nature", [Campagne.Type.TRANSACTIONNEL, Campagne.Type.OTP])
+def test_une_campagne_declaree_transactionnelle_attend_aussi_la_fenetre(
+    client, worker, horloge, nature
+):
+    """Option b du 30 novembre : le type déclaré par le client n'ouvre pas la
+    nuit. La campagne attend le lundi, et ses messages déjà en file à la
+    fermeture sont retenus comme ceux d'une campagne marketing."""
     campagne = _confirmee(client, 3)
-    Campagne.objects.filter(id=campagne.id).update(type=Campagne.Type.TRANSACTIONNEL)
+    Campagne.objects.filter(id=campagne.id).update(type=nature)
+    campagne.refresh_from_db()
 
+    assert _publier(horloge) == 0
+    campagne.refresh_from_db()
+    assert campagne.etat == Campagne.Etat.EN_ATTENTE and campagne.demarree_le is None
+    assert selectors.liberation(campagne, DIMANCHE).prevue_le == LUNDI_OUVERTURE
+
+    horloge["maintenant"] = LUNDI_OUVERTURE
     assert _publier(horloge) == 3
+    horloge["maintenant"] = DIMANCHE  # la fenêtre se referme avant la soumission
     for donnees in _en_file(campagne):
         worker._soumettre(donnees)
-    assert _etats(campagne) == {Etat.SOUMIS: 3}
-    assert selectors.liberation(Campagne.objects.get(id=campagne.id), DIMANCHE) is None
+    assert _etats(campagne) == {Etat.EN_ATTENTE: 3}
 
 
 def test_un_envoi_unitaire_part_le_dimanche(client, worker, horloge):

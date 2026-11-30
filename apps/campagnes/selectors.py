@@ -97,7 +97,7 @@ def en_direct(campagne: Campagne) -> bool:
 
 @dataclass(frozen=True)
 class Liberation:
-    """Une campagne marketing retenue par la fenêtre légale (T-74) : l'heure où
+    """Une campagne retenue par la fenêtre légale (T-74) : l'heure où
     elle repartira seule, ou None si aucune ouverture n'est prévue."""
 
     prevue_le: datetime | None
@@ -105,12 +105,10 @@ class Liberation:
 
 def liberation(campagne: Campagne, maintenant: datetime | None = None) -> Liberation | None:
     """La libération d'une campagne qui attend l'ouverture de la fenêtre, None
-    si elle n'attend pas : transactionnelle, en pause, close, ou dans la
-    fenêtre. Calculée sur la fenêtre et les jours fériés en base, jamais
-    approximée. Une campagne programmée hors de la fenêtre l'annonce dès sa
-    programmation."""
-    if campagne.type != Campagne.Type.MARKETING:
-        return None
+    si elle n'attend pas : en pause, close, ou dans la fenêtre. Le type
+    déclaré n'y change rien (option b du 30 novembre). Calculée sur la fenêtre
+    et les jours fériés en base, jamais approximée. Une campagne programmée
+    hors de la fenêtre l'annonce dès sa programmation."""
     if campagne.etat not in (
         Campagne.Etat.PLANIFIEE,
         Campagne.Etat.EN_ATTENTE,

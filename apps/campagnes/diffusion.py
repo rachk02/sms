@@ -22,6 +22,12 @@ les messages soumis qui n'auraient pas encore été réglés le sont, puis le
 reliquat de la réservation est libéré. Un message dont la soumission a commencé
 n'est jamais annulé : il est peut-être chez l'opérateur, il finit son chemin
 et se règle avant la clôture.
+
+Toute campagne passe par les files de masse et attend la fenêtre légale, quel
+que soit le type déclaré à sa création (décision de l'utilisateur du 30
+novembre, option b) : ce type est une déclaration du client, il ne lui ouvre ni
+la nuit ni les files prioritaires, communes à tous les clients d'un opérateur.
+Seuls les envois unitaires de l'API (codes, alertes) en sont exemptés.
 """
 
 import logging
@@ -145,7 +151,6 @@ def publier_lot(campagne_id, taille: int = TAILLE_LOT, maintenant: datetime | No
     client = campagne.client
     gabarit = compiler(campagne.modele_texte, campagne.replis)
     contacts = Contact.objects.filter(client=client).in_bulk([d.contact_id for d in lot])
-    prioritaire = campagne.type != Campagne.Type.MARKETING
     for destinataire in lot:
         # Un contact supprimé depuis la confirmation reçoit les valeurs de repli.
         contact = contacts.get(destinataire.contact_id) or Contact(
@@ -163,7 +168,7 @@ def publier_lot(campagne_id, taille: int = TAILLE_LOT, maintenant: datetime | No
             source=Evenement.Source.WORKER,
             cle_idempotence=f"campagne:{campagne.id}:{destinataire.contact_id}",
         )
-        mettre_en_file(message, prioritaire=prioritaire)
+        mettre_en_file(message, prioritaire=False)
     if campagne.lissage_par_minute:
         campagne.prochain_palier = _palier_suivant(campagne, len(lot), maintenant)
         campagne.save(update_fields=["prochain_palier", "modifie_le"])
@@ -181,41 +186,36 @@ def _remettre_en_file(campagne: Campagne, taille: int) -> int:
         source=Evenement.Source.WORKER,
         limite=taille,
     )
-    prioritaire = campagne.type != Campagne.Type.MARKETING
     reprise = timezone.now().strftime("%Y%m%dT%H%M%S%f")
     for message in repris:
-        mettre_en_file(message, prioritaire=prioritaire, reprise=reprise)
+        mettre_en_file(message, prioritaire=False, reprise=reprise)
     return len(repris)
 
 
 def hors_fenetre(campagne: Campagne, instant: datetime) -> bool:
-    """Vrai si la campagne est marketing et que la fenêtre légale de son pays
-    est fermée à cet instant. Une campagne transactionnelle n'attend jamais."""
-    return campagne.type == Campagne.Type.MARKETING and not fenetre.ouverte(
-        instant, campagne.client.pays
-    )
+    """Vrai si la fenêtre légale du pays de la campagne est fermée à cet
+    instant, quel que soit le type déclaré de la campagne."""
+    return not fenetre.ouverte(instant, campagne.client.pays)
 
 
 def retenue(message) -> str | None:
     """Retenue enregistrée auprès de la soumission : un message d'une campagne
     en pause attend, celui d'une campagne annulée ne partira pas, et celui
-    d'une campagne marketing attend, hors de la fenêtre légale, l'ouverture
-    suivante, où l'ordonnanceur le remet en file (T-72)."""
+    d'une campagne, quel que soit son type, attend, hors de la fenêtre légale,
+    l'ouverture suivante, où l'ordonnanceur le remet en file (T-72)."""
     if not message.campagne_id:
         return None
     lue = (
-        Campagne.objects.filter(id=message.campagne_id)
-        .values_list("etat", "type", "client__pays")
-        .first()
+        Campagne.objects.filter(id=message.campagne_id).values_list("etat", "client__pays").first()
     )
     if lue is None:
         return None
-    etat, nature, pays = lue
+    etat, pays = lue
     if etat == Campagne.Etat.EN_PAUSE:
         return controles.RETENIR
     if etat == Campagne.Etat.ANNULEE:
         return controles.ANNULER
-    if nature == Campagne.Type.MARKETING and not fenetre.ouverte(timezone.now(), pays):
+    if not fenetre.ouverte(timezone.now(), pays):
         return controles.RETENIR
     return None
 

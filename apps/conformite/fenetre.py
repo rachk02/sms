@@ -1,11 +1,12 @@
-"""Fenêtre légale des envois marketing (T-72) et jours fériés (T-73).
+"""Fenêtre légale des campagnes (T-72) et jours fériés (T-73).
 
-Un message marketing ne part qu'à l'intérieur de la fenêtre de son pays : le
+Un message de campagne ne part qu'à l'intérieur de la fenêtre de son pays : le
 jour de la semaine a une ligne dans `conformite_fenetre`, l'heure locale est
 comprise entre l'ouverture (incluse) et la fermeture (exclue), et le jour n'est
 pas férié. Un jour sans ligne est fermé ; si aucune fenêtre n'est configurée
-pour un pays, rien n'y est jamais ouvert. Les messages transactionnels et les
-codes à usage unique ne passent pas par ici.
+pour un pays, rien n'y est jamais ouvert. Toute campagne y est soumise, quel
+que soit son type déclaré ; seuls les envois unitaires de l'API (codes,
+alertes) ne passent pas par ici.
 
 Les deux tables sont relues à chaque question : ajouter un jour férié ou
 changer une heure prend effet sans redémarrage.

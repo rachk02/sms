@@ -132,10 +132,13 @@ def test_un_lot_melange_se_repartit_dans_les_trois_files_de_son_reseau(client):
     assert campagne.etat == Campagne.Etat.EN_COURS and campagne.demarree_le
 
 
-def test_une_campagne_transactionnelle_passe_par_les_files_prioritaires(client):
-    campagne = _confirmee(client, _liste(client, {"70": 2, "60": 1}), type_="TRANSACTIONNEL")
+@pytest.mark.parametrize("nature", ["TRANSACTIONNEL", "OTP"])
+def test_une_campagne_declaree_transactionnelle_reste_sur_les_files_de_masse(client, nature):
+    """Option b du 30 novembre : les files prioritaires, communes à tous les
+    clients d'un opérateur, sont réservées aux envois unitaires de l'API."""
+    campagne = _confirmee(client, _liste(client, {"70": 2, "60": 1}), type_=nature)
     diffusion.publier()
-    assert _files(campagne) == {"prioritaire.orange": 2, "prioritaire.moov": 1}
+    assert _files(campagne) == {"masse.orange": 2, "masse.moov": 1}
 
 
 def test_une_campagne_rejouee_entierement_ne_produit_aucun_doublon(client):
