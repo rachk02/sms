@@ -147,8 +147,9 @@ def test_un_consommateur_mort_apres_traitement_et_avant_acquittement_ne_double_p
             message = await file_morte.get(timeout=5)
             assert message.message_id == cle
             evenement = json.loads(message.body)
+            # Sous le rôle des workers, seul à écrire les traces (B4).
             await sync_to_async(traiter_une_fois)(
-                "test-mort", message.message_id, lambda: recus.append(evenement)
+                "test-mort", message.message_id, lambda: recus.append(evenement), using="worker"
             )
             await canal_mort.close()
 
