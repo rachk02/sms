@@ -133,3 +133,55 @@ def test_la_production_limite_les_webhooks_au_443_et_au_8443():
     )
     assert sortie.returncode == 0, sortie.stderr
     assert json.loads(sortie.stdout) == [[443, 8443], False]
+
+
+SONDE_CSP = """
+import django; django.setup()
+import json
+from django.conf import settings
+from django.http import HttpResponse
+from django.middleware.csp import ContentSecurityPolicyMiddleware
+from django.test import RequestFactory
+
+middleware = ContentSecurityPolicyMiddleware(lambda requete: HttpResponse("page"))
+reponse = middleware(RequestFactory(HTTP_HOST="sms.exemple.bf").get("/"))
+print(json.dumps({
+    "rapport": reponse.get("Content-Security-Policy-Report-Only"),
+    "bloquante": reponse.get("Content-Security-Policy"),
+    "middleware": list(settings.MIDDLEWARE),
+}))
+"""
+
+
+def test_la_production_pose_une_politique_de_securite_du_contenu_en_rapport_seulement():
+    """A8 : en production, le navigateur reçoit la politique visée en mode rapport ;
+    aucune politique bloquante tant que le frontend n'est pas refait."""
+    environnement = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "SMS_"))}
+    environnement |= ENV_WEB
+    sortie = subprocess.run(
+        [sys.executable, "-c", SONDE_CSP], capture_output=True, text=True, env=environnement
+    )
+    assert sortie.returncode == 0, sortie.stderr
+    resultat = json.loads(sortie.stdout)
+    assert resultat["bloquante"] is None
+    directives = dict(
+        (morceaux[0], morceaux[1:])
+        for morceaux in (directive.split() for directive in resultat["rapport"].split(";"))
+    )
+    assert directives["default-src"] == ["'self'"]
+    assert directives["script-src"] == ["'self'"]
+    assert directives["object-src"] == ["'none'"]
+    assert directives["frame-ancestors"] == ["'none'"]
+    assert directives["form-action"] == ["'self'"]
+    assert directives["base-uri"] == ["'self'"]
+    middleware = resultat["middleware"]
+    assert middleware.index("django.middleware.csp.ContentSecurityPolicyMiddleware") == (
+        middleware.index("django.middleware.security.SecurityMiddleware") + 1
+    )
+
+
+def test_hors_production_aucune_politique_de_securite_du_contenu_n_est_posee():
+    from django.conf import settings
+
+    assert not settings.SECURE_CSP
+    assert not settings.SECURE_CSP_REPORT_ONLY

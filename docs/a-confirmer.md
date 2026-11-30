@@ -275,6 +275,24 @@ Points qui dépendent du déploiement réel, à trancher par l'utilisateur :
   la version standard d'Alpine évalue ses expressions et demande soit
   `unsafe-eval`, soit sa version compatible CSP.
   Tranché le 9 novembre (A8), voir `decisions-2026-11-09.md`.
+  Appliqué le 30 novembre en mode rapport seulement. Écarts recensés que la
+  politique signalera, à lever à la refonte du frontend avant de la rendre
+  bloquante :
+  1. le gestionnaire `onchange` de `templates/comptes/membres.html` ;
+  2. les attributs `style` de `templates/campagnes/_suivi.html` (barre de
+     progression) et de `apps/backoffice/templates/admin/backoffice/ticket.html` ;
+  3. Alpine en version standard (évaluation des expressions) : passer à sa
+     version compatible CSP ;
+  4. htmx : évaluation (`allowEval`) et style d'indicateur injecté
+     (`includeIndicatorStyles`) à couper dans sa configuration ;
+  5. la redirection vers le fournisseur de paiement
+     (`apps/paiements/views.py`) : si elle suit l'envoi d'un formulaire, les
+     navigateurs lui appliquent `form-action` ; l'origine du fournisseur réel
+     (lot 9, pas encore choisi) devra y être ajoutée ;
+  6. l'administration de Django (back-office) n'a pas été passée en revue.
+  **Point ouvert** : aucune adresse ne collecte les rapports, qui ne
+  paraissent que dans la console du navigateur. En créer une ajouterait un
+  point d'entrée anonyme en POST : à décider avec la refonte.
 - **Redirection vers https et appels internes.** `SECURE_SSL_REDIRECT`
   renvoie en 301 toute requête en http : le relevé des métriques et le relais
   des accusés par Jasmin (`JASMIN_URL_RAPPEL`), s'ils passent en http sur le

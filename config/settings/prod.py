@@ -1,6 +1,7 @@
 """Réglages de production. Ce fichier ne lit que des variables d'environnement."""
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 from .base import *
 
@@ -26,6 +27,25 @@ SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+
+# Politique de sécurité du contenu, en mode rapport seulement (A8) : le
+# navigateur signale ce qu'elle bloquerait, sans rien bloquer. C'est la
+# politique visée, stricte ; elle devient bloquante à la refonte du frontend,
+# une fois levés les écarts listés dans docs/a-confirmer.md (gestionnaire
+# onchange, attributs style, Alpine hors version CSP, redirection vers le
+# fournisseur de paiement). Toutes les ressources sont servies par le site.
+SECURE_CSP_REPORT_ONLY = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF],
+    "style-src": [CSP.SELF],
+    "img-src": [CSP.SELF, "data:"],
+    "font-src": [CSP.SELF],
+    "connect-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
 
 # Courriels et liens : aucune valeur du poste de développement par défaut. Sans
 # moteur d'envoi, les courriels partiraient vers la console, donc au journal,

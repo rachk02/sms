@@ -140,6 +140,18 @@ Aucun commit en attente à l'ouverture de la journée.
 - **A8. Politique de sécurité du contenu** en mode `Report-Only` en
   production dès maintenant ; elle devient bloquante à la refonte du
   frontend. Registre : relecture de la configuration de production.
+  Appliqué le 30 novembre : le middleware de Django
+  (`django.middleware.csp.ContentSecurityPolicyMiddleware`) suit
+  `SecurityMiddleware` dans la liste commune ; seul `prod.py` règle
+  `SECURE_CSP_REPORT_ONLY`, donc rien ne change en développement ni en test.
+  La politique est la politique visée, stricte : tout vient du site
+  (`'self'`), `data:` admis pour les images, `object-src` et `frame-ancestors`
+  à `'none'`, `form-action` et `base-uri` à `'self'`, sans nonce (aucun script
+  en ligne). Aucune adresse de collecte des rapports : ils ne paraissent que
+  dans la console du navigateur. Tests dans
+  `tests/test_reglages_production.py` : en-tête de rapport posé en production,
+  aucune politique bloquante, aucune politique hors production. Les écarts à
+  lever avant de la rendre bloquante sont au registre.
 - **A9. Pas de préchargement HSTS au lancement.** Registre : relecture de la
   configuration de production.
 - **A10. Résolveur DNS des workers** : `timeout:2` et `attempts:2` dans

@@ -50,6 +50,9 @@ SESSION_COOKIE_SAMESITE = "Lax"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Politique de sécurité du contenu (A8). Sans réglage, aucun en-tête : seule
+    # la production en pose une, en mode rapport (config/settings/prod.py).
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
