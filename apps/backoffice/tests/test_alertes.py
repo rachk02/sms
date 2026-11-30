@@ -114,6 +114,16 @@ def test_un_ecart_de_rapprochement_part_a_chaque_agent_d_exploitation(agents, co
     assert "10001 FCFA au cache, 10000 FCFA au registre, écart 1 FCFA" in courriel.body
 
 
+def test_une_raison_sociale_sur_deux_lignes_ne_casse_pas_l_objet(agents, compte):
+    evenement = _ecart(compte)
+    evenement["donnees"]["client"] = "Faso\r\nBcc: tiers@exemple.test"
+    assert _traiter(evenement)
+    assert mail.outbox[0].subject == (
+        "Écart de rapprochement du registre : Faso Bcc: tiers@exemple.test"
+    )
+    assert all(m.to[0] in agents and not m.bcc for m in mail.outbox)
+
+
 def test_un_evenement_relivre_ne_part_qu_une_fois(agents, compte):
     evenement = _ecart(compte)
     assert _traiter(evenement)

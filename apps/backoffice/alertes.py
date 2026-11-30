@@ -45,6 +45,12 @@ def destinataires() -> list[str]:
     )
 
 
+def _sur_une_ligne(texte) -> str:
+    """Un texte venu d'une saisie, ramené sur une ligne : un retour à la ligne
+    dans l'objet d'un courriel ferait lever BadHeaderError à son départ."""
+    return " ".join(str(texte).split())
+
+
 def _raison_sociale(client_id) -> str:
     nom = Client.objects.filter(id=client_id).values_list("raison_sociale", flat=True).first()
     return nom or f"client {client_id}"
@@ -112,6 +118,7 @@ def prevenir(evenement: dict) -> int:
         journal.error("Aucun agent d'exploitation actif à prévenir : %s.", courriel[0])
         return 0
     sujet, texte = courriel
+    sujet = _sur_une_ligne(sujet)
     for adresse in adresses:
         envoyer(adresse, sujet, texte)
     return len(adresses)
