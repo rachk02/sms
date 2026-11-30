@@ -176,7 +176,10 @@ def _operateur(prefixe: str = "") -> str:
 
 def contacts(campagne: Campagne):
     """Les contacts visés, actifs et hors liste noire, chacun une seule fois même
-    présent dans plusieurs listes (décision F-13)."""
+    présent dans plusieurs listes (décision F-13). Un segment désactivé depuis
+    la création (champ supprimé) ou illisible refuse la campagne, avec son
+    motif, au lieu de lever une erreur que ni l'écran ni l'ordonnanceur
+    n'attendent."""
     client = campagne.client
     condition = Q(pk__in=[])
     if campagne.cible.get("listes"):
@@ -185,8 +188,16 @@ def contacts(campagne: Campagne):
         ).values("contact_id")
         condition |= Q(id__in=membres)
     if campagne.cible.get("segment_id"):
-        segment = Segment.objects.get(client=client, id=campagne.cible["segment_id"])
-        condition |= Q(id__in=segments.filtrer(client, segment.criteres).values("id"))
+        segment = Segment.objects.filter(client=client, id=campagne.cible["segment_id"]).first()
+        if segment is None:
+            raise CampagneRefusee("Segment introuvable pour ce compte.")
+        if not segment.actif:
+            raise CampagneRefusee(segment.motif_desactivation or "Ce segment est désactivé.")
+        try:
+            vises = segments.filtrer(client, segment.criteres)
+        except segments.SegmentInvalide as refus:
+            raise CampagneRefusee(str(refus)) from None
+        condition |= Q(id__in=vises.values("id"))
     return liste_noire.destinataires(client.id, Contact.objects.filter(condition, client=client))
 
 

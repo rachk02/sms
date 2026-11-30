@@ -16,7 +16,8 @@ from apps.campagnes import diffusion, planification, services
 from apps.campagnes.models import Campagne, Destinataire
 from apps.comptes.models import Client
 from apps.comptes.services import creer_client
-from apps.contacts import listes
+from apps.contacts import listes, segments
+from apps.contacts.models import Segment
 from apps.contacts.services import creer_contact
 from apps.core.models import EvenementSortant
 from apps.credits import services as credits
@@ -192,6 +193,58 @@ def test_une_occurrence_au_dessus_du_plafond_attend_et_le_signale(client):
     # Le client confirme lui-même, avec les chiffres qu'il lit.
     occurrence = _confirmer(occurrence)
     assert occurrence.etat == Campagne.Etat.EN_ATTENTE
+
+
+def test_un_segment_desactive_laisse_l_occurrence_en_attente_et_la_recurrence_avance(client):
+    # Relecture de sécurité E : le segment désactivé faisait échouer chaque tour
+    # de l'ordonnanceur, sans occurrence ni signal au client.
+    _liste(client, 3)
+    segment, _ = segments.creer(
+        client=client,
+        nom="Orange",
+        criteres=[{"champ": "operateur", "operation": "egal", "valeur": "ORANGE"}],
+    )
+    patron = _confirmer(
+        services.creer(
+            client=client,
+            auteur=None,
+            nom="Promo",
+            texte="Promotion",
+            segment_id=segment.id,
+            planifiee_pour=timezone.now() + timedelta(hours=1),
+            recurrence_jours=7,
+            plafond=10_000,
+        )
+    )
+    motif = "Le champ « Code » a été supprimé : revoyez les critères du segment."
+    Segment.objects.filter(id=segment.id).update(actif=False, motif_desactivation=motif)
+    heure = patron.prochaine_occurrence
+    assert planification.planifier(heure) == 1
+    occurrence = Campagne.objects.get(parent=patron)
+    assert occurrence.etat == Campagne.Etat.BROUILLON
+    signal = EvenementSortant.objects.get(nom="campagne.occurrence.a_confirmer")
+    assert motif in signal.donnees["motif"]
+    patron.refresh_from_db()
+    assert patron.prochaine_occurrence == heure + timedelta(days=7)
+    with pytest.raises(services.CampagneRefusee, match="supprimé"):
+        services.apercu(occurrence)
+
+
+def test_un_segment_aux_criteres_illisibles_refuse_l_apercu(client):
+    _liste(client, 2)
+    segment, _ = segments.creer(
+        client=client,
+        nom="Orange",
+        criteres=[{"champ": "operateur", "operation": "egal", "valeur": "ORANGE"}],
+    )
+    campagne = services.creer(
+        client=client, auteur=None, nom="Promo", texte="Promotion", segment_id=segment.id
+    )
+    Segment.objects.filter(id=segment.id).update(
+        criteres=[{"champ": "code", "operation": "egal", "valeur": "A"}]
+    )
+    with pytest.raises(services.CampagneRefusee, match="Critère inconnu"):
+        services.apercu(campagne)
 
 
 def test_un_solde_insuffisant_laisse_l_occurrence_en_attente(client):
