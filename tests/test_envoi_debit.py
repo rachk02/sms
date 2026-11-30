@@ -7,6 +7,7 @@ transactionnel passe devant une campagne de quarante mille messages en cours.
 
 import asyncio
 import json
+import statistics
 import time
 import uuid
 from types import SimpleNamespace
@@ -29,6 +30,11 @@ from apps.telecom.models import Connecteur
 from workers.envoi import WorkerEnvoi
 
 pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker"])
+
+# Attente du démarrage d'un worker (décision D1) : un exécuteur de CI chargé a
+# déjà mis plus de dix secondes à démarrer le second worker d'envoi. Ce n'est
+# pas ce que les tests mesurent, l'attente peut être large.
+DEMARRAGE_MAX_S = 60
 
 
 def _topologie():
@@ -101,6 +107,11 @@ def _max_par_seconde(instants: list[float]) -> int:
     return max(sum(1 for t in instants[i:] if t < debut + 1.0) for i, debut in enumerate(instants))
 
 
+def _ecart_median(instants: list[float]) -> float:
+    instants = sorted(instants)
+    return statistics.median(b - a for a, b in zip(instants, instants[1:], strict=False))
+
+
 def test_un_debit_de_dix_par_seconde_en_produit_dix_et_pas_davantage(client, connecteur):
     topologie = _topologie()
     messages = [_message(client) for _ in range(35)]
@@ -108,7 +119,7 @@ def test_un_debit_de_dix_par_seconde_en_produit_dix_et_pas_davantage(client, con
 
     async def scenario():
         execution = asyncio.create_task(worker.executer(installer_signaux=False))
-        await asyncio.wait_for(worker.pret.wait(), 10)
+        await asyncio.wait_for(worker.pret.wait(), DEMARRAGE_MAX_S)
         connexion = await bus.connecter()
         async with connexion:
             canal = await connexion.channel()
@@ -144,10 +155,21 @@ def test_un_debit_de_dix_par_seconde_en_produit_dix_et_pas_davantage(client, con
     ]
     assert len(instants) == 35 and all(instants)
     duree = max(instants) - min(instants)
-    print(f"35 messages soumis en {duree:.2f} s, au plus {_max_par_seconde(instants)} par seconde")
+    ecart = _ecart_median(instants)
+    print(
+        f"35 messages soumis en {duree:.2f} s, au plus {_max_par_seconde(instants)} par seconde,"
+        f" écart médian {ecart * 1000:.0f} ms"
+    )
+    # Jamais plus de dix dans une même seconde, quelle que soit la charge du
+    # poste : un retard ne fait qu'étaler les soumissions.
     assert _max_par_seconde(instants) <= 10
-    # Dix par seconde moins la marge de 3 % : ni plus, ni sensiblement moins.
-    assert 3.4 <= duree <= 3.9
+    assert duree >= 3.4  # 34 créneaux de 103 ms, soit 3,5 s
+    # Ni sensiblement moins que dix par seconde (décision D1) : mesuré par
+    # l'écart médian entre deux soumissions (103 ms, marge de 3 % comprise), que
+    # quelques soumissions retardées par un exécuteur chargé ne déplacent pas,
+    # au lieu d'un plafond sur la durée totale, qu'une seule suffit à dépasser.
+    # 115 ms reprend l'ancien plafond de 3,9 s pour 34 écarts.
+    assert 0.095 <= ecart <= 0.115
 
 
 QUARANTE_MILLE = 40_000
@@ -185,8 +207,8 @@ def test_un_envoi_transactionnel_passe_devant_une_campagne_de_quarante_mille(cli
             asyncio.create_task(masse.executer(installer_signaux=False)),
             asyncio.create_task(prioritaire.executer(installer_signaux=False)),
         ]
-        await asyncio.wait_for(masse.pret.wait(), 10)
-        await asyncio.wait_for(prioritaire.pret.wait(), 10)
+        await asyncio.wait_for(masse.pret.wait(), DEMARRAGE_MAX_S)
+        await asyncio.wait_for(prioritaire.pret.wait(), DEMARRAGE_MAX_S)
         connexion = await bus.connecter()
         async with connexion:
             canal = await connexion.channel(publisher_confirms=False)

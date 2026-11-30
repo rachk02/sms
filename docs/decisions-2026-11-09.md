@@ -321,6 +321,16 @@ poussé avec l'accord de l'utilisateur.
   deviennent robustes (débit mesuré sans plafond de durée totale, attente de
   démarrage de soixante secondes). Tests seulement. Registre : bilan du
   8 novembre.
+  Appliqué le 30 novembre, tests seulement. Les trois attentes de démarrage
+  d'un worker passent de dix à soixante secondes (`DEMARRAGE_MAX_S`). Le débit
+  ne se mesure plus par la durée totale (plafond de 3,9 s, dépassé une fois à
+  3,98 s) mais par l'écart médian entre deux soumissions, de 95 à 115 ms
+  (115 ms reprend l'ancien plafond pour 34 écarts) : quelques soumissions
+  retardées par un exécuteur chargé ne le déplacent pas. Ce que le test
+  vérifie reste entier : jamais plus de dix soumissions dans une même seconde
+  (onze font échouer le test), durée d'au moins 3,4 s, et le code
+  transactionnel toujours soumis en moins de deux secondes. Exécuté par la CI
+  seulement (RabbitMQ et Redis).
 - **D2. Vitesse des tests, première piste**, après les tâches ci-dessus : les
   fichiers à une seule connexion passent en transaction simple, un fichier à
   la fois, mesuré avant et après. Registre : bilan du 8 novembre.
