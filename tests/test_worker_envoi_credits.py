@@ -6,6 +6,7 @@ un message refusé avant le réseau ne consomme rien.
 """
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.conf import settings
@@ -16,11 +17,13 @@ from apps.comptes.services import creer_client
 from apps.core.etats import Etat
 from apps.core.models import EvenementSortant
 from apps.credits import services as credits
-from apps.credits.models import Ecriture
-from apps.journal.services import enregistrer_message, mettre_en_file
+from apps.credits.models import Ecriture, Reservation
+from apps.journal.services import MOTIF_SORT_INCONNU, enregistrer_message, mettre_en_file
 from apps.telecom import correlation
+from apps.telecom.jasmin import Jasmin
 from apps.telecom.models import Connecteur
 from workers.envoi import WorkerEnvoi
+from workers.ordonnanceur import RATTRAPAGE_SORTS_INCONNUS, liberer_sorts_inconnus
 
 pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker"])
 
@@ -77,6 +80,54 @@ def test_la_soumission_consomme_une_fois_sur_la_reservation_de_la_campagne(clien
     ]
     reservation.refresh_from_db()
     assert reservation.montant_restant == 980
+
+
+class Coupure(BaseException):
+    """La mort du processus : rien après elle ne s'exécute."""
+
+
+def test_un_envoi_unitaire_au_sort_inconnu_garde_sa_reservation(client):
+    # Relecture de sécurité E : la soumission interrompue, Jasmin ne sait pas en
+    # dire le sort ; le message est peut-être chez l'opérateur. Sa réservation
+    # était rendue au disponible, et le message jamais facturé.
+    message = _message(client, None, settings.SMS_NUMERO_COURT)
+    reservation = credits.reserver(
+        client.id, 20, message_id=message.id, message_date_reception=message.date_reception
+    )
+    disponible = credits.solde(client.id).disponible
+    connecteur = Connecteur.objects.get(operateur="ORANGE")
+    passerelle = Jasmin(connecteur, url="http://127.0.0.1:9")
+
+    def soumettre_puis_mourir(soumission):
+        raise Coupure
+
+    passerelle.soumettre = soumettre_puis_mourir
+    worker = WorkerEnvoi()
+    worker._passerelle = lambda _connecteur: passerelle
+    with pytest.raises(Coupure):
+        _envoyer(worker, message)
+    repris = _envoyer(worker, message)  # relivré par le courtier
+    assert (repris.etat, repris.motif_echec) == (Etat.EN_FILE, MOTIF_SORT_INCONNU)
+    reservation.refresh_from_db()
+    assert reservation.etat == Reservation.Etat.ACTIVE and reservation.montant_restant == 20
+    assert credits.solde(client.id).disponible == disponible
+
+    # Passé la validité de la corrélation, aucun accusé ne peut plus arriver :
+    # l'ordonnanceur rend la réservation, une seule fois ; le message reste en file.
+    assert liberer_sorts_inconnus() == 0
+    # Au-delà de la profondeur de rattrapage, le message n'est plus lu.
+    trop_tard = (
+        timezone.now() + correlation.validite() + RATTRAPAGE_SORTS_INCONNUS + timedelta(days=1)
+    )
+    assert liberer_sorts_inconnus(trop_tard) == 0
+    plus_tard = timezone.now() + correlation.validite() + timedelta(hours=1)
+    assert liberer_sorts_inconnus(plus_tard) == 1
+    assert liberer_sorts_inconnus(plus_tard) == 0
+    reservation.refresh_from_db()
+    assert reservation.etat == Reservation.Etat.LIBEREE and reservation.montant_restant == 0
+    assert credits.solde(client.id).disponible == disponible + 20
+    repris.refresh_from_db()
+    assert (repris.etat, repris.motif_echec) == (Etat.EN_FILE, MOTIF_SORT_INCONNU)
 
 
 def test_un_message_se_depose_dans_la_file_de_son_reseau(client):

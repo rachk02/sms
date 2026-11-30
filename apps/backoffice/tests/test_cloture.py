@@ -6,10 +6,11 @@ générales, tranchée le 6 novembre 2026 : les envois consomment d'abord les
 crédits offerts, et seule la part payée et non consommée se rembourse.
 """
 
+import threading
 from datetime import timedelta
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import override_settings
 from django.utils import timezone
 
@@ -134,6 +135,46 @@ def test_le_remboursement_porte_des_avoirs_et_solde_le_compte(compte, agent):
     assert resultat.montant_ttc == 5_900 + 4_720
     assert credits.solde(compte.id) == credits.solde_recalcule(compte.id) == credits.Solde(0, 0)
     assert credits.part_remboursable(compte.id).remboursable == 0
+
+
+@pytest.mark.parametrize("essai", range(3))
+def test_deux_remboursements_simultanes_un_seul_passe(compte, agent, essai):
+    # Relecture de sécurité E : deux saisies simultanées lisaient la même part
+    # remboursable avant tout verrou, et le compte était remboursé deux fois.
+    _paye(compte, 10_000, "P-1")
+    _paye(compte, 5_000, "P-2")
+    _consomme(compte, 6_000)
+    cloturer_compte(compte, agent=agent, motif="Lettre du 6 novembre 2026")
+    compte.refresh_from_db()
+    depart, resultats = threading.Barrier(2), []
+
+    def rembourser(rang):
+        try:
+            depart.wait(5)
+            resultats.append(
+                paiements.rembourser_cloture(compte, agent=agent, reference=f"VIR-R-{rang}")
+            )
+        except paiements.RemboursementRefuse as refus:
+            resultats.append(refus)
+        finally:
+            connection.close()
+
+    with override_settings(FACTURATION_EMETTEUR=EMETTEUR):
+        assert paiements.facturer_en_attente() == 2
+        fils = [threading.Thread(target=rembourser, args=(rang,)) for rang in (1, 2)]
+        for fil in fils:
+            fil.start()
+        for fil in fils:
+            fil.join(30)
+
+    passes = [r for r in resultats if isinstance(r, paiements.Remboursement)]
+    refus = [r for r in resultats if isinstance(r, paiements.RemboursementRefuse)]
+    assert len(passes) == 1 and len(refus) == 1
+    assert "nul" in str(refus[0])
+    assert passes[0].credits_rembourses == 9_000
+    avoirs = Facture.objects.filter(client=compte, type="AVOIR")
+    assert sum(avoirs.values_list("montant_ht", flat=True)) == 9_000
+    assert credits.solde(compte.id) == credits.solde_recalcule(compte.id) == credits.Solde(0, 0)
 
 
 def test_les_contacts_d_un_compte_clos_s_effacent_au_bout_de_trente_jours(compte, agent):

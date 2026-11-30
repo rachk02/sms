@@ -103,6 +103,16 @@ def _compte_verrouille(client_id, attente_max_ms: int | None = None) -> CompteCr
             curseur.execute("SELECT set_config('lock_timeout', %s, true)", [avant])
 
 
+def verrouiller_solde(client_id) -> None:
+    """Verrouille le solde du client jusqu'à la fin de la transaction en cours.
+    Pour un service qui lit le solde ou le registre, puis l'écrit selon ce
+    qu'il a lu : sans ce verrou pris avant la lecture, deux appels simultanés
+    lisent le même état et écrivent deux fois."""
+    if not connection.in_atomic_block:
+        raise RuntimeError("verrouiller_solde s'appelle dans une transaction.")
+    _compte_verrouille(client_id)
+
+
 def _ecrire(compte: CompteCredit, type_, montant, *, reference="", motif="", auteur=None):
     compte.solde_acquis += montant
     ecriture = Ecriture(

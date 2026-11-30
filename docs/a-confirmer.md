@@ -155,6 +155,15 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   verte, personne ne lance `rejouer_rebut`, nulle part, même à blanc.
   Piège à retenir : ne jamais lire un compte de file par une déclaration
   passive sur un canal robuste qui a déjà déclaré cette file.
+- **Réservation d'un envoi unitaire au sort inconnu** (branche locale
+  `correctif-e-credits`, non poussée) : gardée tant qu'un accusé pourrait
+  arriver, puis rendue par l'ordonnanceur (`liberer_sorts_inconnus`). La
+  requête ne lit que les messages reçus dans les trente jours sous la limite
+  de validité (`RATTRAPAGE_SORTS_INCONNUS`) : après un arrêt de l'ordonnanceur
+  plus long, la réservation d'un message plus ancien se rend à la main par
+  l'exploitation (`credits.services.liberer`).
+  Fusionnée sur main le 30 novembre, avec l'accord de l'utilisateur, après
+  ses tests à base lancés en local.
 - **Connexion refusée comptée au sort inconnu** (risque restant) : toute
   `OSError` à l'appel de Jasmin, même un refus de connexion où rien n'est
   parti, laisse le marqueur de soumission ; le message finit en file au sort
