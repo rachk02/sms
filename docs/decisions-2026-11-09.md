@@ -96,6 +96,16 @@ Aucun commit en attente à l'ouverture de la journée.
 - **A5. Webhooks en production** : https obligatoire, ports 443 et 8443
   seulement. Rien ne change en développement ni en test. Registre : relecture
   de l'API publique, port libre.
+  Appliqué le 30 novembre : https était déjà seul permis en production
+  (`WEBHOOKS_ADRESSES_PRIVEES` faux). Le réglage `WEBHOOKS_PORTS_AUTORISES`
+  est vide par défaut (développement et test inchangés) et vaut (443, 8443)
+  dans `prod.py`. Contrôle dans `apps/api/webhooks.py` : `verifier_adresse`
+  (enregistrement et réactivation) et `_poster` (chaque livraison, avant toute
+  résolution de nom). Port absent : 443. Port illisible (texte, hors de 0 à
+  65535, signe, chiffres hors ASCII) : refusé ; le port 0 n'est pas pris pour
+  l'absence de port. Un point plus ancien sur un autre port échoue sans
+  connexion et finit désactivé après cinq échecs. Documentation publique de
+  l'API mise à jour.
 - **A6. Pièces jointes servies aux agents en téléchargement**
   (`response-content-disposition=attachment`), après relecture de tous les
   appelants de `fichiers.lien`. Registre : relecture du support.

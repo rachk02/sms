@@ -414,7 +414,8 @@ EVENEMENTS = dict(PointReception.Evenement.choices)
 
 WEBHOOKS = (
     "Déclarez un point de réception dans l'espace du compte, rubrique Webhooks : une "
-    "adresse https publique et les événements voulus. Le secret de signature (whsec_...) "
+    "adresse https publique, sur le port 443 (celui d'une adresse sans port) ou 8443, "
+    "et les événements voulus. Le secret de signature (whsec_...) "
     "n'est montré qu'une fois. Chaque événement arrive en POST JSON : id (stable : "
     "dédoublonnez sur lui), type, cree_le, donnees. Répondez 2xx en moins de dix "
     "secondes ; toute autre réponse, une redirection ou un silence est réessayé après "

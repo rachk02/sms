@@ -114,3 +114,22 @@ def test_aucun_autre_chemin_n_est_exempte_de_la_redirection_vers_https():
         "/x/metriques",
     ]
     assert _statuts(chemins) == {chemin: 301 for chemin in chemins}
+
+
+def test_la_production_limite_les_webhooks_au_443_et_au_8443():
+    environnement = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "SMS_"))}
+    environnement |= ENV_WEB
+    sortie = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import django, json; django.setup(); from django.conf import settings;"
+            " print(json.dumps([list(settings.WEBHOOKS_PORTS_AUTORISES),"
+            " settings.WEBHOOKS_ADRESSES_PRIVEES]))",
+        ],
+        capture_output=True,
+        text=True,
+        env=environnement,
+    )
+    assert sortie.returncode == 0, sortie.stderr
+    assert json.loads(sortie.stdout) == [[443, 8443], False]

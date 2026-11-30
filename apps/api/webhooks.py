@@ -114,6 +114,30 @@ def _hote_public(hote: str) -> bool:
     return _toutes_publiques(_adresses(hote))
 
 
+def _ports_autorises() -> tuple[int, ...]:
+    """Les ports permis sur l'adresse d'un point. Vide : aucune restriction
+    (développement et test). En production : 443 et 8443."""
+    return tuple(getattr(settings, "WEBHOOKS_PORTS_AUTORISES", ()))
+
+
+def _port_refuse(morceaux) -> bool:
+    """Vrai si l'adresse vise un port hors de la liste. Un port absent est le
+    443 de https. Un port illisible (texte, hors de 0 à 65535) est refusé."""
+    ports = _ports_autorises()
+    if not ports:
+        return False
+    try:
+        port = 443 if morceaux.port is None else morceaux.port
+    except ValueError:
+        return True
+    return port not in ports
+
+
+def _message_port() -> str:
+    ports = " et ".join(str(port) for port in _ports_autorises())
+    return f"Le port de l'adresse doit être {ports}."
+
+
 def verifier_adresse(url: str) -> str:
     url = (url or "").strip()
     morceaux = urlsplit(url)
@@ -125,6 +149,8 @@ def verifier_adresse(url: str) -> str:
         raise PointRefuse("L'adresse ne porte pas d'identifiants.")
     if len(url) > 500:
         raise PointRefuse("L'adresse dépasse 500 caractères.")
+    if _port_refuse(morceaux):
+        raise PointRefuse(_message_port())
     if not privees and not _hote_public(morceaux.hostname):
         raise PointRefuse("L'hôte doit être joignable publiquement.")
     return url
@@ -407,6 +433,10 @@ class Reponse:
 def _poster(url: str, corps: bytes, entetes: dict) -> Reponse:
     """Un POST, sans suivre de redirection : une redirection compte comme un
     échec. Le corps de la réponse n'est pas lu au-delà de quelques octets."""
+    # Une adresse enregistrée avant la règle des ports, ou modifiée en base,
+    # est refusée ici aussi : l'échec compte, le point finit désactivé.
+    if _port_refuse(urlsplit(url)):
+        return Reponse(None, "port non autorisé au moment de la livraison")
     # Le nom se résout une seule fois : l'adresse vérifiée est celle où l'on
     # se connecte.
     adresses = _adresses(urlsplit(url).hostname or "")

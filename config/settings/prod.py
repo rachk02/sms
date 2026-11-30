@@ -8,6 +8,8 @@ from .base import *
 PAIEMENTS_SIMULATEUR = False
 # Jamais de webhook vers une adresse interne en production (T-111).
 WEBHOOKS_ADRESSES_PRIVEES = False
+# Un point de réception ne vise que le 443 ou le 8443 (A5), jamais un port libre.
+WEBHOOKS_PORTS_AUTORISES = (443, 8443)
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True

@@ -169,6 +169,9 @@ API_QUOTAS = {
 # https. « 1 » accepte http et les adresses internes, pour le poste de
 # développement et les tests seulement : jamais en production.
 WEBHOOKS_ADRESSES_PRIVEES = env("WEBHOOKS_ADRESSES_PRIVEES", "") == "1"
+# Ports permis sur l'adresse d'un point de réception. Vide : aucune restriction
+# (développement et test) ; la production fixe 443 et 8443 (config/settings/prod.py).
+WEBHOOKS_PORTS_AUTORISES = ()
 STOCKAGE_OBJET = {
     "point_acces": env("MINIO_ENDPOINT"),
     "identifiant": env("MINIO_ROOT_USER"),

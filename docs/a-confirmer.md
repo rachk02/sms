@@ -112,6 +112,13 @@ responsable en l'absence de l'utilisateur, à confirmer :
   hôtes publics ; restreindre les ports pourrait casser des intégrateurs.
   Option possible : 443 et 80 seulement en production.
   Tranché le 9 novembre (A5), voir `decisions-2026-11-09.md`.
+  Appliqué le 30 novembre : en production, seuls le 443 (port d'une adresse
+  sans port) et le 8443 sont permis, à l'enregistrement, à la réactivation et
+  à chaque livraison. Un point déjà enregistré sur un autre port cesse de
+  recevoir : ses livraisons échouent sans connexion et, au cinquième échec, le
+  point est désactivé et son propriétaire prévenu. À vérifier avant le
+  déploiement : lire les adresses des points actifs en production, pour
+  prévenir les clients dont l'adresse vise un autre port.
 - **Temps de réponse d'une clé au préfixe inconnu, accepté.** Une clé dont le
   préfixe n'existe pas est refusée plus vite qu'une clé au secret faux, la
   vérification Argon2 n'ayant pas lieu : l'écart révèle si un préfixe existe.

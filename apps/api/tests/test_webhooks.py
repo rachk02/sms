@@ -473,3 +473,139 @@ def test_le_client_gere_ses_points_et_lit_son_journal_de_livraison(
     # Le seuil d'alerte se règle sur la même page.
     client.post("/compte/alerte-solde", {"seuil": "2500"})
     assert Client.objects.using("worker").get(id=compte_client.id).seuil_alerte_solde == 2500
+
+
+# A5 : en production, un point ne vise que le 443 ou le 8443.
+
+PUBLIQUE = "93.184.216.34"
+
+
+@pytest.fixture
+def production(settings, monkeypatch):
+    """Les réglages de production pour l'adresse d'un point : https seulement,
+    hôtes publics, ports 443 et 8443. Tout nom se résout vers une adresse
+    publique, et aucune connexion ne part."""
+    settings.WEBHOOKS_ADRESSES_PRIVEES = False
+    settings.WEBHOOKS_PORTS_AUTORISES = (443, 8443)
+    monkeypatch.setattr(
+        socket, "getaddrinfo", lambda hote, *a, **k: [(socket.AF_INET, 1, 6, "", (PUBLIQUE, 0))]
+    )
+    connexions = []
+
+    def connecter(adresse, *args, **kwargs):
+        connexions.append(adresse)
+        raise OSError("connexion interceptée par le test")
+
+    monkeypatch.setattr(socket, "create_connection", connecter)
+    return connexions
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://exemple.bf/webhooks",  # port absent : 443 implicite
+        "https://exemple.bf:443/webhooks",
+        "https://exemple.bf:8443/webhooks",
+        "https://exemple.bf:/webhooks",  # deux-points sans port : 443 implicite
+        "https://exemple.bf:00443/webhooks",  # zéros en tête, 443 tout de même
+        "https://[2606:4700::1111]:8443/webhooks",
+        "https://93.184.216.34:443/webhooks",
+    ],
+)
+def test_en_production_le_443_et_le_8443_sont_acceptes(compte, production, url):
+    point, _ = _point(compte, url)
+    assert point.url == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://exemple.bf/webhooks",  # http, port 80 implicite
+        "http://exemple.bf:443/webhooks",  # http sur le bon port : refusé quand même
+        "http://exemple.bf:8443/webhooks",
+        "https://exemple.bf:80/webhooks",
+        "https://exemple.bf:8080/webhooks",
+        "https://exemple.bf:444/webhooks",
+        "https://exemple.bf:4430/webhooks",
+        "https://exemple.bf:8444/webhooks",
+        "https://exemple.bf:22/webhooks",
+        "https://exemple.bf:6379/webhooks",
+        "https://exemple.bf:0/webhooks",  # zéro ne devient pas le 443 implicite
+        "https://exemple.bf:65536/webhooks",
+        "https://exemple.bf:99999999999/webhooks",
+        "https://exemple.bf:-443/webhooks",
+        "https://exemple.bf:+443/webhooks",
+        "https://exemple.bf:abc/webhooks",
+        "https://exemple.bf:443:443/webhooks",
+        "https://exemple.bf:443x/webhooks",
+        "https://exemple.bf: 443/webhooks",
+        "https://exemple.bf:４４３/webhooks",  # chiffres pleine chasse, pas du 443
+        "https://[2606:4700::1111]:8080/webhooks",
+        # Identifiants : refusés avant même d'examiner le port, et un nom
+        # d'utilisateur ne fait pas passer un autre port pour le 443.
+        "https://exemple.bf:443@exemple.bf:8080/webhooks",
+        "https://moi:secret@exemple.bf:8443/webhooks",
+        "https://exemple.bf:443@interne.exemple.bf:80/webhooks",
+    ],
+)
+def test_en_production_tout_autre_port_ou_port_illisible_est_refuse(compte, production, url):
+    with pytest.raises(webhooks.PointRefuse):
+        _point(compte, url)
+    assert not PointReception.objects.exists()
+
+
+def test_le_message_de_refus_nomme_les_ports_permis(compte, production):
+    with pytest.raises(webhooks.PointRefuse, match="443 et 8443"):
+        _point(compte, "https://exemple.bf:8080/webhooks")
+
+
+def test_hors_production_aucun_port_n_est_restreint(compte, settings, monkeypatch):
+    """Développement et test : la liste est vide, tout port reste permis, y compris
+    sur une adresse publique en https."""
+    settings.WEBHOOKS_ADRESSES_PRIVEES = False
+    assert tuple(settings.WEBHOOKS_PORTS_AUTORISES) == ()
+    monkeypatch.setattr(
+        socket, "getaddrinfo", lambda hote, *a, **k: [(socket.AF_INET, 1, 6, "", (PUBLIQUE, 0))]
+    )
+    for url in ("https://exemple.bf:8080/x", "https://exemple.bf:80/x", "https://exemple.bf:9/x"):
+        _point(compte, url)
+
+
+def test_la_livraison_refuse_un_port_hors_liste_sans_se_connecter(compte, production, settings):
+    """Un point enregistré avant la règle (ou modifié en base) ne reçoit plus rien :
+    la livraison échoue sans ouvrir de connexion, et comme tout échec elle compte
+    pour la désactivation du point."""
+    client, _ = compte
+    settings.WEBHOOKS_PORTS_AUTORISES = ()
+    ancien, _ = _point(compte, "https://exemple.bf:8080/webhooks")
+    settings.WEBHOOKS_PORTS_AUTORISES = (443, 8443)
+    (livraison,) = _repartir(_evenement(client))
+    with pytest.raises(webhooks.LivraisonEchouee, match="port non autorisé"):
+        webhooks.livrer(livraison.id)
+    assert production == []
+    livraison.refresh_from_db()
+    ancien.refresh_from_db()
+    assert livraison.etat == Livraison.Etat.EN_COURS
+    assert "port non autorisé" in livraison.derniere_erreur
+    assert ancien.echecs_consecutifs == 1
+
+
+def test_la_livraison_vers_le_8443_se_connecte_a_l_adresse_verifiee(compte, production):
+    client, _ = compte
+    _point(compte, "https://exemple.bf:8443/webhooks")
+    (livraison,) = _repartir(_evenement(client))
+    with pytest.raises(webhooks.LivraisonEchouee):
+        webhooks.livrer(livraison.id)
+    assert production == [(PUBLIQUE, 8443)]
+
+
+def test_la_reactivation_refuse_un_port_hors_liste(compte, production, settings):
+    _, admin = compte
+    settings.WEBHOOKS_PORTS_AUTORISES = ()
+    ancien, _ = _point(compte, "https://exemple.bf:8080/webhooks")
+    webhooks.desactiver_point(ancien, auteur=admin)
+    settings.WEBHOOKS_PORTS_AUTORISES = (443, 8443)
+    with pytest.raises(webhooks.PointRefuse, match="443 et 8443"):
+        webhooks.reactiver_point(ancien, auteur=admin)
+    ancien.refresh_from_db()
+    assert not ancien.actif
