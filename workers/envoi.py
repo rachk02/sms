@@ -100,8 +100,9 @@ class WorkerEnvoi(Worker):
 
         Un envoi unitaire non soumis ne rend sa réservation que s'il est fini
         (rejeté, annulé). Resté en file au sort inconnu, il est peut-être chez
-        l'opérateur : sa réservation reste active jusqu'à la vérification
-        (relecture de sécurité E)."""
+        l'opérateur : sa réservation reste active tant qu'un accusé pourrait
+        arriver, puis l'ordonnanceur la rend (`liberer_sorts_inconnus`,
+        relecture de sécurité E)."""
         from apps.core.etats import ETATS_TERMINAUX
         from apps.credits.services import SansReservation, solder_message
         from apps.journal.models import Message

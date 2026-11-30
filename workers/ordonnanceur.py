@@ -71,6 +71,54 @@ def solder_envois_unitaires(taille: int = 500) -> int:
     return len(lignes)
 
 
+# Envois hors campagne restés en file au sort inconnu (soumission interrompue,
+# passerelle incapable d'en dire le sort) : leur réservation est gardée tant
+# qu'un accusé pourrait encore arriver, puis rendue. Lecture par la clé exacte
+# du message, date de réception comprise.
+SORTS_INCONNUS_A_LIBERER = """
+SELECT r.id, r.client_id, r.message_id
+FROM credits_reservation AS r
+JOIN journal_message AS m ON m.id = r.message_id AND m.date_reception = r.message_date_reception
+WHERE r.etat = 'ACTIVE' AND r.message_id IS NOT NULL
+  AND m.etat = %s AND m.motif_echec = %s AND m.date_soumission IS NULL
+  AND m.soumission_debutee_le < %s AND m.date_reception < %s
+ORDER BY r.cree_le
+LIMIT %s
+"""
+
+
+def liberer_sorts_inconnus(maintenant=None, taille: int = 500) -> int:
+    """Rend la réservation d'un envoi unitaire resté au sort inconnu au-delà de
+    la validité de la corrélation (72 heures et la marge) : aucun accusé ne
+    peut plus le rattacher, et le client ne paie pas ce qu'aucun accusé ne
+    prouve (décision du 29 septembre 2026). Le message reste en file, motif
+    posé, pour l'exploitation. Renvoie le nombre de réservations rendues."""
+    from django.db import connection
+    from django.utils import timezone
+
+    from apps.core.etats import Etat
+    from apps.credits.services import liberer
+    from apps.journal.services import MOTIF_SORT_INCONNU
+    from apps.telecom.correlation import validite
+
+    limite = (maintenant or timezone.now()) - validite()
+    with connection.cursor() as curseur:
+        curseur.execute(
+            SORTS_INCONNUS_A_LIBERER, [Etat.EN_FILE, MOTIF_SORT_INCONNU, limite, limite, taille]
+        )
+        lignes = curseur.fetchall()
+    for reservation_id, client_id, message_id in lignes:
+        montant = liberer(reservation_id)
+        journal.warning(
+            "Envoi %s au sort inconnu depuis plus de la validité : %s FCFA rendus au client %s.",
+            message_id,
+            montant,
+            client_id,
+            extra={"message_id": str(message_id), "client_id": str(client_id)},
+        )
+    return len(lignes)
+
+
 class Ordonnanceur(Worker):
     nom = "ordonnanceur"
     attente_verrou_s = 5.0
@@ -146,6 +194,7 @@ class Ordonnanceur(Worker):
                     if time.monotonic() - dernier_constat >= self.periode_sans_accuse_s:
                         await sync_to_async(constater_sans_accuse)()
                         await sync_to_async(solder_envois_unitaires)()
+                        await sync_to_async(liberer_sorts_inconnus)()
                         # Préavis et clôtures des tickets échus (T-102).
                         await sync_to_async(traiter_echeances)()
                         # Page publique d'état, poussée chaque minute (T-103).
