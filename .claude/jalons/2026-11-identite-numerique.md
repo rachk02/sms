@@ -1,6 +1,6 @@
-# Chantier : identité numérique (logo, couleurs, kit)
+# Chantier : identité numérique (nom Sira, logo, couleurs, kit)
 
-- Objectif : doter EL-IMMEKA SMS d'un logo, d'une palette et d'un kit, avant la refonte de l'interface et les pages publiques.
+- Objectif : doter le produit (nom retenu : Sira) d'un logo, d'une palette et d'un kit, avant la refonte de l'interface et les pages publiques.
 - Périmètre : logo abstrait sans lettre, déclinaisons, icônes, couleurs, guide d'usage. Hors périmètre : intégration au dépôt, interface, pages publiques.
 - Ouverture : 30 novembre 2026.
 - Clôture : à venir.
@@ -9,12 +9,14 @@
 ## Décisions
 
 - [2026-11-30 09:06:07] Ordre décidé avec l'utilisateur : proposition de logo, puis identité numérique, puis pages (journal).
-- [2026-11-30 2026-11-30 09:31:00] Piste D retenue : Envoi, un carré dont un quart part en livraison (journal).
+- [2026-11-30 09:31:00] Piste D retenue : Envoi, un carré dont un quart part en livraison (journal).
+- [2026-11-30 10:04:01] Correction de la ligne précédente : l'utilisateur écarte Envoi et le nom EL-IMMEKA SMS, retient le nom Sira (voir le journal du 30 novembre) puis la piste D, le giratoire, et demande le kit complet.
 
 ## Travaux
 
 - Premières pistes avec lettres rejetées par l'utilisateur ; trois pistes abstraites produites, puis un deuxième tour de versions améliorées (journal du 30 novembre).
-- [2026-11-30 2026-11-30 09:31:01] Kit produit dans `docs_of_interest/identite/kit/` (hors git) : SVG, PNG, icônes web, jetons CSS, planche, guide d'usage. Aucun commit de code.
+- [2026-11-30 09:31:01] Kit produit dans `docs_of_interest/identite/kit/` (hors git) : SVG, PNG, icônes web, jetons CSS, planche, guide d'usage. Aucun commit de code.
+- [2026-11-30 10:04:02] Kit Sira produit dans `docs_of_interest/identite/kit/` (hors git) : 30 SVG, 13 PNG, icônes web, jetons CSS, planche, guide d'usage, scripts de reconstruction. L'ancien kit Envoi est conservé dans `kit-envoi-ecarte/`. Aucun commit de code.
 
 ## Reste à faire et risques
 
@@ -22,6 +24,7 @@
 - Recherche d'antériorité sur le symbole : non faite.
 - Pantone non défini, CMJN approché, pas de PDF ni d'EPS.
 - Intégration au dépôt (static, gabarits, favicon, courriels) : à faire par la session qui écrit le code, après validation de l'utilisateur.
+- [2026-11-30 10:04:02] Correction : le nom affiché est SIRA, sans SMS ; reste à vérifier la marque (OAPI) et le nom de domaine, et le sens en mooré. Reste aussi à faire tester la lecture du symbole (risque de lecture comme icône de recyclage ou d'actualisation).
 
 ## Bilan
 
