@@ -44,8 +44,16 @@ class WorkerEnvoi(Worker):
 
         # Refaite quand le connecteur a été modifié au back-office (T-97) :
         # hôte, identifiants ou réglages pris en compte sans redémarrage.
+        # Refaite aussi quand elle se dit indisponible : un seul délai dépassé
+        # chez Jasmin la marque déconnectée, et sans cela elle refuserait toutes
+        # les soumissions suivantes de ce processus avant même de tenter l'appel,
+        # chacune finissant au sort inconnu (relecture de sécurité E).
         passerelle = self.passerelles.get(connecteur.id)
-        if passerelle is None or self.versions.get(connecteur.id) != connecteur.modifie_le:
+        if (
+            passerelle is None
+            or self.versions.get(connecteur.id) != connecteur.modifie_le
+            or not passerelle.disponible
+        ):
             passerelle = passerelle_pour(connecteur)
             self.passerelles[connecteur.id] = passerelle
             self.versions[connecteur.id] = connecteur.modifie_le
