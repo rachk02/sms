@@ -16,6 +16,7 @@ registre de crédits, une fois et une seule :
    transactions.
 """
 
+import hashlib
 import logging
 import math
 from dataclasses import dataclass
@@ -68,7 +69,9 @@ def verifier(fournisseur_code: str, reference: str) -> Transaction | None:
     return appliquer_statut(fournisseur_code, reference, statut)
 
 
-def _alerter(transaction_: Transaction, motif: str, **donnees) -> None:
+def _alerter(
+    transaction_: Transaction, motif: str, *, cle_idempotence: str | None = None, **donnees
+) -> None:
     journal.error(
         "Paiement %s (%s %s) : %s.",
         transaction_.id,
@@ -82,6 +85,7 @@ def _alerter(transaction_: Transaction, motif: str, **donnees) -> None:
         client_id=transaction_.client_id,
         objet_id=transaction_.id,
         donnees={"motif": motif, **donnees},
+        cle_idempotence=cle_idempotence,
     )
 
 
@@ -118,6 +122,23 @@ def _confirmer(transaction_: Transaction, statut: fournisseurs.Statut) -> None:
         return  # déjà crédité : rappel réémis ou rejoué
     if Etat.CONFIRME not in TRANSITIONS[transaction_.etat]:
         _alerter(transaction_, f"confirmé par le fournisseur alors que {transaction_.etat}")
+        return
+    if statut.devise != fournisseurs.DEVISE:
+        # Rien n'est crédité et l'état ne change pas : la transaction reste
+        # reprise-able (un statut en XOF la créditera), et l'alerte la signale.
+        # La devise vient du fournisseur : tronquée avant de l'écrire. La relance
+        # revérifie chaque minute tant que le paiement attend : l'événement est
+        # unique par transaction et par devise annoncée (la ligne du journal
+        # applicatif, elle, se répète), un changement de devise reste signalé.
+        devise = str(statut.devise)
+        _alerter(
+            transaction_,
+            f"devise confirmée autre que le {fournisseurs.DEVISE} : rien n'est crédité",
+            cle_idempotence=(
+                f"paiement-devise:{transaction_.id}:{hashlib.sha256(devise.encode()).hexdigest()[:16]}"
+            ),
+            devise=devise[:10],
+        )
         return
     if statut.montant != transaction_.montant:
         _alerter(

@@ -167,6 +167,22 @@ Aucun commit en attente à l'ouverture de la journée.
   sans quoi la migration échoue (à la charge de l'utilisateur).
 - **B2. Devise du statut** : seul le XOF crédite ; toute autre devise lève
   une alerte sans rien créditer. Registre : relecture des rappels de paiement.
+  Appliqué le 30 novembre, un seul contrôle, dans `_confirmer`
+  (`paiements/services.py`), là où le crédit se décide : avant le changement
+  d'état de la transaction, avant toute écriture au registre et avant le
+  contrôle du montant. Un seul chemin en ligne crédite (rappel, relance de
+  l'ordonnanceur et simulateur passent tous par `verifier`) ; la saisie
+  manuelle (virement, espèces) n'a ni fournisseur ni devise et reste en FCFA
+  entiers. `Statut.devise` est vide par défaut, donc fermée : un adaptateur qui
+  ne la rend pas ne crédite rien. Seule la chaîne exacte `XOF` passe (`xof`,
+  espaces, `EUR`, vide, absente : refusées). Refus : erreur au journal,
+  événement `paiements.transaction.anomalie` avec la devise tronquée à dix
+  caractères, transaction inchangée (reprise-able par un statut en XOF), aucun
+  ACHAT. Une transaction déjà CONFIRME n'est pas touchée. Bruit : la relance
+  revérifie chaque minute pendant les quinze minutes d'attente, puis toutes les
+  quinze minutes pendant un jour pour les expirés ; l'événement est unique par
+  transaction et par devise annoncée (clé d'idempotence), seule la ligne du
+  journal applicatif se répète. Pas de migration ; B1 intact.
 - **B3. `core.Audit`** : les deux `ForeignKey` deviennent des UUID simples,
   indexés, sous le même nom de colonne. La migration ne touche aucune
   politique de cloisonnement ; si elle le devait, arrêt et retour à la session

@@ -176,6 +176,11 @@ par la session responsable en l'absence de l'utilisateur, à confirmer :
   Un vrai fournisseur devra rendre sa devise, et un statut dans une autre
   devise ne devra rien créditer.
   Tranché le 9 novembre (B2), voir `decisions-2026-11-09.md`.
+  Appliqué le 30 novembre : `Statut` porte une `devise`, vide par défaut, et
+  seule la chaîne exacte `XOF` crédite. **À lire par celui qui branchera le
+  premier fournisseur de paiement réel (lot 9) : son adaptateur doit rendre la
+  devise exacte `XOF` dans `Statut`, sinon aucun de ses paiements ne créditera**
+  (alerte `paiements.transaction.anomalie`, transaction inchangée).
 
 ## Relecture des exports et des imports, 8 novembre 2026
 

@@ -31,13 +31,22 @@ class Rappel:
     reference: str
 
 
+# La seule devise qui crédite. Les crédits sont des FCFA entiers : un montant dans
+# une autre devise n'a pas de valeur en crédits sans taux de change, que la
+# plateforme ne fixe pas.
+DEVISE = "XOF"
+
+
 @dataclass(frozen=True)
 class Statut:
     """Ce que l'API de statut du fournisseur dit d'une référence. Seul un statut
-    CONFIRME, au montant attendu, crédite. INCONNU : référence qu'il ignore."""
+    CONFIRME, au montant attendu et en XOF, crédite. INCONNU : référence qu'il
+    ignore. La devise est exacte : « xof », « EUR » ou une devise absente ne
+    créditent pas, et chaque adaptateur doit la rendre."""
 
     etat: str  # CONFIRME, ECHOUE, EN_ATTENTE ou INCONNU
     montant: int | None = None
+    devise: str = ""
 
 
 @dataclass(frozen=True)
@@ -132,7 +141,9 @@ class Simule(Fournisseur):
         etat = client_redis().hgetall(CLE_SIMULATION.format(reference=reference))
         if not etat:
             return Statut("INCONNU")
-        return Statut(etat[b"etat"].decode(), int(etat[b"montant"]))
+        # Une simulation écrite sans devise (avant B2) était en FCFA.
+        devise = etat.get(b"devise", DEVISE.encode()).decode()
+        return Statut(etat[b"etat"].decode(), int(etat[b"montant"]), devise)
 
     def lire_rappel(self, corps: bytes) -> Rappel | None:
         try:
@@ -149,11 +160,12 @@ class Simule(Fournisseur):
 CLE_SIMULATION = "sms:paiements:simule:{reference}"
 
 
-def simuler(reference: str, *, montant: int, etat: str) -> None:
+def simuler(reference: str, *, montant: int, etat: str, devise: str = DEVISE) -> None:
     """Fixe ce que le fournisseur simulé sait d'un paiement : le client a payé
-    (CONFIRME), refusé (ECHOUE) ou n'a encore rien fait (EN_ATTENTE)."""
+    (CONFIRME), refusé (ECHOUE) ou n'a encore rien fait (EN_ATTENTE), dans la
+    devise annoncée (XOF sauf essai)."""
     cle = CLE_SIMULATION.format(reference=reference)
-    client_redis().hset(cle, mapping={"etat": etat, "montant": montant})
+    client_redis().hset(cle, mapping={"etat": etat, "montant": montant, "devise": devise})
     client_redis().expire(cle, 30 * 24 * 3600)
 
 
