@@ -169,6 +169,8 @@ class Rejeu:
     erreur: str
     # Vrai si le message est reparti (ou repartirait, à blanc) vers sa file.
     rejouable: bool
+    # Numéro de livraison sur le canal de lecture : diagnostic seulement.
+    delivery_tag: int | None = None
 
 
 def files_d_origine(topologie: Topologie = TOPOLOGIE) -> set[str]:
@@ -193,13 +195,17 @@ async def rejouer_rebut(
     état déjà atteint : un message rejoué deux fois n'a pas d'effet double.
 
     Les lectures passent par un canal ouvert pour l'occasion, qui confirme ses
-    publications (le défaut d'aio-pika) et qui est fermé à la fin : c'est le
-    courtier qui rend alors au rebut tout message lu et non acquitté. Un rejet
-    message par message ne revenait pas de façon fiable (CI du 30 novembre).
+    publications et qui est fermé à la fin : c'est le courtier qui rend alors
+    au rebut tout message lu et non acquitté. Un rejet message par message ne
+    revenait pas de façon fiable (CI du 30 novembre). Ce canal est un canal
+    simple, pas un canal robuste : une erreur de canal n'est pas masquée par
+    une réouverture silencieuse, elle remonte à l'appelant.
     """
     connues = files_d_origine(topologie)
     rapport = []
-    async with connexion.channel() as lecture:
+    lecture = aio_pika.Channel(connexion, publisher_confirms=True)
+    await lecture.initialize()
+    try:
         file = await lecture.declare_queue(topologie.rebut, durable=True)
         nombre = file.declaration_result.message_count
         if limite is not None:
@@ -212,7 +218,13 @@ async def rejouer_rebut(
             origine = str(entetes.get(ENTETE_FILE, ""))
             rejouable = origine in connues
             rapport.append(
-                Rejeu(message.message_id, origine, str(entetes.get(ENTETE_ERREUR, "")), rejouable)
+                Rejeu(
+                    message.message_id,
+                    origine,
+                    str(entetes.get(ENTETE_ERREUR, "")),
+                    rejouable,
+                    message.delivery_tag,
+                )
             )
             if not (appliquer and rejouable):
                 continue
@@ -231,4 +243,9 @@ async def rejouer_rebut(
             )
             # Publication confirmée : le message quitte le rebut.
             await message.ack()
+    finally:
+        # Une erreur de canal l'a peut-être déjà fermé : elle remonte telle
+        # quelle, la fermeture ne la remplace pas.
+        if not lecture.is_closed:
+            await lecture.close()
     return rapport

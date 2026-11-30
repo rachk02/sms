@@ -160,7 +160,7 @@ def test_un_message_toujours_en_echec_suit_les_paliers_puis_finit_au_rebut():
     assert rebut.body == b"notification"
 
 
-def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
+def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine(monkeypatch):
     """Décision C6 : à blanc, rien ne bouge ; avec appliquer, un message dont la
     file d'origine est connue y retourne, compteur de tentatives remis à zéro ;
     un message sans origine connue reste au rebut."""
@@ -168,6 +168,33 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
 
     topologie = _topologie()
     origine = topologie.nom("webhooks.sortants")
+    # Diagnostic en cas d'échec : chaque canal de lecture ouvert par
+    # rejouer_rebut, son numéro, et s'il était déjà fermé quand on l'a fermé.
+    canaux, rapports = [], []
+
+    class CanalObserve(aio_pika.Channel):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.ferme_avant = None
+            canaux.append(self)
+
+        async def close(self, exc=None):
+            self.ferme_avant = self.is_closed
+            await super().close(exc)
+
+    monkeypatch.setattr(aio_pika, "Channel", CanalObserve)
+
+    def etat(compte):
+        lus = [[r.delivery_tag for r in rapport] for rapport in rapports]
+        vus = [
+            (c.number, "fermé par le courtier" if c.ferme_avant is None else "fermé par nous")
+            for c in canaux
+        ]
+        return f"compte relu {compte} ; canaux de lecture {vus} ; tags lus {lus}"
+
+    async def compter(canal, attendu):
+        compte = await _compter(canal, topologie.rebut, attendu)
+        assert compte == attendu, etat(compte)
 
     async def scenario():
         connexion = await bus.connecter()
@@ -189,14 +216,16 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
                 cible = await canal.declare_queue(origine, passive=True)
 
                 a_blanc = await rejouer_rebut(connexion, topologie=topologie)
+                rapports.append(a_blanc)
                 assert [(r.message_id, r.rejouable) for r in a_blanc] == [
                     ("a-rejouer", True),
                     ("orphelin", False),
                 ]
-                assert await _compter(canal, topologie.rebut, 2) == 2
+                await compter(canal, 2)
                 assert await cible.get(fail=False) is None
 
                 rejoues = await rejouer_rebut(connexion, appliquer=True, topologie=topologie)
+                rapports.append(rejoues)
                 assert sum(r.rejouable for r in rejoues) == 1
                 message = await _attendre(cible, 5)
                 assert message.body == b"a-rejouer"
@@ -206,10 +235,11 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
                 await message.ack()
                 # Seul l'orphelin reste : un nouvel essai à blanc le relit, et
                 # le laisse encore au rebut.
-                assert await _compter(canal, topologie.rebut, 1) == 1
+                await compter(canal, 1)
                 reste = await rejouer_rebut(connexion, topologie=topologie)
+                rapports.append(reste)
                 assert [(r.message_id, r.rejouable) for r in reste] == [("orphelin", False)]
-                assert await _compter(canal, topologie.rebut, 1) == 1
+                await compter(canal, 1)
             finally:
                 await _nettoyer(canal, topologie)
 
