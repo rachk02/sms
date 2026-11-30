@@ -49,17 +49,31 @@ async def _attendre(file, delai_s):
     raise AssertionError(f"aucun message dans {file.name} après {delai_s} s")
 
 
-async def _compter(canal, nom, attendu, delai_s=5):
-    """Le nombre de messages prêts dans la file, relu jusqu'à `attendu` ou la
-    fin du délai : un message rendu au rebut à la fermeture d'un canal y
-    revient sans réponse du courtier qui le confirme. Il exige la valeur
-    exacte et ne masque donc pas une perte."""
-    fin = time.monotonic() + delai_s
-    while True:
-        compte = (await canal.declare_queue(nom, passive=True)).declaration_result.message_count
-        if compte == attendu or time.monotonic() >= fin:
-            return compte
-        await asyncio.sleep(0.02)
+async def _pretes(canal, nom) -> int:
+    """Les messages prêts dans la file, demandés au courtier. Pas par
+    `declare_queue(passive=True)` d'un canal robuste : pour une file qu'il a
+    déjà déclarée, il rend l'objet gardé en cache et son compte d'alors, sans
+    rien demander (aio-pika, robust_channel.py). C'est ce compte périmé qui
+    faisait échouer le test du rebut (CI du 30 novembre)."""
+    sous_jacent = await canal.get_underlay_channel()
+    return (await sous_jacent.queue_declare(nom, passive=True)).message_count
+
+
+def _vue_du_courtier(nom) -> str:
+    """La file vue par l'API de gestion, pour le message d'un échec."""
+    from apps.backoffice.selectors import files_du_courtier
+
+    files = files_du_courtier() or []
+    return str(
+        [
+            {
+                cle: file.get(cle)
+                for cle in ("messages_ready", "messages_unacknowledged", "messages")
+            }
+            for file in files
+            if file.get("name") == nom
+        ]
+    )
 
 
 def test_il_y_a_treize_files_de_trafic():
@@ -160,41 +174,18 @@ def test_un_message_toujours_en_echec_suit_les_paliers_puis_finit_au_rebut():
     assert rebut.body == b"notification"
 
 
-def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine(monkeypatch):
+def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine():
     """Décision C6 : à blanc, rien ne bouge ; avec appliquer, un message dont la
     file d'origine est connue y retourne, compteur de tentatives remis à zéro ;
-    un message sans origine connue reste au rebut."""
+    un message sans origine connue reste au rebut. Vérifié par relecture du
+    rebut, et par le compte demandé au courtier."""
     from apps.core.files import ENTETE_REJEU, rejouer_rebut
 
     topologie = _topologie()
     origine = topologie.nom("webhooks.sortants")
-    # Diagnostic en cas d'échec : chaque canal de lecture ouvert par
-    # rejouer_rebut, son numéro, et s'il était déjà fermé quand on l'a fermé.
-    canaux, rapports = [], []
 
-    class CanalObserve(aio_pika.Channel):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            self.ferme_avant = None
-            canaux.append(self)
-
-        async def close(self, exc=None):
-            self.ferme_avant = self.is_closed
-            await super().close(exc)
-
-    monkeypatch.setattr(aio_pika, "Channel", CanalObserve)
-
-    def etat(compte):
-        lus = [[r.delivery_tag for r in rapport] for rapport in rapports]
-        vus = [
-            (c.number, "fermé par le courtier" if c.ferme_avant is None else "fermé par nous")
-            for c in canaux
-        ]
-        return f"compte relu {compte} ; canaux de lecture {vus} ; tags lus {lus}"
-
-    async def compter(canal, attendu):
-        compte = await _compter(canal, topologie.rebut, attendu)
-        assert compte == attendu, etat(compte)
+    def lus(rapport):
+        return [(r.message_id, r.rejouable) for r in rapport]
 
     async def scenario():
         connexion = await bus.connecter()
@@ -214,32 +205,30 @@ def test_le_rebut_se_rejoue_a_blanc_puis_pour_de_bon_vers_la_file_d_origine(monk
                         routing_key=topologie.rebut,
                     )
                 cible = await canal.declare_queue(origine, passive=True)
+                tous = [("a-rejouer", True), ("orphelin", False)]
 
-                a_blanc = await rejouer_rebut(connexion, topologie=topologie)
-                rapports.append(a_blanc)
-                assert [(r.message_id, r.rejouable) for r in a_blanc] == [
-                    ("a-rejouer", True),
-                    ("orphelin", False),
-                ]
-                await compter(canal, 2)
+                # À blanc, deux fois : le second essai relit les mêmes messages.
+                assert lus(await rejouer_rebut(connexion, topologie=topologie)) == tous
+                relus = await rejouer_rebut(connexion, topologie=topologie)
+                assert lus(relus) == tous, _vue_du_courtier(topologie.rebut)
+                assert await _pretes(canal, topologie.rebut) == 2, _vue_du_courtier(topologie.rebut)
                 assert await cible.get(fail=False) is None
 
                 rejoues = await rejouer_rebut(connexion, appliquer=True, topologie=topologie)
-                rapports.append(rejoues)
-                assert sum(r.rejouable for r in rejoues) == 1
+                assert lus(rejoues) == tous
                 message = await _attendre(cible, 5)
                 assert message.body == b"a-rejouer"
                 assert ENTETE_TENTATIVE not in message.headers
                 assert message.headers[ENTETE_REJEU] == 1
                 assert message.headers[ENTETE_FILE] == origine
                 await message.ack()
-                # Seul l'orphelin reste : un nouvel essai à blanc le relit, et
-                # le laisse encore au rebut.
-                await compter(canal, 1)
+
+                # Seul l'orphelin reste au rebut.
                 reste = await rejouer_rebut(connexion, topologie=topologie)
-                rapports.append(reste)
-                assert [(r.message_id, r.rejouable) for r in reste] == [("orphelin", False)]
-                await compter(canal, 1)
+                assert lus(reste) == [("orphelin", False)], _vue_du_courtier(topologie.rebut)
+                assert await _pretes(canal, topologie.rebut) == 1, _vue_du_courtier(topologie.rebut)
+                # La limite borne la lecture.
+                assert lus(await rejouer_rebut(connexion, topologie=topologie, limite=0)) == []
             finally:
                 await _nettoyer(canal, topologie)
 

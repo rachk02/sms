@@ -199,7 +199,10 @@ async def rejouer_rebut(
     au rebut tout message lu et non acquitté. Un rejet message par message ne
     revenait pas de façon fiable (CI du 30 novembre). Ce canal est un canal
     simple, pas un canal robuste : une erreur de canal n'est pas masquée par
-    une réouverture silencieuse, elle remonte à l'appelant.
+    une réouverture silencieuse, elle remonte à l'appelant. La lecture va
+    jusqu'à ce que le rebut ne rende plus rien, bornée par `limite` : un
+    message lu et non acquitté n'est jamais relivré sur le même canal, la
+    boucle se termine.
     """
     connues = files_d_origine(topologie)
     rapport = []
@@ -207,10 +210,7 @@ async def rejouer_rebut(
     await lecture.initialize()
     try:
         file = await lecture.declare_queue(topologie.rebut, durable=True)
-        nombre = file.declaration_result.message_count
-        if limite is not None:
-            nombre = min(nombre, limite)
-        for _ in range(nombre):
+        while limite is None or len(rapport) < limite:
             message = await file.get(fail=False)
             if message is None:
                 break
