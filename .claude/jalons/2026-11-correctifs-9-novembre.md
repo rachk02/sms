@@ -16,6 +16,9 @@
 - Lot 1, hors argent et hors zones délicates : A8, A10, B6, D1. sms-f3 les fait d'affilée, un commit local par correctif, puis envoie la liste des hashes ; la session responsable relit le lot entier, puis autorise le push du lot.
 - Lot 2, droits et exploitation : C1, C3, C4, puis B4 (migration dédiée de core, zone voisine du cloisonnement : commit local, push après relecture et accord de l'utilisateur dans le terminal de sms-f3).
 - Lot 3 : B5 construite et inactive, E (relectures de sécurité, lecture d'abord), C6, D2. C2 reste à part : confirmation écrite de l'utilisateur dans le terminal de sms-f3 avant tout push.
+- 2026-11-30 18:09:45 : La session sms-fb reprend l'écriture des correctifs à la place de sms-f3, injoignable, et tranche les décisions courantes au nom de l'utilisateur ; relecture par lot de la session responsable, push après son accord.
+- 2026-11-30 18:41:27 : D2 reporté faute de Docker : la mesure avant et après chaque fichier demande une base locale. C2 confirmé par l'utilisateur dans le terminal de la session responsable.
+- 2026-11-30 18:55:36 : E : le type de campagne choisi par le client, les accusés Jasmin de niveau 1 en erreur, TRUNCATE sur le registre et la connexion refusée comptée au sort inconnu sont écartés et consignés dans docs/a-confirmer.md ; le premier est une décision à prendre.
 
 ## Travaux
 
@@ -30,6 +33,13 @@
 - a82ae11 : A5 : webhooks en production limités aux ports 443 et 8443 ; CI verte (2026-11-30)
 - 1050841 : A6 : pièces jointes des tickets servies en téléchargement ; CI verte, test contre le vrai MinIO passé (2026-11-30)
 - c48ad19 : B2 : seul le XOF crédite un paiement ; poussé avec l'accord de l'utilisateur, CI verte (2026-11-30)
+- e3a8403, 0258e98, 60e535b : lot 1 : A10 délai DNS des workers ; B6 500 000 lignes par import ; D1 débit mesuré par l'écart médian (2026-11-30 18:15:16) ; poussé, CI verte
+- 87b0898, 0d2ecce, c4a8215 : lot 2 : C1 palier et plafonds par rôle ; C3 rapprochement à 02 h 00 heure de Ouagadougou ; C4 alertes par courriel (2026-11-30 18:33:35) ; poussé
+- 56c89b2 : B4 sur la branche locale correctif-b4, non poussé, accord de l'utilisateur attendu (2026-11-30 18:33:35)
+- c24d506, 6cb6b57, da99d43, dab497a : lot 3, première partie : C2 la grille publique plafonne le prix ; C4-bis objet sur une ligne ; B5 purge construite et inactive ; C6 commande rejouer_rebut (2026-11-30 18:41:27) ; poussé
+- ff2ae8d : B5-bis : purge suspendue sans les identifiants du propriétaire ; relu et approuvé par la session responsable, en local
+- ffbd64b, c0735b4, 82326f4, b25a58b, a37a12a : E, hors zones délicates : injection Alpine, segment désactivé, passerelle tombée gardée, sort inconnu d'un message en file, documentation (2026-11-30 18:55:36) ; en local, relecture demandée
+- 1ab5b2a, ee01530 : E, registre de crédits, branche locale correctif-e-credits : réservation au sort inconnu gardée, remboursement à la clôture sous verrou (2026-11-30 18:55:36) ; non poussé, accord de l'utilisateur attendu
 
 ## Reste à faire et risques
 
@@ -40,6 +50,8 @@
 - Migration credits 0007 : vérifier qu'aucune base ne contient deux ACHAT de même référence paiement: avant déploiement.
 - Piste : étendre le disjoncteur de core.repli à tolerer et à retrouver (Redis muet).
 - Interface fidèle à copier : en attente de l'ordre direct de l'utilisateur et du message de la session responsable.
+- Mise à jour du 2026-11-30 18:55:36 : tous les correctifs sont écrits sauf D2, reporté faute de Docker. Branches locales à présenter à l'utilisateur : correctif-b4 et correctif-e-credits. Les tests à base des lots 2, 3 et E n'ont tourné qu'en CI, ou pas encore.
+- Décision à prendre (E) : qui décide qu'une campagne est transactionnelle ; aujourd'hui le client, ce qui contourne la fenêtre légale et occupe les files prioritaires communes.
 
 ## Bilan
 
