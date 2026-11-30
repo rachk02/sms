@@ -18,6 +18,7 @@
 - [2026-11-30 09:31:01] Kit produit dans `docs_of_interest/identite/kit/` (hors git) : SVG, PNG, icônes web, jetons CSS, planche, guide d'usage. Aucun commit de code.
 - [2026-11-30 10:04:02] Kit Sira produit dans `docs_of_interest/identite/kit/` (hors git) : 30 SVG, 13 PNG, icônes web, jetons CSS, planche, guide d'usage, scripts de reconstruction. L'ancien kit Envoi est conservé dans `kit-envoi-ecarte/`. Aucun commit de code.
 - [2026-11-30 10:15:52] Planche de quatre palettes produite à la demande de l'utilisateur après sa question sur le choix de la couleur (`kit/presentation/palettes.png`).
+- [2026-11-30 10:20:14] Planche de palettes refaite en mode clair (fond blanc) et mode sombre (noir profond), avec ton éclairci du principal sur noir (`kit/presentation/palettes.png`). Le kit en cours reste en vert et or sur papier, à recaler selon le choix.
 
 ## Reste à faire et risques
 
