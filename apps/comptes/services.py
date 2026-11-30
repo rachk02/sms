@@ -69,6 +69,95 @@ def changer_mode_reglement(client: Client, mode: str, *, auteur, motif: str) -> 
     return client
 
 
+# Palier et plafonds d'un client (décision C1) : le palier est réglé par la
+# finance, les plafonds par l'exploitation, les deux par le super-administrateur.
+# Les droits se contrôlent à l'écran (permissions `backoffice.regler_palier` et
+# `backoffice.regler_plafonds`) ; ces services exigent un motif et tracent
+# chaque changement au journal d'audit.
+PALIERS_REGLABLES = (Client.Palier.VERIFIE, Client.Palier.CONTRACTUEL)
+PLAFOND_MAXIMUM = 2_000_000_000
+
+
+def _motif(motif: str, quoi: str) -> str:
+    if not motif or not motif.strip():
+        raise ValueError(f"Un changement de {quoi} exige un motif.")
+    return motif.strip()
+
+
+@transaction.atomic
+def changer_palier(client: Client, palier: str, *, auteur, motif: str, adresse_ip=None) -> Client:
+    """Passe un client vérifié au palier contractuel, ou l'inverse. Le palier
+    Découverte ne se quitte que par l'approbation du dossier (revue des pièces),
+    et ne se rejoint pas par ce chemin. Les plafonds ne suivent pas : ils
+    relèvent de l'exploitation (`regler_plafonds`)."""
+    from apps.core.audit import auditer
+
+    if palier not in PALIERS_REGLABLES:
+        raise ValueError("Le palier se règle entre Vérifié et Contractuel.")
+    motif = _motif(motif, "palier")
+    avant = Client.objects.select_for_update().values_list("palier", flat=True).get(id=client.id)
+    if avant not in PALIERS_REGLABLES:
+        raise ValueError(
+            "Un compte au palier Découverte change de palier par l'approbation de son dossier."
+        )
+    if avant == palier:
+        return client
+    Client.objects.filter(id=client.id).update(palier=palier, modifie_le=timezone.now())
+    auditer(
+        "comptes.palier",
+        client,
+        auteur=auteur,
+        client=client,
+        avant={"palier": avant},
+        apres={"palier": palier},
+        motif=motif,
+        adresse_ip=adresse_ip,
+    )
+    client.palier = palier
+    return client
+
+
+@transaction.atomic
+def regler_plafonds(
+    client: Client, *, horaire: int, journalier: int, auteur, motif: str, adresse_ip=None
+) -> Client:
+    """Règle les plafonds d'envoi d'un client, en messages par heure et par
+    jour. Le plafond horaire ne dépasse pas le plafond journalier."""
+    from apps.core.audit import auditer
+
+    if isinstance(horaire, bool) or isinstance(journalier, bool):
+        raise ValueError("Les plafonds sont des nombres entiers de messages.")
+    if not isinstance(horaire, int) or not isinstance(journalier, int):
+        raise ValueError("Les plafonds sont des nombres entiers de messages.")
+    if not 1 <= horaire <= journalier <= PLAFOND_MAXIMUM:
+        raise ValueError(
+            "Plafonds : au moins un message par heure, le plafond horaire au plus égal au "
+            "plafond journalier, deux milliards de messages au plus."
+        )
+    motif = _motif(motif, "plafonds")
+    avant = (
+        Client.objects.select_for_update()
+        .values("plafond_horaire", "plafond_journalier")
+        .get(id=client.id)
+    )
+    apres = {"plafond_horaire": horaire, "plafond_journalier": journalier}
+    if avant == apres:
+        return client
+    Client.objects.filter(id=client.id).update(**apres, modifie_le=timezone.now())
+    auditer(
+        "comptes.plafonds",
+        client,
+        auteur=auteur,
+        client=client,
+        avant=avant,
+        apres=apres,
+        motif=motif,
+        adresse_ip=adresse_ip,
+    )
+    client.plafond_horaire, client.plafond_journalier = horaire, journalier
+    return client
+
+
 SEUIL_ALERTE_MAXIMUM = 1_000_000_000
 
 

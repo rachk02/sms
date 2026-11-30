@@ -21,6 +21,8 @@ class Droit(models.Model):
             ("rembourser_client", "Rembourser le solde d'un compte clos"),
             ("emettre_avoir", "Émettre un avoir"),
             ("reinitialiser_second_facteur", "Réinitialiser le second facteur d'un utilisateur"),
+            ("regler_palier", "Régler le palier d'un client"),
+            ("regler_plafonds", "Régler les plafonds d'envoi d'un client"),
         ]
 
     def __str__(self):

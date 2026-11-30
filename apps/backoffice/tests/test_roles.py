@@ -33,6 +33,8 @@ PERSONNALISEES = {
     "comptes_client_suspendre": ("backoffice.suspendre_client", True),
     "comptes_client_reactiver": ("backoffice.suspendre_client", True),
     "comptes_client_crediter": ("backoffice.crediter_client", True),
+    "comptes_client_palier": ("backoffice.regler_palier", True),
+    "comptes_client_plafonds": ("backoffice.regler_plafonds", True),
     "comptes_utilisateur_reinitialiser_second_facteur": (
         "backoffice.reinitialiser_second_facteur",
         True,
@@ -180,13 +182,12 @@ def test_le_mode_de_reglement_ne_se_change_pas_par_la_fiche_du_client(client, ag
         assert compte.mode_reglement != "LIVRAISON", profil
 
 
-def test_le_palier_et_les_plafonds_ne_changent_que_par_le_super_administrateur_avec_trace(
-    client, agents
-):
-    """Le palier et les plafonds d'un client se lisent sur sa fiche ; seul le
-    super-administrateur les modifie, et chaque modification va au journal
-    d'audit avec l'ancienne et la nouvelle valeur."""
-    compte = creer_client(raison_sociale="Faso Riz SA", forme=Client.Forme.SOCIETE)
+def test_le_palier_et_les_plafonds_ne_changent_pas_par_la_fiche_du_client(client, agents):
+    """Décision C1 : le palier et les plafonds se lisent sur la fiche ; aucun
+    rôle, pas même le super-administrateur, ne les modifie par elle."""
+    compte = creer_client(
+        raison_sociale="Faso Riz SA", forme=Client.Forme.SOCIETE, palier=Client.Palier.VERIFIE
+    )
     horaire, journalier = compte.plafond_horaire, compte.plafond_journalier
     adresse = reverse("admin:comptes_client_change", args=[compte.pk])
     commun = {
@@ -197,30 +198,82 @@ def test_le_palier_et_les_plafonds_ne_changent_que_par_le_super_administrateur_a
         "seuil_alerte_solde": 0,
         "alerte_solde_armee": "on",
     }
-    client.force_login(agents[roles.SUPPORT])
-    page = client.get(adresse).content.decode()
-    for champ in ("palier", "plafond_horaire", "plafond_journalier"):
-        assert f'name="{champ}"' not in page, champ
-    client.post(
-        adresse,
-        {**commun, "palier": Client.Palier.VERIFIE, "plafond_horaire": 1, "plafond_journalier": 2},
-    )
-    compte.refresh_from_db()
-    assert (compte.palier, compte.plafond_horaire, compte.plafond_journalier) == (
-        Client.Palier.DECOUVERTE,
-        horaire,
-        journalier,
-    )
-    assert not Audit.objects.filter(action="backoffice.client.limites").exists()
+    for profil in (roles.SUPPORT, SUPER):
+        client.force_login(agents[profil])
+        page = client.get(adresse).content.decode()
+        for champ in ("palier", "plafond_horaire", "plafond_journalier"):
+            assert f'name="{champ}"' not in page, (profil, champ)
+        client.post(
+            adresse,
+            {
+                **commun,
+                "palier": Client.Palier.CONTRACTUEL,
+                "plafond_horaire": 1,
+                "plafond_journalier": 2,
+            },
+        )
+        compte.refresh_from_db()
+        assert (compte.palier, compte.plafond_horaire, compte.plafond_journalier) == (
+            Client.Palier.VERIFIE,
+            horaire,
+            journalier,
+        ), profil
 
-    client.force_login(agents[SUPER])
+
+def test_la_finance_regle_le_palier_et_l_exploitation_les_plafonds_avec_motif_et_trace(
+    client, agents
+):
+    compte = creer_client(
+        raison_sociale="Faso Riz SA", forme=Client.Forme.SOCIETE, palier=Client.Palier.VERIFIE
+    )
+    horaire, journalier = compte.plafond_horaire, compte.plafond_journalier
+    palier = reverse("admin:comptes_client_palier", args=[compte.pk])
+    plafonds = reverse("admin:comptes_client_plafonds", args=[compte.pk])
+
+    # Chaque rôle n'a que son écran.
+    client.force_login(agents[roles.EXPLOITATION])
+    assert client.get(palier).status_code == 403
+    client.force_login(agents[roles.FINANCE])
+    assert client.get(plafonds).status_code == 403
+
+    # Sans motif, rien ne change.
+    reponse = client.post(palier, {"palier": Client.Palier.CONTRACTUEL, "motif": " "})
+    assert reponse.status_code == 200
+    compte.refresh_from_db()
+    assert compte.palier == Client.Palier.VERIFIE
+
+    reponse = client.post(palier, {"palier": Client.Palier.CONTRACTUEL, "motif": "Contrat signé"})
+    assert reponse.status_code == 302
+    compte.refresh_from_db()
+    assert compte.palier == Client.Palier.CONTRACTUEL
+    assert (compte.plafond_horaire, compte.plafond_journalier) == (horaire, journalier)
+    trace = Audit.objects.get(action="comptes.palier")
+    assert trace.auteur_id == agents[roles.FINANCE].id
+    assert (trace.valeur_avant, trace.valeur_apres) == (
+        {"palier": Client.Palier.VERIFIE},
+        {"palier": Client.Palier.CONTRACTUEL},
+    )
+    assert trace.motif == "Contrat signé"
+
+    client.force_login(agents[roles.EXPLOITATION])
     reponse = client.post(
-        adresse,
-        {**commun, "palier": compte.palier, "plafond_horaire": 7, "plafond_journalier": 70},
+        plafonds, {"plafond_horaire": 70, "plafond_journalier": 7, "motif": "Essai"}
+    )
+    assert reponse.status_code == 200  # horaire au-dessus du journalier : refusé
+    reponse = client.post(
+        plafonds, {"plafond_horaire": 7, "plafond_journalier": 70, "motif": "Pic de fin d'année"}
     )
     assert reponse.status_code == 302
     compte.refresh_from_db()
     assert (compte.plafond_horaire, compte.plafond_journalier) == (7, 70)
-    trace = Audit.objects.get(action="backoffice.client.limites")
+    assert compte.palier == Client.Palier.CONTRACTUEL
+    trace = Audit.objects.get(action="comptes.plafonds")
+    assert trace.auteur_id == agents[roles.EXPLOITATION].id
     assert trace.valeur_avant == {"plafond_horaire": horaire, "plafond_journalier": journalier}
     assert trace.valeur_apres == {"plafond_horaire": 7, "plafond_journalier": 70}
+    assert not Audit.objects.filter(action="backoffice.client.limites").exists()
+
+    # Le super-administrateur a les deux écrans.
+    client.force_login(agents[SUPER])
+    assert client.get(palier).status_code == 200
+    assert client.get(plafonds).status_code == 200

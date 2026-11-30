@@ -102,6 +102,32 @@ class SuspensionForm(forms.Form):
     )
 
 
+class PalierClientForm(forms.Form):
+    """Décision C1 : le palier d'un client vérifié, réglé par la finance."""
+
+    palier = forms.ChoiceField(
+        choices=[
+            (Client.Palier.VERIFIE, Client.Palier.VERIFIE.label),
+            (Client.Palier.CONTRACTUEL, Client.Palier.CONTRACTUEL.label),
+        ]
+    )
+    motif = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Contrat signé, avenant : il figurera au journal d'audit.",
+    )
+
+
+class PlafondsClientForm(forms.Form):
+    """Décision C1 : les plafonds d'envoi d'un client, réglés par l'exploitation."""
+
+    plafond_horaire = forms.IntegerField(min_value=1, label="Messages par heure au plus")
+    plafond_journalier = forms.IntegerField(min_value=1, label="Messages par jour au plus")
+    motif = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Ce qui justifie le réglage : il figurera au journal d'audit.",
+    )
+
+
 class CreditForm(forms.Form):
     montant = forms.IntegerField(min_value=1, label="Crédits offerts (FCFA)")
     motif = forms.CharField(

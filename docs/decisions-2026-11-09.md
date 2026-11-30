@@ -251,6 +251,25 @@ Aucun commit en attente à l'ouverture de la journée.
   super-administrateur, avec des permissions dédiées, un motif obligatoire et
   un service audité, sur le modèle de `changer_mode_reglement`. Registre :
   relecture des rôles du back-office.
+  Appliqué le 30 novembre. Deux permissions dédiées, `backoffice.regler_palier`
+  (rôle Finance) et `backoffice.regler_plafonds` (rôle Exploitation) ; le
+  super-administrateur a les deux. Deux services dans `comptes/services.py`,
+  `changer_palier` et `regler_plafonds` : motif obligatoire, ligne verrouillée,
+  trace `comptes.palier` ou `comptes.plafonds` avec l'ancienne et la nouvelle
+  valeur, rien d'écrit si rien ne change. Deux écrans sur la fiche du client
+  (« Régler le palier », « Régler les plafonds ») ; la fiche ne modifie plus
+  ces trois champs pour personne, super-administrateur compris, et l'ancienne
+  trace `backoffice.client.limites` n'est plus écrite. Choix faits en
+  appliquant, par délégation de l'utilisateur du 30 novembre :
+  1. Le palier se règle entre Vérifié et Contractuel seulement. Un compte au
+     palier Découverte n'en sort que par l'approbation de son dossier (revue
+     des pièces), et aucun compte n'y retourne par ce chemin : sans cela, la
+     finance contournerait la revue KYC.
+  2. Les plafonds ne suivent pas un changement de palier : ils relèvent de
+     l'exploitation. Seule l'approbation d'un dossier les pose encore d'après
+     le palier accordé.
+  3. Plafonds : un message par heure au moins, l'horaire au plus égal au
+     journalier, deux milliards au plus (borne de la colonne entière).
 - **C2. T-83, prix public plafond** : un client ne paie jamais plus que la
   grille publique. **Consigné seulement** : la décision change ce que paient
   les clients, elle attend la confirmation de l'utilisateur. Registre : T-83.
@@ -334,6 +353,11 @@ poussé avec l'accord de l'utilisateur.
 - **D2. Vitesse des tests, première piste**, après les tâches ci-dessus : les
   fichiers à une seule connexion passent en transaction simple, un fichier à
   la fois, mesuré avant et après. Registre : bilan du 8 novembre.
+  Piste relevée à D1 (30 novembre), à examiner avec D2 : d'autres tests
+  attendent encore dix secondes le démarrage d'un worker
+  (`tests/test_workers.py`, `apps/api/tests/test_rappels.py`,
+  `apps/journal/tests/test_transitions.py`) et peuvent échouer de même sur un
+  exécuteur chargé.
 
 ## E. Relectures de sécurité restantes
 

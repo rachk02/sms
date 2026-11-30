@@ -152,6 +152,8 @@ l'absence de l'utilisateur, à confirmer, et reste à trancher :
 - **Motif obligatoire et service dédié** pour ces changements, comme pour le
   mode de règlement.
   Tranché le 9 novembre (C1), voir `decisions-2026-11-09.md`.
+  Appliqué le 30 novembre : la fiche ne modifie plus le palier ni les
+  plafonds, pour personne ; ils changent par deux écrans dédiés.
 
 ## Relecture de sécurité des rappels de paiement, 8 novembre 2026
 

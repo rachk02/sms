@@ -43,6 +43,8 @@ ROLES = {
         "conformite.motproscrit": _TOUT,
         "conformite.reglefraude": ("view", "change"),
         "conformite.alertefraude": ("view", "change"),
+        # Décision C1 : les plafonds d'envoi d'un client.
+        "backoffice.regler_plafonds": None,
         # Le niveau 2 (liaisons, accusés, intégration), à confirmer.
         "support.ticket": ("view", "change"),
         # Qui publie sur la page d'état, à confirmer (point ouvert du support).
@@ -57,6 +59,8 @@ ROLES = {
         "backoffice.crediter_client": None,
         "backoffice.rembourser_client": None,
         "backoffice.emettre_avoir": None,
+        # Décision C1 : le palier d'un client.
+        "backoffice.regler_palier": None,
     },
 }
 

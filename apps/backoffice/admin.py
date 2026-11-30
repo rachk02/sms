@@ -18,7 +18,12 @@ from django.utils.dateparse import parse_date
 from apps.campagnes.services import CampagneRefusee
 from apps.comptes import second_facteur
 from apps.comptes.models import Client, Dossier, Piece, Utilisateur
-from apps.comptes.services import ClotureRefusee, SuspensionRefusee
+from apps.comptes.services import (
+    ClotureRefusee,
+    SuspensionRefusee,
+    changer_palier,
+    regler_plafonds,
+)
 from apps.conformite import antispam
 from apps.conformite import services as conformite
 from apps.conformite.models import (
@@ -56,7 +61,9 @@ from .forms import (
     EnregistrementClientForm,
     GrilleForm,
     PaiementManuelForm,
+    PalierClientForm,
     PalierForm,
+    PlafondsClientForm,
     PublicationIncidentForm,
     RemboursementForm,
     RolesForm,
@@ -116,9 +123,12 @@ class ClientAdmin(admin.ModelAdmin):
     # Le mode de règlement ne change que par `changer_mode_reglement`, avec
     # motif et trace au journal d'audit : passer un client en paiement à la
     # livraison est une décision financière, jamais une saisie de fiche.
+    # Le palier et les plafonds non plus (décision C1) : ils ne changent que
+    # par leurs écrans, avec motif et trace, pour tous les rôles.
     readonly_fields = (
         "etat",
         "mode_reglement",
+        *LIMITES_CLIENT,
         "cloture_le",
         "solde_credits",
         "activite_30_jours",
@@ -178,35 +188,11 @@ class ClientAdmin(admin.ModelAdmin):
             "peut_crediter": utilisateur.has_perm("backoffice.crediter_client"),
             "peut_cloturer": utilisateur.has_perm("backoffice.cloturer_client"),
             "peut_rembourser": utilisateur.has_perm("backoffice.rembourser_client"),
+            "peut_regler_palier": utilisateur.has_perm("backoffice.regler_palier"),
+            "peut_regler_plafonds": utilisateur.has_perm("backoffice.regler_plafonds"),
         }
         contexte = {**(extra_context or {}), **actions}
         return super().change_view(request, object_id, form_url, contexte)
-
-    def get_readonly_fields(self, request, obj=None):
-        # Le palier et les plafonds règlent ce qu'un compte peut envoyer : seul
-        # le super-administrateur les modifie sur la fiche (qui, de la finance
-        # ou de l'exploitation, devrait les régler reste à trancher).
-        champs = super().get_readonly_fields(request, obj)
-        if not request.user.is_superuser:
-            champs = (*champs, *LIMITES_CLIENT)
-        return champs
-
-    def save_model(self, request, obj, form, change):
-        modifies = [champ for champ in LIMITES_CLIENT if change and champ in form.changed_data]
-        avant = Client.objects.filter(pk=obj.pk).values(*modifies).first() if modifies else None
-        super().save_model(request, obj, form, change)
-        if modifies:
-            from apps.core.audit import auditer
-
-            auditer(
-                "backoffice.client.limites",
-                obj,
-                auteur=request.user,
-                client=obj,
-                avant=avant,
-                apres={champ: getattr(obj, champ) for champ in modifies},
-                adresse_ip=adresse_ip(request),
-            )
 
     def get_urls(self):
         propres = [
@@ -234,6 +220,16 @@ class ClientAdmin(admin.ModelAdmin):
                 "<uuid:pk>/crediter/",
                 self.admin_site.admin_view(self.crediter),
                 name="comptes_client_crediter",
+            ),
+            path(
+                "<uuid:pk>/palier/",
+                self.admin_site.admin_view(self.regler_palier),
+                name="comptes_client_palier",
+            ),
+            path(
+                "<uuid:pk>/plafonds/",
+                self.admin_site.admin_view(self.regler_plafonds),
+                name="comptes_client_plafonds",
             ),
         ]
         return propres + super().get_urls()
@@ -331,6 +327,77 @@ class ClientAdmin(admin.ModelAdmin):
             "Un recrédit au registre, avec votre nom et votre motif. Les crédits offerts se "
             "consomment avant les crédits payés et ne se remboursent pas.",
             "Offrir les crédits",
+            formulaire,
+        )
+
+    def regler_palier(self, request, pk):
+        """Palier d'un client vérifié (décision C1) : la finance, ou le
+        super-administrateur."""
+        exiger(request, "backoffice.regler_palier")
+        client = get_object_or_404(Client, pk=pk)
+        formulaire = PalierClientForm(request.POST or None, initial={"palier": client.palier})
+        if request.method == "POST" and formulaire.is_valid():
+            try:
+                changer_palier(
+                    client,
+                    formulaire.cleaned_data["palier"],
+                    auteur=request.user,
+                    motif=formulaire.cleaned_data["motif"],
+                    adresse_ip=adresse_ip(request),
+                )
+            except ValueError as refus:
+                formulaire.add_error(None, str(refus))
+            else:
+                messages.success(request, f"{client} : palier {client.get_palier_display()}.")
+                return redirect("admin:comptes_client_change", client.id)
+        return self._formulaire(
+            request,
+            f"Régler le palier de {client}",
+            f"Palier actuel : {client.get_palier_display()}. Le palier passe de Vérifié à "
+            "Contractuel ou l'inverse ; un compte au palier Découverte en sort par "
+            "l'approbation de son dossier. Les plafonds d'envoi ne changent pas : "
+            "l'exploitation les règle.",
+            "Changer le palier",
+            formulaire,
+        )
+
+    def regler_plafonds(self, request, pk):
+        """Plafonds d'envoi d'un client (décision C1) : l'exploitation, ou le
+        super-administrateur."""
+        exiger(request, "backoffice.regler_plafonds")
+        client = get_object_or_404(Client, pk=pk)
+        formulaire = PlafondsClientForm(
+            request.POST or None,
+            initial={
+                "plafond_horaire": client.plafond_horaire,
+                "plafond_journalier": client.plafond_journalier,
+            },
+        )
+        if request.method == "POST" and formulaire.is_valid():
+            try:
+                regler_plafonds(
+                    client,
+                    horaire=formulaire.cleaned_data["plafond_horaire"],
+                    journalier=formulaire.cleaned_data["plafond_journalier"],
+                    auteur=request.user,
+                    motif=formulaire.cleaned_data["motif"],
+                    adresse_ip=adresse_ip(request),
+                )
+            except ValueError as refus:
+                formulaire.add_error(None, str(refus))
+            else:
+                messages.success(
+                    request,
+                    f"{client} : {client.plafond_horaire} messages par heure, "
+                    f"{client.plafond_journalier} par jour au plus.",
+                )
+                return redirect("admin:comptes_client_change", client.id)
+        return self._formulaire(
+            request,
+            f"Régler les plafonds de {client}",
+            f"Plafonds actuels : {client.plafond_horaire} messages par heure, "
+            f"{client.plafond_journalier} par jour. Ils valent pour l'interface comme pour l'API.",
+            "Régler les plafonds",
             formulaire,
         )
 

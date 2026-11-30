@@ -5,6 +5,8 @@
       {% if original.etat == "ACTIF" %}<li><a href="{% url 'admin:comptes_client_suspendre' original.pk %}">Suspendre</a></li>{% endif %}
       {% if original.etat == "SUSPENDU" %}<li><a href="{% url 'admin:comptes_client_reactiver' original.pk %}">Réactiver</a></li>{% endif %}
     {% endif %}
+    {% if peut_regler_palier and original.etat != "CLOTURE" and original.palier != "DECOUVERTE" %}<li><a href="{% url 'admin:comptes_client_palier' original.pk %}">Régler le palier</a></li>{% endif %}
+    {% if peut_regler_plafonds and original.etat != "CLOTURE" %}<li><a href="{% url 'admin:comptes_client_plafonds' original.pk %}">Régler les plafonds</a></li>{% endif %}
     {% if peut_crediter and original.etat != "CLOTURE" %}<li><a href="{% url 'admin:comptes_client_crediter' original.pk %}">Offrir des crédits</a></li>{% endif %}
     {% if peut_cloturer and original.etat != "CLOTURE" %}<li><a href="{% url 'admin:comptes_client_cloturer' original.pk %}">Clore le compte</a></li>{% endif %}
     {% if peut_rembourser and original.etat == "CLOTURE" %}<li><a href="{% url 'admin:comptes_client_rembourser' original.pk %}">Rembourser le solde</a></li>{% endif %}
