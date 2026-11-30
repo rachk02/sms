@@ -1,8 +1,8 @@
 """Grilles négociées, promotions et règle de priorité (T-83).
 
-Réseau par réseau : le plus bas de la grille négociée et des promotions qui
-visent le client ; sans l'une ni l'autre, la grille publique. Sous le rôle du
-worker, sans prix de secours.
+Réseau par réseau : le plus bas de la grille négociée, des promotions qui
+visent le client et de la grille publique, qui sert de plafond (décision C2).
+Sous le rôle du worker, sans prix de secours.
 """
 
 from datetime import timedelta
@@ -150,9 +150,41 @@ def test_a_prix_egal_la_grille_negociee_l_emporte(publique, client, agent):
     assert tarifs.tarif(client.id, "ORANGE").nature == Nature.NEGOCIEE
 
 
-def test_un_prix_negocie_plus_haut_que_le_public_reste_celui_du_client(publique, client, agent):
-    _negociee(client, agent, {"ORANGE": PUBLIC + 5})
-    assert tarifs.prix_segment(client.id, "ORANGE") == PUBLIC + 5
+def test_un_client_ne_paie_jamais_plus_que_la_grille_publique(publique, client, agent):
+    # Décision C2 : un prix négocié plus haut que le public cède au public.
+    _negociee(client, agent, {"ORANGE": PUBLIC + 5, "MOOV": PUBLIC - 5})
+    retenu = tarifs.tarif(client.id, "ORANGE")
+    assert (retenu.prix, retenu.nature) == (PUBLIC, Nature.PUBLIQUE)
+    assert tarifs.tarif(client.id, "MOOV").nature == Nature.NEGOCIEE
+    assert tarifs.prix_segment(client.id, "MOOV") == PUBLIC - 5
+
+
+def test_une_promotion_plus_chere_que_le_public_cede_au_public(publique, client, agent):
+    _promotion(agent, {"ORANGE": PUBLIC + 3})
+    assert tarifs.tarif(client.id, "ORANGE").nature == Nature.PUBLIQUE
+    assert tarifs.prix_segment(client.id, "ORANGE") == PUBLIC
+
+
+def test_a_prix_egal_au_public_la_grille_negociee_reste_nommee(publique, client, agent):
+    _negociee(client, agent, {"ORANGE": PUBLIC})
+    assert tarifs.tarif(client.id, "ORANGE").nature == Nature.NEGOCIEE
+
+
+def test_le_plafond_public_se_lit_au_palier_du_volume_du_mois(client, agent):
+    # Le public descend à 10 dès 1 000 segments dans le mois ; la négociée
+    # reste à 15 : sous ce volume elle s'applique, au-delà le public l'emporte.
+    grille = services.creer_grille("Grille publique", auteur=agent)
+    version = services.creer_version(grille)
+    for operateur in RESEAUX.values():
+        services.fixer_palier(version, pays="BF", operateur=operateur, prix_unitaire=PUBLIC)
+    services.fixer_palier(
+        version, pays="BF", operateur="ORANGE", volume_min=1_000, prix_unitaire=10
+    )
+    services.publier_version(version, auteur=agent)
+    _negociee(client, agent, {"ORANGE": NEGOCIE})
+    assert tarifs.tarif(client.id, "ORANGE", volume=999).nature == Nature.NEGOCIEE
+    retenu = tarifs.tarif(client.id, "ORANGE", volume=1_000)
+    assert (retenu.prix, retenu.nature, retenu.palier) == (10, Nature.PUBLIQUE, 1_000)
 
 
 def test_sans_grille_publique_une_grille_negociee_suffit(client, agent):

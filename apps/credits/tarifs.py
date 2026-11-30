@@ -5,18 +5,22 @@ Une grille ne s'applique que par une version publiée en vigueur au moment `a`
 réseau et le volume mensuel donné, le palier retenu est celui du plus grand
 volume minimal atteint.
 
-Règle de priorité, réseau par réseau (T-83, décision du 6 novembre 2026) :
+Règle de priorité, réseau par réseau (T-83, décision du 6 novembre 2026,
+complétée par la décision C2 du 9 novembre, confirmée par l'utilisateur le
+30 novembre) :
 
-1. si la grille négociée du client ou une promotion qui le vise (ouverte à
-   tous ou réservée à lui) tarifie ce réseau, le client paie le plus bas de
-   ces prix ; à prix égal, la grille négociée l'emporte ;
-2. sinon, la grille publique ;
-3. sinon, refus (AucunTarif), sauf si aucune grille publique n'est en vigueur
-   et que `SMS_PRIX_SEGMENT_PROVISOIRE` est posé : ce prix de secours n'existe
-   qu'en développement et dans les tests, jamais en production.
+1. le client paie le plus bas des prix qui le visent pour ce réseau : sa
+   grille négociée, les promotions ouvertes à tous ou réservées à lui, et la
+   grille publique ; le prix public est donc un plafond, un client ne paie
+   jamais plus que lui ;
+2. à prix égal, la grille négociée l'emporte, puis la promotion, puis la
+   grille publique ;
+3. sans aucun de ces prix, refus (AucunTarif), sauf si aucune grille publique
+   n'est en vigueur et que `SMS_PRIX_SEGMENT_PROVISOIRE` est posé : ce prix de
+   secours n'existe qu'en développement et dans les tests, jamais en
+   production.
 
-La grille publique n'entre pas dans la comparaison : un prix négocié plus haut
-que le prix public reste le prix du client, jusqu'à ce que sa grille change.
+Chaque grille est lue à son palier, avec le même volume du mois.
 """
 
 from dataclasses import dataclass
@@ -92,7 +96,7 @@ def candidats(client_id, pays: str, operateur: str, *, a, volume: int) -> list[T
     return list(retenus.values())
 
 
-ORDRE = {Nature.NEGOCIEE: 0, Nature.PROMOTION: 1}
+ORDRE = {Nature.NEGOCIEE: 0, Nature.PROMOTION: 1, Nature.PUBLIQUE: 2}
 
 
 def tarif(client_id, operateur: str, *, a=None, volume: int = 0) -> Tarif:
@@ -100,12 +104,8 @@ def tarif(client_id, operateur: str, *, a=None, volume: int = 0) -> Tarif:
     a = a or timezone.now()
     pays = Client.objects.values_list("pays", flat=True).get(id=client_id)
     tous = candidats(client_id, pays, operateur, a=a, volume=volume)
-    speciaux = [t for t in tous if t.nature != Nature.PUBLIQUE]
-    if speciaux:
-        return min(speciaux, key=lambda t: (t.prix, ORDRE[t.nature], str(t.version_id)))
-    publics = [t for t in tous if t.nature == Nature.PUBLIQUE]
-    if publics:
-        return publics[0]
+    if tous:
+        return min(tous, key=lambda t: (t.prix, ORDRE[t.nature], str(t.version_id)))
     if settings.SMS_PRIX_SEGMENT_PROVISOIRE is not None and version_en_vigueur(a) is None:
         return Tarif(settings.SMS_PRIX_SEGMENT_PROVISOIRE, None, None, 0)
     raise AucunTarif(operateur, pays)

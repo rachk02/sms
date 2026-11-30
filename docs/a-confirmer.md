@@ -462,6 +462,8 @@ les clients et attend la confirmation de l'utilisateur.
 
 - La grille publique n'entre pas dans la comparaison : un prix négocié plus
   haut que le public reste le prix du client. Justification non écrite.
+  Remplacé le 30 novembre (C2, confirmée par l'utilisateur) : la grille
+  publique est un plafond.
 - À prix égal, la négociée l'emporte sur la promotion. Justification non
   écrite.
 - Une grille négociée ou une promotion peut ne tarifer que certains réseaux ;

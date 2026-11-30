@@ -69,7 +69,7 @@ Aucun commit en attente à l'ouverture de la journée.
 ### Consigné seulement
 
 - **C2**, prix public plafond : rien n'est écrit dans le code tant que
-  l'utilisateur ne l'a pas confirmé.
+  l'utilisateur ne l'a pas confirmé. Confirmée et appliquée le 30 novembre.
 
 ## A. Sécurité
 
@@ -273,6 +273,16 @@ Aucun commit en attente à l'ouverture de la journée.
 - **C2. T-83, prix public plafond** : un client ne paie jamais plus que la
   grille publique. **Consigné seulement** : la décision change ce que paient
   les clients, elle attend la confirmation de l'utilisateur. Registre : T-83.
+  Confirmée par l'utilisateur le 30 novembre (dans le terminal de la session
+  responsable) et appliquée le même jour dans `credits/tarifs.py` : réseau par
+  réseau, le client paie le plus bas des prix qui le visent, grille publique
+  comprise ; à prix égal, la grille négociée l'emporte, puis la promotion,
+  puis la publique. Chaque grille est lue à son palier, avec le même volume du
+  mois : au-delà d'un palier public plus bas que la négociée, le public
+  s'applique. Le tarif figé d'une campagne nomme alors la grille publique. Les
+  campagnes déjà confirmées gardent leur tarif figé ; aucune facture ni aucune
+  écriture passée n'est reprise. Sans grille publique en vigueur, il n'y a pas
+  de plafond.
 - **C3. T-80, rapprochement à heure fixe** : une fois par jour à 02 h 00,
   heure de Ouagadougou, sans répéter l'alerte après un redémarrage.
   Registre : T-80.
