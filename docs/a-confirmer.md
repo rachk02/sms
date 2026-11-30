@@ -118,6 +118,12 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   autorisation donnée au client par le back-office ; les campagnes de l'écran
   toujours soumises à la fenêtre, seuls les envois unitaires de l'API
   exemptés ; laisser ainsi, risque accepté. Non corrigé.
+  Tranché le 30 novembre par l'utilisateur : option b, corrigée par d8e8491.
+  Toute campagne attend la fenêtre et reste sur les files de masse, quel que
+  soit son type déclaré ; l'API ne crée pas de campagne, seuls ses envois
+  unitaires et l'envoi de test d'une campagne (un message, au numéro du
+  client) gardent la file prioritaire et l'exemption. Le type reste affiché à
+  titre d'information.
 - **Accusés Jasmin de niveau 1 en erreur** (à vérifier) :
   `jasmin.interpreter_rappel` écarte tout rappel qui n'est pas de niveau 2. Si
   le SMSC refuse le `submit_sm`, Jasmin n'enverrait que le rappel de niveau 1,

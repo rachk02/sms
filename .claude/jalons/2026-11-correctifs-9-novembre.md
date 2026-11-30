@@ -19,6 +19,7 @@
 - 2026-11-30 18:09:45 : La session sms-fb reprend l'écriture des correctifs à la place de sms-f3, injoignable, et tranche les décisions courantes au nom de l'utilisateur ; relecture par lot de la session responsable, push après son accord.
 - 2026-11-30 18:41:27 : D2 reporté faute de Docker : la mesure avant et après chaque fichier demande une base locale. C2 confirmé par l'utilisateur dans le terminal de la session responsable.
 - 2026-11-30 18:55:36 : E : le type de campagne choisi par le client, les accusés Jasmin de niveau 1 en erreur, TRUNCATE sur le registre et la connexion refusée comptée au sort inconnu sont écartés et consignés dans docs/a-confirmer.md ; le premier est une décision à prendre.
+- 2026-11-30 20:09:53 : L'utilisateur confirme : pousser correctif-b4 et correctif-e-credits après leurs tests à base en local ; type de campagne, option b (toute campagne dans la fenêtre légale et en file de masse, seuls les envois unitaires de l'API exemptés).
 
 ## Travaux
 
@@ -40,6 +41,8 @@
 - ff2ae8d : B5-bis : purge suspendue sans les identifiants du propriétaire ; relu et approuvé par la session responsable, en local
 - ffbd64b, c0735b4, 82326f4, b25a58b, a37a12a : E, hors zones délicates : injection Alpine, segment désactivé, passerelle tombée gardée, sort inconnu d'un message en file, documentation (2026-11-30 18:55:36) ; en local, relecture demandée
 - 1ab5b2a, ee01530 : E, registre de crédits, branche locale correctif-e-credits : réservation au sort inconnu gardée, remboursement à la clôture sous verrou (2026-11-30 18:55:36) ; non poussé, accord de l'utilisateur attendu
+- a3e7771, b3348e4, eef8fb9 : B4 (test du consommateur mort sous le rôle des workers) et branche crédits fusionnés sur main après tests à base en local et accord de l'utilisateur ; poussé (2026-11-30 20:51:48)
+- d8e8491 : type de campagne, option b (2026-11-30 20:51:48) ; en local, relecture demandée
 
 ## Reste à faire et risques
 
@@ -52,6 +55,7 @@
 - Interface fidèle à copier : en attente de l'ordre direct de l'utilisateur et du message de la session responsable.
 - Mise à jour du 2026-11-30 18:55:36 : tous les correctifs sont écrits sauf D2, reporté faute de Docker. Branches locales à présenter à l'utilisateur : correctif-b4 et correctif-e-credits. Les tests à base des lots 2, 3 et E n'ont tourné qu'en CI, ou pas encore.
 - Décision à prendre (E) : qui décide qu'une campagne est transactionnelle ; aujourd'hui le client, ce qui contourne la fenêtre légale et occupe les files prioritaires communes.
+- Mise à jour du 2026-11-30 20:51:48 : décision prise (option b), corrigée par d8e8491.
 
 ## Bilan
 
