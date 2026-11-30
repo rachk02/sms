@@ -7,6 +7,10 @@ livraison ; chaque tentative passe par `apps.api.webhooks.livrer`. Un échec
 renvoie l'ordre au palier de réessai suivant ; après le dernier, l'ordre part
 au rebut et la livraison est marquée abandonnée, visible du client.
 
+`backoffice.alertes` reçoit les alertes anti-fraude et les écarts du
+rapprochement ; chacun est porté une fois par courriel aux agents
+d'exploitation actifs (`apps.backoffice.alertes.prevenir`, décision C4).
+
 `courriels.sortants` n'a pas encore de producteur : les courriels partent par
 `apps.core.courriels`. Ce qui y arriverait repart au palier, sans se perdre.
 """
@@ -28,6 +32,18 @@ def _repartir(message) -> None:
     )
 
 
+def _prevenir(message) -> None:
+    from apps.backoffice.alertes import FILE, prevenir
+    from apps.core.evenements import traiter_une_fois
+
+    evenement = json.loads(message.body)
+    traiter_une_fois(
+        FILE,
+        message.message_id or evenement["cle_idempotence"],
+        lambda: prevenir(evenement),
+    )
+
+
 def _livraison(message) -> str:
     evenement = json.loads(message.body)
     return evenement.get("donnees", evenement)["livraison_id"]
@@ -35,7 +51,7 @@ def _livraison(message) -> str:
 
 class WorkerWebhook(Worker):
     nom = "webhook"
-    files = ("webhooks.evenements", "webhooks.sortants", "courriels.sortants")
+    files = ("webhooks.evenements", "webhooks.sortants", "courriels.sortants", "backoffice.alertes")
     prefetch = 10
 
     async def traiter(self, message, canal, file_origine: str) -> None:
@@ -56,6 +72,8 @@ class WorkerWebhook(Worker):
         try:
             if file_origine == self.topologie.nom("webhooks.evenements"):
                 await sync_to_async(_repartir)(message)
+            elif file_origine == self.topologie.nom("backoffice.alertes"):
+                await sync_to_async(_prevenir)(message)
             else:
                 await sync_to_async(livrer)(_livraison(message))
         except Exception as erreur:

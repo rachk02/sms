@@ -292,6 +292,22 @@ Aucun commit en attente à l'ouverture de la journée.
   rapprochement partent par courriel aux agents d'exploitation actifs, par un
   consommateur d'événements placé dans la couche que la charte permet.
   Registre : T-80, T-101.
+  Appliqué le 30 novembre. Une file abonnée au bus, `backoffice.alertes`,
+  reçoit `conformite.fraude.alerte` et `credits.rapprochement.ecart`
+  (`ABONNEMENTS` admet désormais plusieurs motifs par file). Le consommateur
+  vit dans `backoffice` (`apps/backoffice/alertes.py`), sixième couche, la
+  seule qui connaisse à la fois les rôles d'agent et les deux modules qui
+  publient. Il tourne dans le worker webhook, qui porte déjà les autres
+  abonnements sortants : aucun processus à ajouter au déploiement. Chaque
+  événement passe par `traiter_une_fois` ; les courriels partent après la
+  validation de la transaction. Destinataires : agents actifs du groupe
+  Exploitation (`is_staff`, sans compte client) ; le super-administrateur ne
+  les reçoit que s'il a aussi ce rôle. Choix faits en appliquant, par
+  délégation de l'utilisateur du 30 novembre : une alerte anti-fraude ne part
+  que si elle est critique (l'événement est aussi publié à l'ouverture d'une
+  alerte simple) ; un écart de rapprochement part toujours, un courriel par
+  client en écart ; sans aucun agent d'exploitation actif, une erreur est
+  écrite au journal applicatif et l'alerte reste visible au back-office.
 - **C5. Autres choix des lots 7 à 9** : confirmés tels quels. Deux
   exceptions : la numérotation F et AV reste liée aux factures (réservée à
   l'utilisateur) ; T-97, la recopie vers Jasmin, reste manuelle par script au

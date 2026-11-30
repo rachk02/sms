@@ -435,6 +435,7 @@ alerte par courriel aux agents d'exploitation.
   répétition après un redémarrage.
 - L'alerte est une ligne d'erreur et un événement ; son destinataire relève du
   module des notifications. Justification : ce module n'est pas encore écrit.
+  Appliqué le 30 novembre (C4) : courriel aux agents d'exploitation actifs.
 
 **T-81, grilles datées**
 

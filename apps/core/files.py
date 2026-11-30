@@ -32,7 +32,7 @@ FILES = (
 )
 
 # Files abonnées à des événements du bus (échange `evenements`) : nom de la
-# file et motif de clé de routage.
+# file et motif de clé de routage, ou plusieurs motifs.
 ABONNEMENTS = {
     "contacts.operateurs": "journal.accuse.livre",
     "journal.desinscriptions": "telecom.desinscription.recue",
@@ -40,6 +40,8 @@ ABONNEMENTS = {
     "journal.confirmations": "contacts.desinscription.inscrite",
     # Les événements destinés aux clients, livrés par webhook (T-111).
     "webhooks.evenements": "client.#",
+    # Les alertes portées par courriel aux agents d'exploitation (décision C4).
+    "backoffice.alertes": ("conformite.fraude.alerte", "credits.rapprochement.ecart"),
 }
 
 # Une minute, cinq, trente, deux heures, six heures, en millisecondes.
@@ -99,9 +101,10 @@ async def declarer(canal, topologie: Topologie = TOPOLOGIE) -> None:
     evenements = await canal.declare_exchange(
         topologie.nom("evenements"), aio_pika.ExchangeType.TOPIC, durable=True
     )
-    for base, motif in ABONNEMENTS.items():
+    for base, motifs in ABONNEMENTS.items():
         file = await canal.declare_queue(topologie.nom(base), durable=True)
-        await file.bind(evenements, routing_key=motif)
+        for motif in (motifs,) if isinstance(motifs, str) else motifs:
+            await file.bind(evenements, routing_key=motif)
     for palier, duree_ms in enumerate(topologie.paliers_ms, start=1):
         file = await canal.declare_queue(
             topologie.file_palier(palier),
