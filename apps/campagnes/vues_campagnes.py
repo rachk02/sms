@@ -48,8 +48,13 @@ def _entier(saisie: str, libelle: str) -> int | None:
         raise services.CampagneRefusee(f"{libelle} : un nombre entier est attendu.") from None
 
 
+ENVOIS = ("immediat", "programme", "recurrent")
+
+
 def _programmation(saisie: dict) -> dict:
     envoi = saisie["envoi"]
+    if envoi not in ENVOIS:
+        raise services.CampagneRefusee("Choisissez quand partent les messages.")
     if envoi == "immediat":
         return {}
     programmation = {"planifiee_pour": _heure(saisie["planifiee_pour"], "Heure d'envoi")}
@@ -91,6 +96,7 @@ def nouvelle(request):
             "expediteur": request.POST.get("expediteur", ""),
             "politique": request.POST.get("politique", Campagne.Politique.REPLI),
             "type": request.POST.get("type", Campagne.Type.MARKETING),
+            # Une valeur hors des trois choix est refusée et jamais réaffichée.
             "envoi": request.POST.get("envoi", "immediat"),
             "planifiee_pour": request.POST.get("planifiee_pour", ""),
             "recurrence_jours": request.POST.get("recurrence_jours", ""),
@@ -116,6 +122,8 @@ def nouvelle(request):
             erreur = str(refus)
         else:
             return redirect("campagne", campagne.id)
+        if saisie["envoi"] not in ENVOIS:
+            saisie["envoi"] = "immediat"
     contexte = {
         "saisie": saisie,
         "erreur": erreur,

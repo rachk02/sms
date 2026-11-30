@@ -184,6 +184,18 @@ def _creer_programmee(client, **envoi):
     ).content.decode()
 
 
+def test_un_mode_d_envoi_inconnu_est_refuse_et_jamais_reinjecte_dans_la_page(client, membre):
+    # Relecture de sécurité E : la valeur postée finissait dans une expression
+    # Alpine, que l'échappement HTML ne protège pas.
+    client.force_login(membre)
+    charge = "'+alert(document.domain)+'"
+    page = _creer_programmee(client, envoi=charge)
+    assert "Choisissez quand partent les messages." in page
+    assert "alert(document.domain)" not in page
+    assert "x-data=\"{ envoi: 'immediat' }\"" in page
+    assert not Campagne.objects.using("worker").exists()
+
+
 def test_une_campagne_programmee_par_l_ecran(client, membre):
     client.force_login(membre)
     heure = timezone.localtime() + timezone.timedelta(days=2)

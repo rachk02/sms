@@ -79,7 +79,7 @@
     </label>
   </fieldset>
 
-  <fieldset x-data="{ envoi: '{{ saisie.envoi }}' }" class="space-y-2 text-sm">
+  <fieldset x-data="{ envoi: '{{ saisie.envoi|escapejs }}' }" class="space-y-2 text-sm">
     <legend class="mb-1 text-lg font-semibold">Envoi</legend>
     <div class="flex flex-wrap gap-4">
       <label class="flex items-center gap-2"><input type="radio" name="envoi" value="immediat" x-model="envoi"> Dès la confirmation</label>
