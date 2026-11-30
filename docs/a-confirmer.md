@@ -131,6 +131,12 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   DELETE, ligne par ligne. Aucun chemin applicatif ne s'en sert. Fermeture
   possible : retirer TRUNCATE sur cette table à ces rôles, ou un déclencheur
   `BEFORE TRUNCATE`. Touche aux rôles de la base : non fait.
+- **Rejeu du rebut juste après un essai à blanc** (C6, limite connue) :
+  `rejouer_rebut` lit le nombre de messages prêts au rebut. Un essai à blanc
+  rend les messages lus par un rejet que le courtier ne confirme pas : un
+  `--appliquer` lancé aussitôt après peut lire un compte en retard et rejouer
+  moins de messages. Il suffit de le relancer ; le rapport de la commande dit
+  combien ont été lus. Constaté par la CI du lot 3, sur le test (C6-bis).
 - **Connexion refusée comptée au sort inconnu** (risque restant) : toute
   `OSError` à l'appel de Jasmin, même un refus de connexion où rien n'est
   parti, laisse le marqueur de soumission ; le message finit en file au sort
