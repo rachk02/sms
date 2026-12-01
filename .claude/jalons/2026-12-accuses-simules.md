@@ -28,3 +28,5 @@ Livré : relevé des accusés des liaisons simulées par le worker d'envoi, chaq
 Vérifié : CI verte ; un message soumis par le vrai worker d'envoi passe SOUMIS puis LIVRE par le vrai worker des accusés, contre RabbitMQ ; un accusé relevé deux fois n'est déposé qu'une fois ; Jasmin n'est pas touché. Relecture ligne à ligne de la session responsable.
 
 Reporté : accusés pas encore dus perdus à l'arrêt du worker (mémoire du processus), comptés et journalisés, acceptable pour une liaison simulée ; retard des accusés simulés sous un débit bas. Pas encore rejoué sur le poste lui-même avec Docker.
+
+Complément du 2026-12-01 21:27:51 : rejoué sur le poste avec Docker, un SMS de l'API passe SOUMIS puis LIVRE en deux secondes ; le point « pas encore rejoué sur le poste » est levé.
