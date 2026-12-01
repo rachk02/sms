@@ -21,6 +21,7 @@
 - 2026-12-01 12:20:44 : Parcours, tableau de dépannage, corrections de prose (sans accusé sans webhook, requete_id sur ENVOI_REFUSE), défaut des clés ; test_parcours.py ; faute du guide trouvée par le test (Idempotency-Key réutilisée à l'étape 5) et corrigée.
 
 - 2026-12-01 12:35:11 : Étape 0, point de réception avant l'envoi, une Idempotency-Key par exemple, exemple de référence qui rend vraiment 202 ; seconde faute du guide trouvée par le test (message de NUMERO_INVALIDE) ; liste d'avant déploiement ; commit à suivre.
+- 2026-12-01 12:55:59 : PR n° 4 fusionnée sur main en avance rapide (9bf912c), CI 46648205782 verte (1565 passés, 4 ignorés), seconde lecture de MoMoServer sans bloquant.
 
 ## Reste à faire et risques
 
@@ -29,6 +30,7 @@
 - Côté plateforme : un tarif en vigueur et la table des préfixes chargée sont nécessaires au premier envoi ; l'intégrateur n'y peut rien.
 - PR suivante : relances et désactivation des webhooks (7), échecs des livraisons TEST non comptés (8), corps brut et vecteur de test (9), exemples robustes (10), délai et crédit (11), 404 JSON ROUTE_INCONNUE, liste de ce que les tests ne couvrent pas.
 - Adresse de contact des intégrateurs, à fournir par l'utilisateur.
+- PR suivante, en tête : étape 6 et prérequis de la production fausses pour un compte au palier Découverte (envoi sk_live accepté puis rejeté hors numéros de test vérifiés, plafond 100 par heure et 500 par jour) ; BOUTIQUE dans LIGNE_JOURNAL ; remarques mineures de MoMoServer.
 
 ## Bilan
 
