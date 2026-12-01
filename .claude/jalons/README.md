@@ -27,4 +27,4 @@ Le lot 10 et T-112 sont hors du périmètre de lancement (décision du 2026-11-0
 | [Chantier : vidage limité des tests transactionnels](2026-12-vidage-des-tests.md) | 1er décembre 2026 | clos |
 | [Chantier : risques techniques consignés (point 3)](2026-12-risques-techniques.md) | 1er décembre 2026 | clos |
 | [Chantier : environnement de développement local complet](2026-12-environnement-dev.md) | 1er décembre 2026 | clos |
-| [Chantier : facturation exacte des messages refusés par le SMSC (point 9)](2026-12-facturation-exacte.md) | 1er décembre 2026 en cours | en cours |
+| [Chantier : facturation exacte des messages refusés par le SMSC (point 9)](2026-12-facturation-exacte.md) | 1er décembre 2026 | clos |
