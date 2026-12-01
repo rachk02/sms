@@ -3,8 +3,8 @@
 - Objectif : traiter les quatre risques techniques restés ouverts au registre après le chantier du 9 novembre.
 - Périmètre : accusés Jasmin de niveau 1 en erreur, TRUNCATE sur le registre de crédits, connexion refusée comptée au sort inconnu, Redis muet.
 - Ouverture : 2026-12-01 05:14:16
-- Clôture : à venir
-- Statut : en cours
+- Clôture : 2026-12-01 08:27:28
+- Statut : clos
 
 ## Décisions
 
@@ -17,7 +17,7 @@
 
 - 763c899 : refus final du SMSC au niveau 1 rejeté ; accusé arrivé avant sa soumission repris sous verrou commun (index telecom 0008) ; SoumissionNonPartie sur connexion refusée ; coupe-circuit Redis commun au processus ; `verifier_base --production` (2026-12-01 05:51:09) ; poussé avec l'accord de l'utilisateur.
 - b8e9d61 : partition du mois précédent dans test_dossier_preuve.
-- Commit suivant : facturation vérifiée de bout en bout, passerelle déjà tombée en SoumissionNonPartie, valeur de demarrer.sh vérifiée par simulation (2026-12-01 06:41:02).
+- 20ee060 : facturation vérifiée de bout en bout, passerelle déjà tombée en SoumissionNonPartie, valeur de demarrer.sh vérifiée par simulation (2026-12-01 06:41:02).
 
 ## Reste à faire et risques
 
@@ -27,4 +27,9 @@
 
 ## Bilan
 
-À la clôture.
+Clos le 2026-12-01 08:27:28.
+
+- Livré : refus final du SMSC au niveau 1 rejeté, sans facturation en règlement à la livraison ; accusé arrivé avant sa soumission repris sous verrou ; connexion refusée et passerelle déjà tombée sans sort inconnu ; coupe-circuit Redis commun au processus ; contrôle `verifier_base --production` des droits TRUNCATE.
+- Vérifié : sources de Jasmin 0.11.0 lues ; test de course rouge sans le verrou ; facturation de bout en bout ; lecture de la valeur de demarrer.sh simulée (conteneur Jasmin non démarré, mémoire du poste basse) ; CI verte sur 20ee060 (run 46592390377, 1525 passés, 4 ignorés).
+- Non fait : retrait de TRUNCATE sur le poste de développement, dont la remise à zéro des tests dépend.
+- Reste à l'utilisateur : facturation d'un message freiné par l'opérateur (trois options au registre) ; au déploiement, `verifier_base --production`.
