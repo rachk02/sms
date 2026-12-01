@@ -177,8 +177,9 @@ class Passerelle(ABC):
         return self._indisponible is None and self.etat() != EtatLiaison.DECONNECTE
 
     def _exiger_disponible(self) -> None:
+        # Refusé avant tout appel : rien n'est parti, la soumission se refait.
         if not self.disponible:
-            raise PasserelleIndisponible(self._indisponible or f"liaison {self.etat()}")
+            raise SoumissionNonPartie(self._indisponible or f"liaison {self.etat()}")
 
     def traduire(self, libelle: str) -> Etat:
         etat = self.correspondance.get(libelle.strip().upper())

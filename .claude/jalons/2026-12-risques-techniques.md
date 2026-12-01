@@ -16,6 +16,8 @@
 ## Travaux
 
 - 763c899 : refus final du SMSC au niveau 1 rejeté ; accusé arrivé avant sa soumission repris sous verrou commun (index telecom 0008) ; SoumissionNonPartie sur connexion refusée ; coupe-circuit Redis commun au processus ; `verifier_base --production` (2026-12-01 05:51:09) ; poussé avec l'accord de l'utilisateur.
+- b8e9d61 : partition du mois précédent dans test_dossier_preuve.
+- Commit suivant : facturation vérifiée de bout en bout, passerelle déjà tombée en SoumissionNonPartie, valeur de demarrer.sh vérifiée par simulation (2026-12-01 06:41:02).
 
 ## Reste à faire et risques
 

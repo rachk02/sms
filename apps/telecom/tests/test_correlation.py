@@ -331,3 +331,13 @@ def test_une_soumission_non_partie_leve_le_marqueur_et_se_refait_normalement(pas
         correlation._redis().delete(
             correlation.cle_redis(passerelle.connecteur.id, refait.reference_smsc)
         )
+
+
+def test_une_passerelle_deja_tombee_leve_le_marqueur_sans_rien_envoyer(passerelle):
+    from apps.telecom.passerelles import SoumissionNonPartie
+
+    passerelle.declarer_indisponible("délai dépassé à la soumission précédente")
+    message = _nouveau_message()
+    with pytest.raises(SoumissionNonPartie):
+        soumettre(message, passerelle)
+    assert Message.objects.get(id=message.id).soumission_debutee_le is None

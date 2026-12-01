@@ -218,7 +218,12 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   connexion refusée ou un nom introuvable, où rien n'est parti, lève
   `SoumissionNonPartie` ; le marqueur de soumission est levé et le prochain
   essai soumet normalement. Un délai dépassé garde le chemin du sort inconnu,
-  Jasmin ayant pu tout recevoir.
+  Jasmin ayant pu tout recevoir. Même chose pour une passerelle déjà connue
+  comme tombée, qui refuse avant tout appel (`_exiger_disponible`).
+  Facturation vérifiée de bout en bout (`tests/test_refus_smsc_facturation.py`) :
+  un refus final ne coûte rien à un client réglé à la livraison ; en
+  règlement à la soumission, le message a consommé à sa soumission, règle
+  inchangée.
 - **Redis muet** (piste du 26 novembre) : faite le 1er décembre 2026. Le
   coupe-circuit des quotas devient celui du processus (`apps.core.redis`) :
   après un échec, la corrélation lit la base et les écritures tolérées sont
