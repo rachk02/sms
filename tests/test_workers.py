@@ -147,6 +147,7 @@ def test_chaque_point_d_entree_ecoute_ses_files():
         "journal.desinscriptions",
         "contacts.desinscriptions",
         "journal.confirmations",
+        "credits.remboursements",
     )
     assert WorkerPaiements.files == ("paiements.rappels",)
     connues = set(FILES) | set(ABONNEMENTS)
