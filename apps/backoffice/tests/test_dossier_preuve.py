@@ -15,9 +15,25 @@ from apps.journal.models import Message
 from apps.journal.services import enregistrer_message
 from apps.telecom.models import Connecteur, MessageEntrant, Operateur
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "proprietaire"])
 
 NUMERO = "+22670123456"
+
+
+@pytest.fixture(autouse=True)
+def mois_precedent(django_db_blocker):
+    """Les messages du dossier remontent de quelques jours : en début de mois,
+    ils tombent dans le mois précédent, dont la partition doit exister (CI
+    rouge du 1er décembre 2026)."""
+    from django.db import connections
+
+    with django_db_blocker.unblock(), connections["proprietaire"].cursor() as curseur:
+        for table in ("journal_message", "journal_evenement"):
+            curseur.execute(
+                "SELECT journal_creer_partition(%s::regclass,"
+                " (date_trunc('month', now()) - interval '1 month')::date)",
+                [table],
+            )
 
 
 @pytest.fixture

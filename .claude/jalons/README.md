@@ -25,3 +25,4 @@ Le lot 10 et T-112 sont hors du périmètre de lancement (décision du 2026-11-0
 | [Chantier : correctifs décidés le 9 novembre (A1 à E)](2026-11-correctifs-9-novembre.md) | 9 au 30 novembre 2026 | clos |
 | [Chantier : identité numérique (nom Sira, logo, couleurs, kit)](2026-11-identite-numerique.md) | 30 novembre 2026 en cours | en cours |
 | [Chantier : vidage limité des tests transactionnels](2026-12-vidage-des-tests.md) | 1er décembre 2026 en cours | en cours |
+| [Chantier : risques techniques consignés (point 3)](2026-12-risques-techniques.md) | 1er décembre 2026 en cours | en cours |
