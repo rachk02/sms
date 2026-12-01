@@ -47,11 +47,15 @@ DELAI_S = 10
 # Réponse attendue par Jasmin à un rappel : sans elle, il le relaie à nouveau.
 ACQUITTEMENT_RAPPEL = "ACK/Jasmin"
 
-# Refus du SMSC que Jasmin resoumet de lui-même (submit_error_retrial,
-# jasmin/managers/configs.py de la 0.11.0 ; valeur figée par
-# docker/jasmin/demarrer.sh, qu'un test compare à cette liste). Leur rappel de
-# niveau 1 ne dit pas le sort final : la resoumission peut encore passer.
-REFUS_RESOUMIS = frozenset({"ESME_RSYSERR", "ESME_RTHROTTLED", "ESME_RMSGQFUL", "ESME_RINVSCHED"})
+# Refus du SMSC pour un temps : la plateforme resoumet le message elle-même
+# (journal.services, RESOUMISSIONS_MAX). Ce sont les codes que Jasmin resoumet
+# par défaut (submit_error_retrial, jasmin/managers/configs.py de la 0.11.0) ;
+# docker/jasmin/demarrer.sh lui retire ces resoumissions, qu'un test vérifie.
+# Laissées à Jasmin, elles partaient sans demande d'accusé : un message freiné
+# une fois finissait sans accusé, et facturé, livré ou non.
+REFUS_TEMPORAIRES = frozenset(
+    {"ESME_RSYSERR", "ESME_RTHROTTLED", "ESME_RMSGQFUL", "ESME_RINVSCHED"}
+)
 
 
 def adresse_rappel(base: str, connecteur_id) -> str:
@@ -171,8 +175,8 @@ class Jasmin(Passerelle):
         pas un état final : ignoré, le niveau 2 suivra. Un refus est final :
         Jasmin efface alors sa demande d'accusé et n'enverra jamais de niveau 2
         (jasmin/managers/dlr.py de la 0.11.0). Le message est rejeté, sans quoi
-        il passerait sans accusé et serait facturé. Seuls les refus que Jasmin
-        resoumet de lui-même sont ignorés, leur sort restant ouvert.
+        il passerait sans accusé et serait facturé. Un refus pour un temps
+        (REFUS_TEMPORAIRES) est rendu temporaire : la plateforme resoumet.
         """
         niveau = str(donnees.get("level"))
         libelle = str(donnees.get("message_status", ""))
@@ -180,20 +184,14 @@ class Jasmin(Passerelle):
             code = libelle.strip().upper()
             if code == "ESME_ROK" or not code.startswith("ESME_"):
                 return None
-            if code in REFUS_RESOUMIS:
-                journal.warning(
-                    "Refus %s du SMSC pour %s, resoumis par Jasmin : sort final inconnu.",
-                    code,
-                    donnees.get("id"),
-                    extra={"connecteur_id": str(self.connecteur.id)},
-                )
-                return None
             return Accuse(
                 connecteur_id=self.connecteur.id,
                 reference_smsc=str(donnees["id"]),
                 libelle_operateur=code,
                 etat=Etat.REJETE,
                 horodatage=timezone.now(),
+                refus_de_soumission=True,
+                temporaire=code in REFUS_TEMPORAIRES,
             )
         if niveau != "2":
             return None

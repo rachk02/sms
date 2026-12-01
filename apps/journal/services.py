@@ -360,6 +360,61 @@ def _annoncer_entrant(client_id, entrant_id, numero: str, texte: str, recu_le, m
     )
 
 
+# Refus du SMSC pour un temps (débit dépassé, file pleine, erreur passagère) :
+# la plateforme resoumet elle-même, après l'attente de la file différée, au plus
+# RESOUMISSIONS_MAX fois, puis rejette. Jasmin ne resoumet plus rien
+# (docker/jasmin/demarrer.sh) : chaque soumission qui part est une soumission
+# que la plateforme connaît, et dont elle attend l'accusé. Dix refus espacés
+# d'une minute couvrent une dizaine de minutes de freinage, comme le réglage de
+# Jasmin qu'ils remplacent (vingt fois trente secondes).
+MOTIF_REFUS_TEMPORAIRE = "REFUS_TEMPORAIRE_DU_SMSC"
+MOTIF_REFUS_REPETES = "REFUS_REPETES_DU_SMSC"
+MOTIF_REFUS_A_LA_SOUMISSION = "REFUS_DU_SMSC"
+RESOUMISSIONS_MAX = 10
+
+# Un message que le réseau n'a jamais accepté ne coûte rien, quel que soit le
+# mode de règlement (décision de l'utilisateur du 1er décembre 2026) : réglé à
+# la soumission et déjà consommé, il est remboursé. L'événement part dans la
+# transaction du changement d'état ; les crédits, au même niveau que le
+# journal, le reçoivent par le bus.
+NON_ACCEPTE = "journal.message.non_accepte"
+
+
+def refuse_a_la_soumission(message: Message) -> bool:
+    """Vrai si le message a fini rejeté par le SMSC à sa soumission, refus final
+    ou refus temporaires répétés : le réseau ne l'a jamais accepté."""
+    return message.etat == Etat.REJETE and message.motif_echec.startswith(
+        (MOTIF_REFUS_A_LA_SOUMISSION, MOTIF_REFUS_REPETES)
+    )
+
+
+def _annoncer_non_accepte(client_id, message_id, campagne_id, motif: str) -> None:
+    publier(
+        NON_ACCEPTE,
+        client_id=client_id,
+        objet_id=message_id,
+        donnees={
+            "message_id": str(message_id),
+            "campagne_id": str(campagne_id) if campagne_id else None,
+            "motif": motif,
+        },
+        cle_idempotence=f"non_accepte:{message_id}",
+    )
+
+
+def _non_accepte(ancien_motif: str, vers: str, nouveau_motif: str) -> bool:
+    """La transition conclut-elle un message que le réseau n'a jamais accepté ?
+    Rejeté par le SMSC à la soumission ; ou rejeté, ou annulé, alors qu'il
+    attendait sa resoumission après un refus temporaire."""
+    if vers not in (Etat.REJETE, Etat.ANNULE):
+        return False
+    if ancien_motif == MOTIF_REFUS_TEMPORAIRE:
+        return True
+    return vers == Etat.REJETE and nouveau_motif.startswith(
+        (MOTIF_REFUS_A_LA_SOUMISSION, MOTIF_REFUS_REPETES)
+    )
+
+
 class TransitionInterdite(Exception):
     def __init__(self, message_id, depuis: str, vers: str):
         self.message_id, self.depuis, self.vers = message_id, depuis, vers
@@ -382,7 +437,15 @@ def changer_etat(
 
     `message` doit porter l'état courant, lu sous verrou par l'appelant.
     """
-    if not transition_permise(message.etat, vers):
+    # SOUMIS ne revient EN_FILE que sur un refus temporaire du SMSC : ailleurs
+    # (sort inconnu d'une copie concurrente, par exemple), ce retour ferait
+    # perdre l'accusé d'une soumission bien partie.
+    retour_refuse = (
+        message.etat == Etat.SOUMIS
+        and vers == Etat.EN_FILE
+        and (details or {}).get("motif") != MOTIF_REFUS_TEMPORAIRE
+    )
+    if retour_refuse or not transition_permise(message.etat, vers):
         journal.warning(
             "Transition interdite refusée pour %s : %s vers %s.",
             message.id,
@@ -420,7 +483,12 @@ def changer_etat(
 
     noter_issue(message, vers, horodatage)
     _annoncer_sort(message, vers, horodatage, champs.get("motif_echec") or message.motif_echec)
+    nouveau_motif = champs.get("motif_echec", message.motif_echec)
+    if _non_accepte(message.motif_echec, vers, nouveau_motif):
+        _annoncer_non_accepte(message.client_id, message.id, message.campagne_id, nouveau_motif)
     message.etat = vers
+    if "motif_echec" in champs:
+        message.motif_echec = champs["motif_echec"]
 
 
 def _verrouiller(message: Message) -> Message:
@@ -554,9 +622,9 @@ NON_SOUMIS = (Etat.RECU, Etat.EN_FILE, Etat.EN_ATTENTE)
 
 CHANGER_LOT = """
 UPDATE journal_message AS m
-SET etat = %s, motif_echec = %s, modifie_le = now()
+SET etat = %s, motif_echec = COALESCE(NULLIF(%s, ''), m.motif_echec), modifie_le = now()
 FROM (
-    SELECT id, date_reception FROM journal_message
+    SELECT id, date_reception, motif_echec AS ancien_motif FROM journal_message
     WHERE campagne_id = %s AND date_reception >= %s AND etat = ANY(%s)
       AND soumission_debutee_le IS NULL
     ORDER BY date_reception, id
@@ -565,7 +633,7 @@ FROM (
 ) AS choix
 WHERE m.id = choix.id AND m.date_reception = choix.date_reception
 RETURNING m.id, m.date_reception, m.client_id, m.operateur, m.campagne_id,
-    m.expediteur_libelle
+    m.expediteur_libelle, choix.ancien_motif
 """
 
 
@@ -609,9 +677,12 @@ def changer_etats_campagne(
         )
         for id_, _, client_id, *_ in lignes
     )
+    for id_, _, client_id, _, campagne, _, ancien_motif in lignes:
+        if _non_accepte(ancien_motif, vers, motif):
+            _annoncer_non_accepte(client_id, id_, campagne, motif)
     colonne = _colonne("", vers)
     if colonne:
-        groupes = Counter((client_id, op, exp) for _, _, client_id, op, _, exp in lignes)
+        groupes = Counter((client_id, op, exp) for _, _, client_id, op, _, exp, _ in lignes)
         for (client_id, operateur, expediteur), nombre in groupes.items():
             _compter(
                 client_id=client_id,
@@ -632,7 +703,7 @@ def changer_etats_campagne(
             expediteur_libelle=expediteur,
             etat=vers,
         )
-        for id_, reception, client_id, operateur, campagne, expediteur in lignes
+        for id_, reception, client_id, operateur, campagne, expediteur, _ in lignes
     ]
 
 
@@ -663,6 +734,9 @@ def _enregistrer_soumission(
         reference_smsc=reference,
         connecteur_id=passerelle.connecteur.id,
         date_soumission=soumis_le,
+        # Le motif d'une remise en file (refus temporaire, sort inconnu) ne
+        # suit pas le message dans sa nouvelle soumission.
+        motif_echec="",
     )
     correlation.enregistrer(passerelle.connecteur.id, reference, message.id, message.date_reception)
     # Un accusé arrivé avant cette écriture a été rangé orphelin (un refus du
@@ -712,6 +786,56 @@ def _sort_inconnu(message, passerelle, source) -> Message:
     return Message.objects.get(id=message.id, date_reception=message.date_reception)
 
 
+def _refus_temporaires(message: Message) -> int:
+    """Refus temporaires déjà essuyés par le message, comptés sur ses
+    événements, bornés par sa date de réception. Lu sous le verrou du message."""
+    return Evenement.objects.filter(
+        message_id=message.id,
+        horodatage__gte=message.date_reception,
+        etat=Etat.EN_FILE,
+        details__motif=MOTIF_REFUS_TEMPORAIRE,
+    ).count()
+
+
+def _resoumettre_plus_tard(message: Message, accuse, refus: int) -> None:
+    """Remet en file un message soumis que le SMSC a refusé pour un temps. Les
+    deux marqueurs de soumission et l'identifiant sont effacés : la prochaine
+    soumission est une soumission neuve, pas la reprise d'une soumission
+    interrompue. Le message n'a pas été émis : son compte d'émis et son coût
+    sont retirés du compteur, sur la tranche où la soumission les avait posés."""
+    soumis_le = message.date_soumission
+    changer_etat(
+        message,
+        Etat.EN_FILE,
+        source=Evenement.Source.ACCUSE,
+        horodatage=accuse.horodatage,
+        details={
+            "motif": MOTIF_REFUS_TEMPORAIRE,
+            "libelle_operateur": accuse.libelle_operateur,
+            "reference_smsc": accuse.reference_smsc,
+            "refus": refus,
+        },
+        motif_echec=MOTIF_REFUS_TEMPORAIRE,
+        reference_smsc="",
+        soumission_debutee_le=None,
+        date_soumission=None,
+    )
+    if soumis_le and (message.campagne_id or message.nature == Message.Nature.CLIENT):
+        _compter(
+            client_id=message.client_id,
+            campagne_id=message.campagne_id or HORS_CAMPAGNE,
+            operateur=message.operateur,
+            expediteur=message.expediteur_libelle,
+            horodatage=soumis_le,
+            colonne="emis",
+            nombre=-1,
+            cout=-message.cout_total,
+        )
+    mettre_en_file(
+        message, prioritaire=message.campagne_id is None, reprise=f"refus:{refus}", differe=True
+    )
+
+
 @transaction.atomic
 def appliquer_accuse(accuse) -> bool:
     """Applique un accusé au message qu'il concerne. Renvoie vrai si l'état a
@@ -739,6 +863,32 @@ def appliquer_accuse(accuse) -> bool:
     if message is None:
         correlation.ranger_orphelin(accuse)
         return False
+    if message.reference_smsc and message.reference_smsc != accuse.reference_smsc:
+        # Accusé d'une soumission antérieure du même message, refusée pour un
+        # temps puis refaite sous un autre identifiant : il ne dit rien de la
+        # soumission en cours. Gardé parmi les orphelins, jamais jeté. (Le
+        # connecteur est déjà dans la clé de la corrélation.)
+        journal.info(
+            "Accusé %s d'une soumission antérieure de %s, sans effet.",
+            accuse.reference_smsc,
+            message.id,
+            extra={"message_id": str(message.id)},
+        )
+        correlation.ranger_orphelin(accuse)
+        return False
+    details = {"libelle_operateur": accuse.libelle_operateur}
+    champs = {}
+    if accuse.temporaire:
+        if message.etat != Etat.SOUMIS:
+            return False  # rejoué : déjà remis en file ou déjà conclu
+        refus = _refus_temporaires(message) + 1
+        if refus <= RESOUMISSIONS_MAX:
+            _resoumettre_plus_tard(message, accuse, refus)
+            return True
+        details |= {"motif": MOTIF_REFUS_REPETES, "refus": refus}
+        champs["motif_echec"] = f"{MOTIF_REFUS_REPETES} {accuse.libelle_operateur}"[:100]
+    elif accuse.refus_de_soumission and accuse.etat == Etat.REJETE:
+        champs["motif_echec"] = f"{MOTIF_REFUS_A_LA_SOUMISSION} {accuse.libelle_operateur}"[:100]
     if message.etat == accuse.etat:
         return False  # accusé rejoué : déjà appliqué
     try:
@@ -747,8 +897,9 @@ def appliquer_accuse(accuse) -> bool:
             accuse.etat,
             source=Evenement.Source.ACCUSE,
             horodatage=accuse.horodatage,
-            details={"libelle_operateur": accuse.libelle_operateur},
+            details=details,
             date_accuse=accuse.horodatage,
+            **champs,
         )
     except TransitionInterdite:
         return False  # contradictoire avec l'état final déjà connu : refusé, journalisé
@@ -861,19 +1012,24 @@ def envoyer_unitaire(
     return soumettre(message, passerelle)
 
 
-def mettre_en_file(message: Message, *, prioritaire: bool, reprise: str = "") -> str:
+def mettre_en_file(
+    message: Message, *, prioritaire: bool, reprise: str = "", differe: bool = False
+) -> str:
     """Dépose le message dans la file d'envoi de son réseau, prioritaire (code,
     transactionnel, envoi de test) ou de masse (campagne). À appeler dans la
     transaction qui a enregistré le message : la boîte d'envoi ne le publie
     qu'une fois cette transaction validée.
 
     `reprise` distingue une remise en file après une retenue : sans lui, la
-    boîte d'envoi reconnaîtrait la première publication et ignorerait celle-ci."""
+    boîte d'envoi reconnaîtrait la première publication et ignorerait celle-ci.
+    `differe` le dépose dans la file différée de sa file d'envoi, qu'il rejoint
+    après l'attente de resoumission (`core.files`)."""
     from apps.core.files import TOPOLOGIE
 
     nature = "prioritaire" if prioritaire else "masse"
+    base = f"envoi.{nature}.{message.operateur.lower()}"
     return publier(
-        TOPOLOGIE.nom(f"envoi.{nature}.{message.operateur.lower()}"),
+        TOPOLOGIE.file_differee(base) if differe else TOPOLOGIE.nom(base),
         echange=TOPOLOGIE.echange,
         client_id=message.client_id,
         objet_id=message.id,

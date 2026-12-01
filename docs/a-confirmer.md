@@ -162,6 +162,31 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   facturer un message livré ; retirer les resoumissions de Jasmin et les
   faire par la plateforme, qui garderait alors la demande d'accusé (chantier
   de la passerelle). Non tranché.
+  Tranché le 1er décembre 2026 par l'utilisateur : facturation exacte, la
+  plateforme resoumet. Fait sur la branche locale `facturation-exacte` :
+  Jasmin ne resoumet plus rien (`submit_error_retrial` vide, lu par
+  `ast.literal_eval` dans la 0.11.0) ; un refus temporaire au niveau 1 remet
+  le message EN_FILE, sans marqueurs ni identifiant, dans une file différée
+  d'une minute ; dix refus au plus, puis REJETE sans frais en règlement à la
+  livraison ; un accusé d'une soumission antérieure du même message est rangé
+  orphelin ; le compteur d'émis ne compte qu'une soumission. Deux limites :
+  une copie différée perdue par le courtier laisserait le message EN_FILE,
+  comme pour les paliers de réessai (aucun balayage) ; en règlement à la
+  soumission, un message consommé à sa première soumission puis rejeté par
+  le SMSC (refus final, ou dix refus temporaires) reste facturé, ce qui est la
+  règle du mode, à confirmer par l'utilisateur.
+  Tranché le même jour par l'utilisateur : remboursement automatique. Fait sur
+  la même branche : un message que le réseau n'a jamais accepté (refus à la
+  soumission, refus répétés, rejet ou annulation pendant sa remise en file)
+  n'est pas consommé s'il est refusé avant son règlement, et remboursé sinon
+  (`journal.message.non_accepte`, `credits.rembourser_message`, RECREDIT unique
+  par message). Limites restantes : le coût réel affiché d'une campagne inclut
+  encore ses messages remboursés ; un message remis en file dont la nouvelle
+  soumission finit au sort inconnu garde sa consommation de la première.
+  Ordre de mise en service : Jasmin redémarré avec le nouveau `demarrer.sh`
+  avant les workers (sans quoi un message freiné partirait deux fois), et la
+  topologie déclarée (`declarer_files`) avant le premier refus temporaire,
+  sans quoi la copie différée serait perdue.
 - **TRUNCATE sur le registre** (durcissement) : `docker/postgres/init/01-roles.sh`
   et `02-backoffice.sh` donnent TRUNCATE aux rôles applicatif, worker et
   back-office ; le déclencheur de `credits_registre` ne couvre que UPDATE et

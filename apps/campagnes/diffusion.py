@@ -51,6 +51,8 @@ from apps.journal.models import Destinataire as Servi
 from apps.journal.models import Evenement, Message
 from apps.journal.services import (
     MOTIF_ANNULE,
+    MOTIF_REFUS_A_LA_SOUMISSION,
+    MOTIF_REFUS_REPETES,
     NON_SOUMIS,
     changer_etats_campagne,
     enregistrer_message,
@@ -228,6 +230,7 @@ NON_REGLES = """
 SELECT m.id, m.cout_total, m.etat FROM journal_message AS m
 WHERE m.campagne_id = %s AND m.date_reception >= %s AND m.date_soumission IS NOT NULL
   AND m.etat = ANY(%s)
+  AND NOT (m.etat = 'REJETE' AND (m.motif_echec LIKE %s OR m.motif_echec LIKE %s))
   AND NOT EXISTS (
     SELECT 1 FROM credits_registre AS e
     WHERE e.type = 'CONSOMMATION' AND e.reference = 'message:' || m.id::text
@@ -244,7 +247,18 @@ def _regler_retardataires(campagne: Campagne, mode: str) -> None:
     encore écrite, avant que le reliquat soit libéré. Idempotent : si le worker
     y arrive ensuite, il trouve la consommation déjà écrite."""
     with connection.cursor() as curseur:
-        curseur.execute(NON_REGLES, [campagne.id, campagne.confirmee_le, CONSOMMENT[mode]])
+        curseur.execute(
+            NON_REGLES,
+            [
+                campagne.id,
+                campagne.confirmee_le,
+                CONSOMMENT[mode],
+                # Rejeté par le SMSC à la soumission : jamais accepté par le
+                # réseau, il ne consomme rien (journal.refuse_a_la_soumission).
+                f"{MOTIF_REFUS_A_LA_SOUMISSION}%",
+                f"{MOTIF_REFUS_REPETES}%",
+            ],
+        )
         lignes = curseur.fetchall()
     for message_id, cout, etat in lignes:
         if mode == Client.Reglement.LIVRAISON:

@@ -26,13 +26,22 @@ PALIERS_MS = (300, 600, 900, 1_200, 1_500)
 TOLERANCE_S = 1.5
 
 
+DELAI_RESOUMISSION_MS = 400
+
+
 def _topologie():
-    return Topologie(prefixe=f"test-{uuid.uuid4().hex[:8]}.", paliers_ms=PALIERS_MS)
+    return Topologie(
+        prefixe=f"test-{uuid.uuid4().hex[:8]}.",
+        paliers_ms=PALIERS_MS,
+        delai_resoumission_ms=DELAI_RESOUMISSION_MS,
+    )
 
 
 async def _nettoyer(canal, topologie):
     for base in topologie.files:
         await canal.queue_delete(topologie.nom(base))
+        if base.startswith("envoi."):
+            await canal.queue_delete(topologie.file_differee(base))
     for palier in range(1, len(topologie.paliers_ms) + 1):
         await canal.queue_delete(topologie.file_palier(palier))
     await canal.exchange_delete(topologie.echange)
@@ -123,6 +132,40 @@ def test_un_message_est_route_vers_la_file_qui_porte_son_nom():
                 await _nettoyer(canal, topologie)
 
     asyncio.run(scenario())
+
+
+def test_un_message_differe_rejoint_sa_file_d_envoi_apres_l_attente():
+    """Un refus temporaire du SMSC : le message passe par la file différée de
+    sa file d'envoi, puis y revient, et pas dans une autre."""
+    topologie = _topologie()
+
+    async def scenario():
+        connexion = await bus.connecter()
+        async with connexion:
+            canal = await connexion.channel()
+            await declarer(canal, topologie)
+            try:
+                echange = await canal.get_exchange(topologie.echange)
+                await echange.publish(
+                    aio_pika.Message(b"resoumettre"),
+                    routing_key=topologie.file_differee("envoi.masse.moov"),
+                )
+                cible = await canal.get_queue(topologie.nom("envoi.masse.moov"))
+                debut = time.monotonic()
+                await asyncio.sleep(DELAI_RESOUMISSION_MS / 2000)
+                assert await cible.get(fail=False) is None
+                message = await _attendre(cible, DELAI_RESOUMISSION_MS / 1000 + TOLERANCE_S)
+                ecart = time.monotonic() - debut
+                await message.ack()
+                autre = await canal.get_queue(topologie.nom("envoi.masse.orange"))
+                assert await autre.get(fail=False) is None
+                return message.body, ecart
+            finally:
+                await _nettoyer(canal, topologie)
+
+    corps, ecart = asyncio.run(scenario())
+    assert corps == b"resoumettre"
+    assert ecart >= DELAI_RESOUMISSION_MS / 1000 * 0.9
 
 
 def test_un_message_toujours_en_echec_suit_les_paliers_puis_finit_au_rebut():

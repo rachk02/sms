@@ -79,6 +79,13 @@ class Accuse:
     libelle_operateur: str
     etat: str
     horodatage: datetime
+    # Refus du SMSC à la soumission (rappel de niveau 1 de Jasmin) : le réseau
+    # n'a jamais accepté le message, qui ne doit rien coûter, quel que soit le
+    # mode de règlement.
+    refus_de_soumission: bool = False
+    # Refus pour un temps (débit dépassé, file pleine) : `etat` dit ce que
+    # deviendra le message si la plateforme renonce à le resoumettre.
+    temporaire: bool = False
 
 
 @dataclass(frozen=True)

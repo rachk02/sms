@@ -81,6 +81,13 @@ class Ecriture(Identifiable):
                 condition=Q(type="ACHAT") & Q(reference__startswith="paiement:"),
                 name="registre_achat_unique_par_paiement",
             ),
+            # Un message que le réseau n'a jamais accepté n'est remboursé
+            # qu'une fois, quelle que soit la relivraison de l'événement.
+            models.UniqueConstraint(
+                fields=["reference"],
+                condition=Q(type="RECREDIT") & Q(reference__startswith="remboursement:message:"),
+                name="registre_remboursement_unique_par_message",
+            ),
             models.CheckConstraint(
                 condition=~Q(type="AJUSTEMENT") | ~Q(motif=""), name="registre_ajustement_motive"
             ),

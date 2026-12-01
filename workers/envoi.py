@@ -102,28 +102,43 @@ class WorkerEnvoi(Worker):
         (rejeté, annulé). Resté en file au sort inconnu, il est peut-être chez
         l'opérateur : sa réservation reste active tant qu'un accusé pourrait
         arriver, puis l'ordonnanceur la rend (`liberer_sorts_inconnus`,
-        relecture de sécurité E)."""
+        relecture de sécurité E).
+
+        Le message est relu sous son verrou, celui que prend l'application d'un
+        accusé : un refus du SMSC appliqué entre la soumission et ce règlement
+        est vu ici, et le message, que le réseau n'a pas accepté, ne consomme
+        rien. Appliqué après, il trouve la consommation écrite, et
+        l'événement qu'il publie la fait rembourser (`credits.rembourser_message`)."""
+        from django.db import transaction
+
         from apps.core.etats import ETATS_TERMINAUX
         from apps.credits.services import SansReservation, solder_message
         from apps.journal.models import Message
+        from apps.journal.services import refuse_a_la_soumission
 
         if message.nature == Message.Nature.SYSTEME:
             return  # obligation de la plateforme : ni réservation ni registre (T-71)
-        if message.campagne_id and message.date_soumission is None:
-            return
-        if message.date_soumission is None and message.etat not in ETATS_TERMINAUX:
-            return
-
-        try:
-            solder_message(
-                client_id=message.client_id,
-                message_id=message.id,
-                campagne_id=message.campagne_id,
-                montant=message.cout_total,
-                soumis=message.date_soumission is not None,
+        with transaction.atomic():
+            message = Message.objects.select_for_update().get(
+                id=message.id, date_reception=message.date_reception
             )
-        except SansReservation:
-            journal.warning("Message %s envoyé sans réservation de crédit.", message.id)
+            if message.campagne_id and message.date_soumission is None:
+                return
+            if message.date_soumission is None and message.etat not in ETATS_TERMINAUX:
+                return
+            soumis = message.date_soumission is not None and not refuse_a_la_soumission(message)
+            if message.campagne_id and not soumis:
+                return  # refusé : rien à consommer, la réservation de la campagne attend sa fin
+            try:
+                solder_message(
+                    client_id=message.client_id,
+                    message_id=message.id,
+                    campagne_id=message.campagne_id,
+                    montant=message.cout_total,
+                    soumis=soumis,
+                )
+            except SansReservation:
+                journal.warning("Message %s envoyé sans réservation de crédit.", message.id)
 
     async def traiter(self, message, canal, file_origine: str) -> None:
         from asgiref.sync import sync_to_async

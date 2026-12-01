@@ -27,10 +27,13 @@ regler amqp-broker password "$AMQP_BROKER_PASSWORD"
 regler amqp-broker vhost "${AMQP_BROKER_VHOST:-/}"
 regler redis-client dbid "${REDIS_CLIENT_DBID:-2}"
 regler jcli bind 0.0.0.0
-# Refus du SMSC que Jasmin resoumet de lui-même : la valeur par défaut de la
-# 0.11.0, écrite ici pour qu'une montée de version ne la change pas en silence.
-# apps/telecom/jasmin.py (REFUS_RESOUMIS) en dépend ; un test les compare.
-regler sm-listener submit_error_retrial "{'ESME_RSYSERR': {'count': 2, 'delay': 30}, 'ESME_RTHROTTLED': {'count': 20, 'delay': 30}, 'ESME_RMSGQFUL': {'count': 2, 'delay': 180}, 'ESME_RINVSCHED': {'count': 2, 'delay': 300}}"
+# Jasmin ne resoumet rien de lui-même : un refus du SMSC lui fait effacer la
+# demande d'accusé, et sa resoumission partirait sans accusé, facturée sans
+# preuve. La plateforme resoumet les refus temporaires (apps/telecom/jasmin.py,
+# REFUS_TEMPORAIRES) et garde l'accusé de chaque soumission. Un dictionnaire
+# vide désactive toute resoumission (jasmin/managers/listeners.py de la 0.11.0) ;
+# un test vérifie cette valeur.
+regler sm-listener submit_error_retrial "{}"
 # Identifiants de la console d'administration. Jasmin 0.11 compare le mot de
 # passe à son condensat MD5 : c'est sa façon de faire, pas un choix du projet.
 regler jcli admin_username "$JCLI_USER"

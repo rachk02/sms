@@ -443,6 +443,48 @@ def solder_final(
     return None
 
 
+def reference_remboursement(message_id) -> str:
+    return f"remboursement:{reference_message(message_id)}"
+
+
+MOTIF_REMBOURSEMENT = "Message jamais accepté par le réseau"
+
+
+@transaction.atomic
+def rembourser_message(*, client_id, message_id, motif: str = "") -> Ecriture | None:
+    """Rend à un client ce qu'a consommé un message que le réseau n'a jamais
+    accepté : rejeté par le SMSC à sa soumission, ou rejeté ou annulé alors
+    qu'il attendait sa resoumission (décision de l'utilisateur du 1er décembre
+    2026). Ne concerne que le règlement à la soumission, le seul où un message
+    consomme avant son sort ; ailleurs, rien n'est consommé et rien n'est rendu.
+
+    Le montant rendu est celui de la consommation écrite, plafond de la
+    campagne compris. Idempotent : un seul remboursement par message, ce que
+    la base garantit aussi. Sous le verrou du solde, comme la consommation :
+    une consommation écrite après ce passage n'existe pas, le worker d'envoi
+    relisant l'état du message sous son verrou avant de consommer."""
+    compte = _compte_verrouille(client_id)
+    reference = reference_remboursement(message_id)
+    if Ecriture.objects.filter(type=Ecriture.Type.RECREDIT, reference=reference).exists():
+        return None
+    consommation = Ecriture.objects.filter(
+        client_id=client_id,
+        type=Ecriture.Type.CONSOMMATION,
+        reference=reference_message(message_id),
+    ).first()
+    if consommation is None:
+        return None
+    ecriture = _ecrire(
+        compte,
+        Ecriture.Type.RECREDIT,
+        -consommation.montant,
+        reference=reference,
+        motif=(motif or MOTIF_REMBOURSEMENT)[:500],
+    )
+    _surveiller_seuil(compte)
+    return ecriture
+
+
 def solde(client_id) -> Solde:
     """Solde tel que le cache le tient, pour l'affichage."""
     compte = CompteCredit.objects.filter(client_id=client_id).first()
@@ -685,16 +727,31 @@ def part_remboursable(client_id) -> PartRemboursable:
     part payée et non consommée se rembourse ; les crédits offerts restants sont
     perdus. Un ajustement corrige une consommation : positif, il la réduit ;
     négatif, il l'accroît, comme le débit du remboursement lui-même, après
-    lequel plus rien n'est remboursable."""
+    lequel plus rien n'est remboursable. Le remboursement d'un message que le
+    réseau n'a jamais accepté annule sa consommation : il se retranche du
+    consommé, il n'est pas un crédit offert (le calcul est le même, le
+    libellé est juste)."""
     sommes = dict(
         Ecriture.objects.filter(client_id=client_id)
         .values_list("type")
         .annotate(total=Sum("montant"))
         .values_list("type", "total")
     )
+    rembourses = (
+        Ecriture.objects.filter(
+            client_id=client_id,
+            type=Ecriture.Type.RECREDIT,
+            reference__startswith="remboursement:message:",
+        ).aggregate(total=Sum("montant"))["total"]
+        or 0
+    )
     payes = sommes.get(Ecriture.Type.ACHAT, 0)
-    offerts = sommes.get(Ecriture.Type.RECREDIT, 0)
-    consomme = -sommes.get(Ecriture.Type.CONSOMMATION, 0) - sommes.get(Ecriture.Type.AJUSTEMENT, 0)
+    offerts = sommes.get(Ecriture.Type.RECREDIT, 0) - rembourses
+    consomme = (
+        -sommes.get(Ecriture.Type.CONSOMMATION, 0)
+        - sommes.get(Ecriture.Type.AJUSTEMENT, 0)
+        - rembourses
+    )
     solde = payes + offerts - consomme
     remboursable = max(0, payes - max(0, consomme - offerts))
     return PartRemboursable(
