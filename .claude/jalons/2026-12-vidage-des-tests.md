@@ -9,6 +9,7 @@
 ## Décisions
 
 - 2026-12-01 05:05:56 : L'utilisateur demande d'ouvrir la piste du vidage limité aux tables touchées (bilan du 8 novembre). Mesurer d'abord où vont les secondes du vidage.
+- 2026-12-01 05:32:47 : Mesure : le vidage est fait une fois par connexion déclarée, sur la même base ; correctif retenu, les autres connexions déclarées miroirs de default. Piste des tables touchées écartée par la mesure (60 des 73 tables suivent comptes_client par les clés étrangères). Piste post_migrate à mesurer. Travail dans le worktree sms-vidage, branche chantier-vidage-tests.
 
 ## Travaux
 
