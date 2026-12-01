@@ -1016,3 +1016,12 @@ de développement envoie quelque chose (`manage.py semer_developpement`).
 - **Correction de la ligne « Poste de développement »** (section des numéros
   de test ci-dessus) : la table de test à charger est celle de
   `semer_developpement`.
+
+## Accusés des liaisons simulées, 1er décembre 2026
+
+- **Accusés perdus à l'arrêt du worker d'envoi** (limite acceptée, à
+  confirmer) : une liaison simulée garde ses accusés dans la mémoire du
+  processus. À l'arrêt, un dernier relevé part ; les accusés pas encore dus
+  sont perdus, leur nombre est journalisé, et leurs messages restent SOUMIS
+  jusqu'au constat sans accusé. Sans effet en production, qui ne sert aucune
+  liaison simulée. `workers/envoi.py`, docstring du module.
