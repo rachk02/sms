@@ -40,7 +40,8 @@ def admin():
     )
 
 
-def _lien_du_courriel(chemin):
+def _lien_du_courriel(chemin, livrer):
+    livrer()
     trouve = re.search(rf"/{chemin}/(\S+)", mail.outbox[-1].body)
     assert trouve, mail.outbox[-1].body
     return f"/{chemin}/{trouve.group(1)}"
@@ -50,14 +51,16 @@ def _inviter(admin, courriel="moussa@exemple.bf", role=Utilisateur.Role.UTILISAT
     return inviter(client=admin.client, courriel=courriel, nom="Moussa", role=role, auteur=admin)
 
 
-def test_une_invitation_part_par_courriel_et_cree_l_acces(client, admin):
+def test_une_invitation_part_par_courriel_et_cree_l_acces(client, admin, livrer_courriels):
     membre = _inviter(admin)
     assert not membre.has_usable_password() and membre.courriel_verifie_le is None
+    livrer_courriels()
     assert "sept jours" in mail.outbox[-1].body
-    lien = _lien_du_courriel("invitation")
+    lien = _lien_du_courriel("invitation", livrer_courriels)
 
     page = client.get(lien)
     assert page.status_code == 200 and "moussa@exemple.bf" in page.content.decode()
+    livrer_courriels()
     assert "Exemple SA" in page.content.decode() and "Exemple SA" in mail.outbox[-1].body
     reponse = client.post(lien, {"mot_de_passe": MOT_DE_PASSE, "confirmation": MOT_DE_PASSE})
     assert reponse.status_code == 302 and reponse["Location"] == "/"
@@ -65,18 +68,18 @@ def test_une_invitation_part_par_courriel_et_cree_l_acces(client, admin):
     assert membre.check_password(MOT_DE_PASSE) and membre.courriel_verifie_le is not None
 
 
-def test_un_lien_consomme_ne_fonctionne_plus(client, admin):
+def test_un_lien_consomme_ne_fonctionne_plus(client, admin, livrer_courriels):
     _inviter(admin)
-    lien = _lien_du_courriel("invitation")
+    lien = _lien_du_courriel("invitation", livrer_courriels)
     client.post(lien, {"mot_de_passe": MOT_DE_PASSE, "confirmation": MOT_DE_PASSE})
     client.logout()
     reponse = client.get(lien)
     assert reponse.status_code == 404 and "déjà servi" in reponse.content.decode()
 
 
-def test_un_lien_expire_le_dit_et_propose_un_renvoi(client, admin):
+def test_un_lien_expire_le_dit_et_propose_un_renvoi(client, admin, livrer_courriels):
     membre = _inviter(admin)
-    lien = _lien_du_courriel("invitation")
+    lien = _lien_du_courriel("invitation", livrer_courriels)
     plus_tard = timezone.now() + timedelta(days=7, minutes=1)
     with mock.patch("django.core.signing.time.time", return_value=plus_tard.timestamp()):
         reponse = client.get(lien)
@@ -84,29 +87,33 @@ def test_un_lien_expire_le_dit_et_propose_un_renvoi(client, admin):
     page = reponse.content.decode()
     assert "sept jours" in page and "Renvoyer le lien" in page
 
+    livrer_courriels()
     envoyes = len(mail.outbox)
     client.post("/renvoi", {"courriel": membre.courriel})
+    livrer_courriels()
     assert len(mail.outbox) == envoyes + 1 and "/invitation/" in mail.outbox[-1].body
 
 
-def test_le_renvoi_ne_revele_pas_si_l_adresse_existe(client, admin):
+def test_le_renvoi_ne_revele_pas_si_l_adresse_existe(client, admin, livrer_courriels):
+    livrer_courriels()
     envoyes = len(mail.outbox)
     reponse = client.post("/renvoi", {"courriel": "personne@exemple.bf"})
     assert "Si un accès en attente" in reponse.content.decode()
+    livrer_courriels()
     assert len(mail.outbox) == envoyes
 
 
-def test_un_lien_falsifie_est_refuse(client, admin):
+def test_un_lien_falsifie_est_refuse(client, admin, livrer_courriels):
     _inviter(admin)
-    lien = _lien_du_courriel("invitation")
+    lien = _lien_du_courriel("invitation", livrer_courriels)
     assert client.get(lien[:-3] + "abc").status_code == 404
 
 
-def test_la_verification_d_adresse_vaut_24_heures(client, admin):
+def test_la_verification_d_adresse_vaut_24_heures(client, admin, livrer_courriels):
     Utilisateur.objects.filter(pk=admin.pk).update(courriel_verifie_le=None)
     admin.refresh_from_db()
     envoyer_verification(admin)
-    lien = _lien_du_courriel("verification")
+    lien = _lien_du_courriel("verification", livrer_courriels)
     plus_tard = timezone.now() + timedelta(hours=24, minutes=1)
     with mock.patch("django.core.signing.time.time", return_value=plus_tard.timestamp()):
         assert client.get(lien).status_code == 410

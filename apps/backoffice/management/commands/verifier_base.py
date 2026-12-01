@@ -81,6 +81,7 @@ RESERVEES_AUX_WORKERS = (
     "support_publication_incident",
     "telecom_route",
     "core_evenement_sortant",
+    "core_courriel",
     "core_audit",
     "comptes_connexion",
     "telecom_prefixe",
@@ -109,6 +110,36 @@ ORDER BY r.rolname
 """
 
 
+# Droits que garde le rôle applicatif (sans BYPASSRLS) sur des tables qu'il ne
+# relit jamais, en plus de la politique qui lui en cache les lignes : les
+# courriels n'y ont que l'insertion (core 0048), les clés traitées rien (0045).
+# TRUNCATE est contrôlé à part, par --production.
+DROITS_APPLICATIFS = {
+    "core_courriel": {"INSERT"},
+    "core_evenement_traite": set(),
+}
+
+DROITS_SOUMIS = """
+SELECT c.relname, r.rolname, a.privilege_type
+FROM pg_class c
+CROSS JOIN LATERAL aclexplode(c.relacl) a
+JOIN pg_roles r ON r.oid = a.grantee
+WHERE c.relname = ANY(%s)
+  AND a.grantee <> c.relowner
+  AND a.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+  AND NOT r.rolbypassrls
+ORDER BY 1, 2, 3
+"""
+
+
+def fautes_de_droits() -> list[str]:
+    fautes = []
+    for table, role, droit in _lignes(DROITS_SOUMIS, [list(DROITS_APPLICATIFS)]):
+        if droit not in DROITS_APPLICATIFS[table]:
+            fautes.append(f"{table} : {droit} accordé à {role}, soumis au cloisonnement")
+    return fautes
+
+
 def fautes_de_production() -> list[str]:
     fautes = []
     for role, nombre, ecriture_seule in _lignes(TRUNCATE_ACCORDE):
@@ -133,6 +164,7 @@ class Command(BaseCommand):
         fautes = []
         if production:
             fautes += fautes_de_production()
+        fautes += fautes_de_droits()
 
         executeur = MigrationExecutor(connections["proprietaire"])
         manquantes = executeur.migration_plan(executeur.loader.graph.leaf_nodes())

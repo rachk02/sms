@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from tests.test_separation_des_roles import ENV_WEB
+from tests.test_separation_des_roles import ENV_WEB, PREFIXES_DU_POSTE
 
 LIRE = (
     "import django; django.setup(); from django.conf import settings;"
@@ -19,7 +19,7 @@ def _demarrer(**variables):
     environnement = {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith(("POSTGRES_", "SMS_")) and k != "PORTAIL_URL"
+        if not k.startswith(PREFIXES_DU_POSTE) and k != "PORTAIL_URL"
     }
     environnement |= ENV_WEB | variables
     environnement = {k: v for k, v in environnement.items() if v is not None}
@@ -50,6 +50,10 @@ def test_la_production_demarre_avec_un_vrai_moteur_et_un_portail_en_https():
         # Sans adresse, les liens des courriels mèneraient au poste de développement.
         {"PORTAIL_URL": None},
         {"PORTAIL_URL": "http://sms.exemple.bf"},
+        # Les mentions fictives du poste de développement (.env.example) ne
+        # passent jamais sur une facture réelle.
+        {"FACTURATION_RCCM": "FICTIF-DEVELOPPEMENT-RCCM"},
+        {"FACTURATION_ADRESSE": "FICTIF, adresse de développement"},
     ],
 )
 def test_la_production_refuse_de_demarrer_sur_une_valeur_de_developpement(variables):
@@ -80,7 +84,7 @@ UUID = "0198f2a4-7c3b-7d10-9a52-3e1f4b6c8d90"
 
 
 def _statuts(chemins):
-    environnement = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "SMS_"))}
+    environnement = {k: v for k, v in os.environ.items() if not k.startswith(PREFIXES_DU_POSTE)}
     environnement |= ENV_WEB
     sortie = subprocess.run(
         [sys.executable, "-c", SONDE_REDIRECTION % json.dumps(chemins)],
@@ -117,7 +121,7 @@ def test_aucun_autre_chemin_n_est_exempte_de_la_redirection_vers_https():
 
 
 def test_la_production_limite_les_webhooks_au_443_et_au_8443():
-    environnement = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "SMS_"))}
+    environnement = {k: v for k, v in os.environ.items() if not k.startswith(PREFIXES_DU_POSTE)}
     environnement |= ENV_WEB
     sortie = subprocess.run(
         [
@@ -156,7 +160,7 @@ print(json.dumps({
 def test_la_production_pose_une_politique_de_securite_du_contenu_en_rapport_seulement():
     """A8 : en production, le navigateur reçoit la politique visée en mode rapport ;
     aucune politique bloquante tant que le frontend n'est pas refait."""
-    environnement = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "SMS_"))}
+    environnement = {k: v for k, v in os.environ.items() if not k.startswith(PREFIXES_DU_POSTE)}
     environnement |= ENV_WEB
     sortie = subprocess.run(
         [sys.executable, "-c", SONDE_CSP], capture_output=True, text=True, env=environnement

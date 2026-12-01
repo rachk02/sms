@@ -11,8 +11,11 @@ au rebut et la livraison est marquée abandonnée, visible du client.
 rapprochement ; chacun est porté une fois par courriel aux agents
 d'exploitation actifs (`apps.backoffice.alertes.prevenir`, décision C4).
 
-`courriels.sortants` n'a pas encore de producteur : les courriels partent par
-`apps.core.courriels`. Ce qui y arriverait repart au palier, sans se perdre.
+`courriels.sortants` reçoit l'identifiant de chaque courriel enregistré par
+`apps.core.courriels.envoyer` ; il est envoyé une fois (`expedier`). Un serveur
+de courriel en panne renvoie l'ordre au palier suivant ; après le dernier, au
+rebut, le courriel est marqué abandonné et reste rejouable soixante-douze
+heures. Seuls l'identifiant et la nature de l'erreur sont journalisés.
 """
 
 import json
@@ -44,6 +47,20 @@ def _prevenir(message) -> None:
     )
 
 
+def _courriel_id(message) -> str:
+    evenement = json.loads(message.body)
+    return evenement.get("donnees", evenement)["courriel_id"]
+
+
+def _expedier(message, courriel_id: str) -> None:
+    from apps.core.courriels import FILE, expedier
+    from apps.core.evenements import traiter_une_fois
+
+    traiter_une_fois(
+        FILE, message.message_id or f"courriel:{courriel_id}", lambda: expedier(courriel_id)
+    )
+
+
 def _livraison(message) -> str:
     evenement = json.loads(message.body)
     return evenement.get("donnees", evenement)["livraison_id"]
@@ -61,13 +78,7 @@ class WorkerWebhook(Worker):
         from apps.core.files import echouer
 
         if file_origine == self.topologie.nom("courriels.sortants"):
-            await echouer(
-                canal,
-                message,
-                file_origine,
-                "aucun traitement des courriels en file",
-                self.topologie,
-            )
+            await self._courriel(message, canal, file_origine)
             return
         try:
             if file_origine == self.topologie.nom("webhooks.evenements"):
@@ -91,6 +102,28 @@ class WorkerWebhook(Worker):
                     )
                 except Exception:
                     journal.exception("Livraison au rebut non marquée : %s", message.message_id)
+            return
+        await message.ack()
+
+    async def _courriel(self, message, canal, file_origine: str) -> None:
+        from asgiref.sync import sync_to_async
+
+        from apps.core import courriels
+        from apps.core.files import echouer
+
+        courriel_id = _courriel_id(message)
+        try:
+            await sync_to_async(_expedier)(message, courriel_id)
+        except Exception as erreur:
+            # Ni trace ni message d'erreur complet : ils peuvent citer l'adresse.
+            nature = courriels.nature_de_l_erreur(erreur)
+            journal.warning("Courriel %s non envoyé : %s.", courriel_id, nature)
+            destination = await echouer(canal, message, file_origine, nature, self.topologie)
+            if destination == self.topologie.rebut:
+                try:
+                    await sync_to_async(courriels.abandonner)(courriel_id, nature)
+                except Exception:
+                    journal.exception("Courriel au rebut non marqué : %s", courriel_id)
             return
         await message.ack()
 

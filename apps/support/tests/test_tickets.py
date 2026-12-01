@@ -116,7 +116,9 @@ def _message_non_livre(client, connecteur):
     return message
 
 
-def test_un_ticket_ouvert_depuis_une_fiche_message_porte_son_contexte(client, membre):
+def test_un_ticket_ouvert_depuis_une_fiche_message_porte_son_contexte(
+    client, membre, livrer_courriels
+):
     connecteur = Connecteur.objects.create(
         nom=f"orange-smpp-{uuid.uuid4().hex[:4]}",
         operateur="ORANGE",
@@ -158,6 +160,7 @@ def test_un_ticket_ouvert_depuis_une_fiche_message_porte_son_contexte(client, me
     )
     assert contexte["reference_smsc"] == "A1B2C3" and contexte["expediteur"] == "FASORIZ"
     assert contexte["date_soumission"] and contexte["date_accuse"]
+    livrer_courriels()
     assert [m.subject for m in mail.outbox] == [f"[Ticket {ticket.reference}] Demande reçue"]
 
 
@@ -210,7 +213,9 @@ def test_une_escalade_reseau_suspend_le_compteur(compte, membre, agent):
     assert Audit.objects.filter(action="support.ticket.etat").count() == 2
 
 
-def test_l_attente_du_client_previent_au_cinquieme_jour_et_clot_au_septieme(compte, membre, agent):
+def test_l_attente_du_client_previent_au_cinquieme_jour_et_clot_au_septieme(
+    compte, membre, agent, livrer_courriels
+):
     ticket = _ticket(compte, membre)
     ticket = services.repondre_agent(
         ticket,
@@ -221,6 +226,7 @@ def test_l_attente_du_client_previent_au_cinquieme_jour_et_clot_au_septieme(comp
     )
     assert ticket.etat == E.ATTENTE_CLIENT and ticket.premiere_reponse_le == LUNDI_9H
     assert ticket.engagement_depuis is None
+    livrer_courriels()
     mail.outbox.clear()
 
     assert services.traiter_echeances(LUNDI_9H + timedelta(days=4))["preavis"] == 0
@@ -228,12 +234,14 @@ def test_l_attente_du_client_previent_au_cinquieme_jour_et_clot_au_septieme(comp
     assert services.traiter_echeances(cinquieme)["preavis"] == 1
     # Rejouée, l'échéance ne prévient pas deux fois.
     assert services.traiter_echeances(cinquieme)["preavis"] == 0
+    livrer_courriels()
     assert [m.subject.split("] ")[1] for m in mail.outbox] == ["Votre réponse est attendue"]
 
     faits = services.traiter_echeances(LUNDI_9H + timedelta(days=7))
     assert faits["clos_sans_reponse"] == 1
     ticket.refresh_from_db()
     assert ticket.etat == E.CLOS and ticket.clos_le == LUNDI_9H + timedelta(days=7)
+    livrer_courriels()
     assert mail.outbox[-1].subject.endswith("Ticket clos")
 
 
@@ -283,7 +291,9 @@ def test_une_reponse_rouvre_un_ticket_clos_depuis_moins_de_sept_jours(compte, me
     assert ticket.etat == E.CLOS
 
 
-def test_une_note_interne_n_est_jamais_montree_au_client(client, compte, membre, agent):
+def test_une_note_interne_n_est_jamais_montree_au_client(
+    client, compte, membre, agent, livrer_courriels
+):
     ticket = _ticket(compte, membre)
     services.repondre_agent(ticket, agent=agent, corps="Compte à surveiller de près", interne=True)
     services.repondre_agent(ticket, agent=agent, corps="Nous regardons votre accès.")
@@ -292,6 +302,7 @@ def test_une_note_interne_n_est_jamais_montree_au_client(client, compte, membre,
         page = client.get(adresse).content.decode()
         assert "Nous regardons votre accès." in page
         assert "surveiller de près" not in page
+    livrer_courriels()
     assert all("surveiller de près" not in m.body for m in mail.outbox)
     # Une note interne ne compte pas comme première réponse ; la réponse publique, si.
     ticket.refresh_from_db()
@@ -349,7 +360,7 @@ def test_un_rattachement_mal_forme_rend_une_page_introuvable(client, membre, par
     assert reponse.status_code == 404
 
 
-def test_un_membre_retire_ne_recoit_plus_le_fil_du_support(compte, membre, agent):
+def test_un_membre_retire_ne_recoit_plus_le_fil_du_support(compte, membre, agent, livrer_courriels):
     """Un ancien membre ne reçoit plus les réponses de son ticket : elles vont
     aux administrateurs actifs du compte."""
     from apps.comptes.models import Utilisateur
@@ -365,7 +376,9 @@ def test_un_membre_retire_ne_recoit_plus_le_fil_du_support(compte, membre, agent
     )
     ticket = _ticket(compte, membre)
     retirer_membre(membre, auteur=administrateur)
+    livrer_courriels()
     mail.outbox.clear()
     services.repondre_agent(ticket, agent=agent, corps="Voici la marche à suivre.")
+    livrer_courriels()
     assert [m.to for m in mail.outbox] == [["chef@fasoriz.bf"]]
     assert all("awa@fasoriz.bf" not in m.to for m in mail.outbox)

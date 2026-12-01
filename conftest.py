@@ -120,6 +120,35 @@ def espaces(transactional_db, settings):
     basculer("client")
 
 
+@pytest.fixture
+def livrer_courriels(request):
+    """Rend une fonction qui envoie les courriels en attente, comme le worker
+    webhook (`apps.core.courriels.expedier`), et renvoie leur nombre : un
+    courriel ne part plus à la validation de la transaction, il attend son
+    worker dans `core_courriel`. La table ne se lit que par un rôle qui
+    contourne le cloisonnement : la connexion `worker` si le test la déclare,
+    sinon `backoffice`, sinon `default` quand le test lui a donné l'un de ces
+    rôles. Le test doit être transactionnel : ces connexions ne voient que ce
+    qui est validé."""
+    from apps.core import courriels
+    from apps.core.models import Courriel
+
+    marque = request.node.get_closest_marker("django_db")
+    declarees = set((marque.kwargs.get("databases") if marque else None) or ["default"])
+    alias = next(a for a in ("worker", "backoffice", "default") if a in declarees)
+
+    def livrer(using: str = alias) -> int:
+        en_attente = list(
+            Courriel.objects.using(using)
+            .filter(etat=Courriel.Etat.EN_ATTENTE)
+            .order_by("cree_le", "id")
+            .values_list("id", flat=True)
+        )
+        return sum(courriels.expedier(courriel_id, using=using) for courriel_id in en_attente)
+
+    return livrer
+
+
 @pytest.fixture(autouse=True)
 def fenetre_toujours_ouverte(request, monkeypatch):
     """La fenêtre légale (T-72) dépend de l'heure et du jour : sans ce réglage,

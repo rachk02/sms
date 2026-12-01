@@ -187,7 +187,7 @@ def _registre(client_id, **filtres):
     return total or 0
 
 
-def test_du_rechargement_a_la_facture(membre, espaces):
+def test_du_rechargement_a_la_facture(membre, espaces, livrer_courriels):
     client_id = membre.client_id
     navigateur = Navigateur()
     navigateur.force_login(membre)
@@ -210,6 +210,7 @@ def test_du_rechargement_a_la_facture(membre, espaces):
     assert _registre(client_id, type=Ecriture.Type.ACHAT) == CREDITS
     statut = navigateur.get(f"/paiements/{transaction_.id}/fragments/statut").content.decode()
     assert "Rechargement confirmé" in statut and "hx-get" not in statut
+    livrer_courriels()
     assert any("Rechargement confirmé" in m.subject for m in mail.outbox)
 
     # Paiement à la livraison : un message non livré rend sa réservation.

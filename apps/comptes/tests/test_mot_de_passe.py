@@ -21,20 +21,13 @@ from apps.comptes.models import Client, Utilisateur
 from apps.comptes.services import creer_client, creer_utilisateur
 from apps.core.redis import client_redis
 
-pytestmark = pytest.mark.django_db(databases=["default", "backoffice"])
+# Transactionnels : les courriels attendent leur worker dans core_courriel, que
+# seule une autre connexion lit, après validation (livrer_courriels).
+pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "backoffice"])
 
 COURRIEL = "awa@exemple.bf"
 ANCIEN = "une-phrase-de-passe-solide"
 NOUVEAU = "une-autre-phrase-bien-longue"
-
-
-@pytest.fixture(autouse=True)
-def courriels_immediats(monkeypatch):
-    """Les courriels partent à la validation de la transaction, qui n'arrive
-    jamais dans un test non transactionnel : ils partent ici sur-le-champ."""
-    from apps.core import courriels
-
-    monkeypatch.setattr(courriels.transaction, "on_commit", lambda fonction: fonction())
 
 
 @pytest.fixture(autouse=True)
@@ -74,17 +67,21 @@ def _lien(courriel_envoye) -> str:
 # Mot de passe oublié ---------------------------------------------------------
 
 
-def test_la_reponse_est_la_meme_que_l_adresse_soit_connue_ou_non(client, utilisateur):
+def test_la_reponse_est_la_meme_que_l_adresse_soit_connue_ou_non(
+    client, utilisateur, livrer_courriels
+):
     connue = client.post("/mot-de-passe/oubli", {"courriel": COURRIEL})
     inconnue = client.post("/mot-de-passe/oubli", {"courriel": "inconnu@exemple.bf"})
     assert connue.status_code == inconnue.status_code == 200
     assert _sans_jeton_csrf(connue) == _sans_jeton_csrf(inconnue)
+    livrer_courriels()
     assert [m.to for m in mail.outbox] == [[COURRIEL]]
     assert "une heure" in mail.outbox[0].body
 
 
-def test_le_lien_change_le_mot_de_passe_une_seule_fois(client, utilisateur):
+def test_le_lien_change_le_mot_de_passe_une_seule_fois(client, utilisateur, livrer_courriels):
     client.post("/mot-de-passe/oubli", {"courriel": COURRIEL})
+    livrer_courriels()
     lien = _lien(mail.outbox[0])
     assert client.get(lien).status_code == 200
     reponse = client.post(lien, {"mot_de_passe": NOUVEAU, "confirmation": NOUVEAU})
@@ -92,21 +89,24 @@ def test_le_lien_change_le_mot_de_passe_une_seule_fois(client, utilisateur):
     utilisateur.refresh_from_db()
     assert utilisateur.check_password(NOUVEAU) and not utilisateur.check_password(ANCIEN)
     # Le titulaire est prévenu.
+    livrer_courriels()
     assert mail.outbox[-1].to == [COURRIEL] and "modifié" in mail.outbox[-1].subject
     # Le lien a servi : il ne sert plus.
     assert client.get(lien).status_code == 404
     assert client.post(lien, {"mot_de_passe": ANCIEN, "confirmation": ANCIEN}).status_code == 404
 
 
-def test_un_lien_de_plus_d_une_heure_est_expire(client, utilisateur, monkeypatch):
+def test_un_lien_de_plus_d_une_heure_est_expire(client, utilisateur, monkeypatch, livrer_courriels):
     client.post("/mot-de-passe/oubli", {"courriel": COURRIEL})
+    livrer_courriels()
     lien = _lien(mail.outbox[0])
     monkeypatch.setattr(jetons, "REINITIALISATION", (jetons.REINITIALISATION[0], timedelta(0)))
     assert client.get(lien).status_code == 410
 
 
-def test_les_saisies_discordantes_ou_faibles_sont_refusees(client, utilisateur):
+def test_les_saisies_discordantes_ou_faibles_sont_refusees(client, utilisateur, livrer_courriels):
     client.post("/mot-de-passe/oubli", {"courriel": COURRIEL})
+    livrer_courriels()
     lien = _lien(mail.outbox[0])
     page = client.post(lien, {"mot_de_passe": NOUVEAU, "confirmation": "autre"})
     assert "ne concordent pas" in page.content.decode()
@@ -116,20 +116,24 @@ def test_les_saisies_discordantes_ou_faibles_sont_refusees(client, utilisateur):
     assert utilisateur.check_password(ANCIEN)
 
 
-def test_la_reinitialisation_ferme_les_autres_sessions(client, utilisateur):
+def test_la_reinitialisation_ferme_les_autres_sessions(client, utilisateur, livrer_courriels):
     autre = Navigateur()
     _connecter(autre, ANCIEN)
     assert autre.get("/membres").status_code in (200, 403)
     client.post("/mot-de-passe/oubli", {"courriel": COURRIEL})
+    livrer_courriels()
     lien = _lien(mail.outbox[0])
     client.post(lien, {"mot_de_passe": NOUVEAU, "confirmation": NOUVEAU})
     assert autre.get("/membres")["Location"].startswith("/connexion")
 
 
-def test_le_second_facteur_reste_exige_apres_la_reinitialisation(client, utilisateur):
+def test_le_second_facteur_reste_exige_apres_la_reinitialisation(
+    client, utilisateur, livrer_courriels
+):
     secret = second_facteur.nouveau_secret()
     second_facteur.activer(utilisateur, secret, pyotp.TOTP(secret).now())
     client.post("/mot-de-passe/oubli", {"courriel": COURRIEL})
+    livrer_courriels()
     lien = _lien(mail.outbox[0])
     client.post(lien, {"mot_de_passe": NOUVEAU, "confirmation": NOUVEAU})
     assert "_auth_user_id" not in client.session
@@ -137,9 +141,10 @@ def test_le_second_facteur_reste_exige_apres_la_reinitialisation(client, utilisa
     assert client.get("/membres")["Location"].startswith("/second-facteur/verifier")
 
 
-def test_un_compte_retire_ne_recoit_pas_de_lien(client, utilisateur):
+def test_un_compte_retire_ne_recoit_pas_de_lien(client, utilisateur, livrer_courriels):
     Utilisateur.objects.filter(pk=utilisateur.pk).update(is_active=False)
     client.post("/mot-de-passe/oubli", {"courriel": COURRIEL})
+    livrer_courriels()
     assert mail.outbox == []
 
 
@@ -157,7 +162,9 @@ def test_le_changement_exige_l_ancien_mot_de_passe(client, utilisateur):
     assert utilisateur.check_password(ANCIEN)
 
 
-def test_le_changement_garde_la_session_courante_et_ferme_les_autres(client, utilisateur):
+def test_le_changement_garde_la_session_courante_et_ferme_les_autres(
+    client, utilisateur, livrer_courriels
+):
     autre = Navigateur()
     _connecter(autre, ANCIEN)
     _connecter(client, ANCIEN)
@@ -170,6 +177,7 @@ def test_le_changement_garde_la_session_courante_et_ferme_les_autres(client, uti
     assert utilisateur.check_password(NOUVEAU)
     assert client.get("/").status_code == 200
     assert autre.get("/")["Location"].startswith("/connexion")
+    livrer_courriels()
     assert mail.outbox[-1].to == [COURRIEL] and "modifié" in mail.outbox[-1].subject
 
 

@@ -12,6 +12,10 @@ from apps.core.redis import client_redis
 from apps.telecom.models import Connecteur, Operateur
 from apps.telecom.supervision import CLE_LIAISONS, etat_publie, publier_etat_liaisons
 
+# Variables du poste de développement que les démarrages de production simulés
+# ne doivent pas hériter (la CI les tire de .env.example).
+PREFIXES_DU_POSTE = ("POSTGRES_", "SMS_", "FACTURATION_")
+
 ENV_WEB = {
     "DJANGO_SETTINGS_MODULE": "config.settings.prod",
     "DJANGO_SECRET_KEY": "x" * 50,
@@ -37,7 +41,7 @@ ENV_WEB = {
 
 
 def test_les_reglages_de_production_demarrent_avec_le_seul_role_applicatif():
-    environnement = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "SMS_"))}
+    environnement = {k: v for k, v in os.environ.items() if not k.startswith(PREFIXES_DU_POSTE)}
     environnement |= ENV_WEB
     sortie = subprocess.run(
         [

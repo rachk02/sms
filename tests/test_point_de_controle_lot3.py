@@ -63,7 +63,8 @@ def _enregistrer(agent_nav, rang):
     return Dossier.objects.get(client__raison_sociale=f"Parcours {rang} SA")
 
 
-def _creer_acces(rang):
+def _creer_acces(rang, livrer):
+    livrer()
     invitation = next(m for m in mail.outbox if m.to == [f"rep{rang}@parcours.bf"])
     lien = re.search(r"/invitation/\S+", invitation.body).group(0)
     navigateur = Navigateur()
@@ -107,13 +108,13 @@ def agent(espaces):
     return navigateur
 
 
-def test_parcours_complet_avec_approbation(espaces, agent):
+def test_parcours_complet_avec_approbation(espaces, agent, livrer_courriels):
     dossier = _enregistrer(agent, 1)
     revue = agent.get(f"/admin/comptes/dossier/{dossier.id}/change/").content.decode()
     assert revue.count("X-Amz-Signature") == 4
 
     espaces("client")
-    portail = _creer_acces(1)
+    portail = _creer_acces(1, livrer_courriels)
     accueil = portail.get("/").content.decode()
     assert "Parcours 1 SA" in accueil and "bac à sable" in accueil and "déposé" in accueil
 
@@ -138,11 +139,11 @@ def test_parcours_complet_avec_approbation(espaces, agent):
     assert {"comptes.client.enregistre", "comptes.dossier.approuve"} <= actions
 
 
-def test_parcours_complet_avec_rejet(espaces, agent):
+def test_parcours_complet_avec_rejet(espaces, agent, livrer_courriels):
     dossier = _enregistrer(agent, 2)
 
     espaces("client")
-    portail = _creer_acces(2)
+    portail = _creer_acces(2, livrer_courriels)
 
     espaces("backoffice")
     agent.post(

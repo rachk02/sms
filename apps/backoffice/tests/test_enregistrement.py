@@ -78,7 +78,9 @@ def test_on_ne_reclame_pas_de_rccm_a_une_association(agent):
     assert dossier.client.rccm is None
 
 
-def test_un_client_complet_est_enregistre_avec_son_dossier_ses_pieces_et_son_administrateur(agent):
+def test_un_client_complet_est_enregistre_avec_son_dossier_ses_pieces_et_son_administrateur(
+    agent, livrer_courriels
+):
     dossier = enregistrer_client(identite=_identite(), pieces=PIECES_SOCIETE, agent=agent)
 
     assert dossier.etat == Dossier.Etat.DEPOSE and dossier.depose_le
@@ -92,6 +94,7 @@ def test_un_client_complet_est_enregistre_avec_son_dossier_ses_pieces_et_son_adm
     assert representant.client_id == dossier.client_id
     assert representant.role == Utilisateur.Role.ADMIN
     assert not representant.has_usable_password()  # activé par son invitation (T-32)
+    livrer_courriels()
     assert mail.outbox[-1].to == ["awa@exemple.bf"] and "/invitation/" in mail.outbox[-1].body
 
     audit = Audit.objects.get(action="comptes.client.enregistre")

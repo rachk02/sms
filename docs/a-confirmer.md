@@ -906,3 +906,18 @@ les points tranchés autrement ci-dessous.
 - La clé et le point de réception se préparent dans l'espace du compte, hors
   script. Justification : aucune route d'API ne crée de clé.
 - Le script vise le bac à sable par défaut. Justification non écrite.
+
+## Environnement de développement, 1er décembre 2026
+
+- **Droits du rôle applicatif sur `core_evenement_sortant`** (durcissement
+  possible, à vérifier) : le rôle applicatif y garde SELECT, UPDATE, DELETE et
+  TRUNCATE, accordés par défaut à la création des tables
+  (`docker/postgres/init/01-roles.sh`) ; seule la politique d'insertion de
+  core 0005 lui en cache les lignes. `core_courriel` n'a plus que INSERT
+  (core 0048) et `core_evenement_traite` plus rien (core 0045), contrôlés par
+  `verifier_base`. Avant de retirer les mêmes droits ici, vérifier que le
+  service web ne fait qu'insérer : `apps.core.evenements.publier` insère par
+  `bulk_create`, avec `ignore_conflicts` pour la variante idempotente (ON
+  CONFLICT DO NOTHING, qui ne demande que INSERT) ; la lecture et le marquage
+  (`apps.core.bus`) tournent dans l'ordonnanceur, sous le rôle worker. Non
+  ouvert, décision de la session responsable du 1er décembre.
