@@ -287,14 +287,16 @@ def retirer(request, pk):
 @permission_requise("cles.gerer")
 def cles_api(request):
     """Liste les clés du compte et en crée une. La clé complète n'est montrée
-    que dans la réponse à la création, jamais rangée en session ni ailleurs."""
+    que dans la réponse à la création, jamais rangée en session ni ailleurs.
+    Le bac à sable est proposé par défaut : une clé de production, qui envoie
+    de vrais messages, se choisit, elle ne s'obtient pas par défaut (T-110)."""
     erreur, nouvelle = "", None
     if request.method == "POST":
         try:
             _, nouvelle = services.creer_cle(
                 client=request.user.client,
                 nom=request.POST.get("nom", ""),
-                environnement=request.POST.get("environnement", CleApi.Environnement.LIVE),
+                environnement=request.POST.get("environnement", CleApi.Environnement.TEST),
                 auteur=request.user,
                 adresse_ip=_ip(request),
             )
@@ -302,7 +304,10 @@ def cles_api(request):
             erreur = str(refus)
     contexte = {
         "cles": CleApi.objects.order_by("-cree_le"),
-        "environnements": CleApi.Environnement.choices,
+        # Le bac à sable en premier, donc choisi d'office par le formulaire.
+        "environnements": sorted(
+            CleApi.Environnement.choices, key=lambda choix: choix[0] != CleApi.Environnement.TEST
+        ),
         "nouvelle": nouvelle,
         "erreur": erreur,
     }

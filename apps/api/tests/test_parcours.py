@@ -1,0 +1,298 @@
+"""Premier envoi en bac à sable, rejoué depuis le guide publié (T-110).
+
+Règle : si le guide et ce test divergent, c'est le guide qui a tort. On corrige
+le guide (`apps/api/documentation.py`, PARCOURS), jamais ce test pour le faire
+passer.
+
+Le test n'écrit pas lui-même ce que le guide annonce : il exécute les exemples
+cURL publiés (méthode, adresse, en-têtes, corps) contre les vues réelles, avec
+une vraie clé d'essai créée à l'écran du compte, et compare les réponses à
+celles que la page affiche. Le compte est neuf, comme celui d'un intégrateur :
+son administrateur, aucun crédit, aucun expéditeur approuvé. Le tarif et la
+table des préfixes sont posés comme la plateforme les pose, pas par
+l'intégrateur.
+
+Ce test ne remplace pas le critère humain de T-110 : un premier envoi réussi
+par une personne qui ne connaît pas le projet, sans poser de question.
+"""
+
+import json
+import re
+from datetime import datetime, timedelta
+
+import pytest
+from django.db import transaction
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.api import documentation, essais, webhooks
+from apps.api.models import PointReception
+from apps.api.tests.test_webhooks import Recepteur
+from apps.comptes.models import CleApi, Client, Utilisateur
+from apps.comptes.services import creer_client, creer_utilisateur
+from apps.core.models import EvenementSortant
+from apps.credits import services as credits
+from apps.expediteurs.models import Expediteur
+from apps.journal.services import WEBHOOK_SORTS
+from apps.telecom.models import Prefixe
+
+pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker"])
+
+BASE = "http://testserver"
+ETAPES = {etape.titre[0]: etape for etape in documentation.PARCOURS}
+
+
+@pytest.fixture
+def compte_neuf(espaces, settings):
+    """Un compte tel que le back-office l'enregistre : actif, son premier
+    utilisateur administrateur, rien d'autre."""
+    # Côté plateforme : un tarif en vigueur et la table des préfixes.
+    settings.SMS_PRIX_SEGMENT_PROVISOIRE = 20
+    settings.SMS_NUMERO_COURT = "36000"
+    # Le récepteur de test écoute sur 127.0.0.1, en http.
+    settings.WEBHOOKS_ADRESSES_PRIVEES = True
+    espaces("worker")
+    Prefixe.objects.bulk_create(
+        [Prefixe(pays="BF", prefixe="70", operateur="ORANGE")], ignore_conflicts=True
+    )
+    client = creer_client(raison_sociale="Intégrateur Neuf SARL", forme=Client.Forme.SOCIETE)
+    admin = creer_utilisateur(
+        courriel="dev@integrateur.bf",
+        mot_de_passe="une-phrase-de-passe-solide",
+        nom="Dev",
+        client=client,
+        role=Utilisateur.Role.ADMIN,
+        courriel_verifie_le=timezone.now(),
+    )
+    assert credits.solde(client.id).disponible == 0
+    assert not Expediteur.objects.filter(client=client).exists()
+    espaces("client")
+    yield client, admin
+    espaces("worker")
+    Prefixe.objects.filter(pays="BF").delete()
+
+
+@pytest.fixture
+def recepteur():
+    serveur = Recepteur()
+    yield serveur
+    serveur.fermer()
+
+
+def _requete(code_curl: str) -> tuple[str, str, dict, str]:
+    """Méthode, chemin, en-têtes et corps d'un exemple cURL publié."""
+    lignes = code_curl.split(" \\\n")
+    methode, url = re.fullmatch(r"curl -X (\w+) '([^']+)'", lignes[0]).groups()
+    entetes, corps = {}, ""
+    for ligne in lignes[1:]:
+        ligne = ligne.strip()
+        if entete := re.fullmatch(r"-H '([^:]+): (.*)'", ligne):
+            entetes[entete[1]] = entete[2]
+        elif donnees := re.fullmatch(r"-d '(.*)'", ligne, re.S):
+            corps = donnees[1]
+        else:
+            raise AssertionError(f"Ligne d'exemple non comprise : {ligne}")
+    assert url.startswith(BASE)
+    return methode, url.removeprefix(BASE), entetes, corps
+
+
+def _executer(client, fiche, cle: str, **remplacements):
+    """Exécute l'exemple cURL de la fiche, la clé de l'exemple remplacée par la
+    vraie, et les valeurs d'exemple par celles du parcours."""
+    code = documentation.exemples(fiche, BASE)["cURL"].replace(documentation.CLE_EXEMPLE, cle)
+    for exemple, valeur in remplacements.items():
+        code = code.replace(exemple, valeur)
+    methode, chemin, entetes, corps = _requete(code)
+    type_contenu = entetes.pop("Content-Type", "application/octet-stream")
+    return client.generic(methode, chemin, corps, content_type=type_contenu, headers=entetes)
+
+
+def _memes_champs(recu, annonce, chemin="") -> None:
+    """La réponse a exactement les champs que la page montre, à tous les niveaux."""
+    if isinstance(annonce, dict):
+        assert isinstance(recu, dict) and recu.keys() == annonce.keys(), chemin
+        for cle in annonce:
+            _memes_champs(recu[cle], annonce[cle], f"{chemin}.{cle}")
+    elif isinstance(annonce, list) and annonce:
+        assert isinstance(recu, list) and len(recu) == len(annonce), chemin
+        for rang, (a, b) in enumerate(zip(recu, annonce, strict=True)):
+            _memes_champs(a, b, f"{chemin}[{rang}]")
+
+
+def _sauf(objet: dict, *cles) -> dict:
+    return {cle: valeur for cle, valeur in objet.items() if cle not in cles}
+
+
+def _creer_cle_d_essai(client, admin) -> str:
+    """Étape 1, à l'écran, comme le guide la décrit."""
+    etape = ETAPES["1"]
+    assert reverse("cles-api") == documentation.ECRAN_CLES
+    assert documentation.ECRAN_CLES in etape.texte
+    client.force_login(admin)
+    page = client.get(documentation.ECRAN_CLES).content.decode()
+    options = re.findall(r'<option value="(\w+)">([^<]+)</option>', page)
+    # Le guide dit de garder le bac à sable, proposé par défaut : c'est la
+    # première option de la liste, celle que le formulaire envoie sans choix.
+    assert f"« {CleApi.Environnement.TEST.label} », proposé par défaut" in etape.texte
+    valeur, libelle = options[0]
+    assert libelle == CleApi.Environnement.TEST.label
+    reponse = client.post(
+        documentation.ECRAN_CLES, {"nom": "Premier envoi", "environnement": valeur}
+    )
+    cle = re.search(r"sk_test_[0-9a-f]{10}_[A-Za-z0-9_-]+", reponse.content.decode())[0]
+    client.logout()
+    return cle
+
+
+def test_une_cle_creee_sans_choisir_l_environnement_est_une_cle_d_essai(client, compte_neuf):
+    """Une clé de production se choisit ; elle ne s'obtient jamais par défaut,
+    pas même d'un formulaire envoyé sans le champ (choix du 1er décembre 2026,
+    à confirmer par l'utilisateur)."""
+    _, admin = compte_neuf
+    client.force_login(admin)
+    page = client.post(documentation.ECRAN_CLES, {"nom": "Sans choix"}).content.decode()
+    assert re.search(r"sk_test_[0-9a-f]{10}_", page)
+    assert "sk_live_" not in page
+
+
+def _tourner(espaces, depuis: datetime, secondes: int) -> None:
+    """L'ordonnanceur fait avancer le bac à sable une fois par seconde."""
+    espaces("worker")
+    for seconde in range(1, secondes + 1):
+        essais.avancer(depuis + timedelta(seconds=seconde))
+    espaces("client")
+
+
+def test_le_premier_envoi_en_bac_a_sable_se_deroule_comme_le_guide_le_dit(
+    client, compte_neuf, espaces, recepteur
+):
+    compte, admin = compte_neuf
+    cle = _creer_cle_d_essai(client, admin)
+
+    # Étape 4, préparée d'avance : un point de réception pour les messages livrés.
+    espaces("worker")
+    point, secret = webhooks.creer_point(
+        client=compte, url=recepteur.url, evenements=[PointReception.Evenement.LIVRE], auteur=admin
+    )
+    recepteur.secret = secret
+    espaces("client")
+
+    # Étape 2 : l'envoi publié, puis son rejeu avec la même Idempotency-Key.
+    envoi = ETAPES["2"].fiche
+    reponse = _executer(client, envoi, cle)
+    assert reponse.status_code == envoi.statut, reponse.content
+    corps = reponse.json()
+    _memes_champs(corps, envoi.reponse)
+    (message,) = corps["messages"]
+    (annonce,) = envoi.reponse["messages"]
+    assert _sauf(corps, "messages") == _sauf(envoi.reponse, "messages")
+    assert _sauf(message, "id", "recu_le") == _sauf(annonce, "id", "recu_le")
+    rejeu = _executer(client, envoi, cle)
+    assert rejeu.json() == corps and rejeu["Idempotent-Rejoue"] == "true"
+    espaces("worker")
+    assert credits.solde(compte.id).disponible == 0  # rien n'est consommé
+    espaces("client")
+
+    # Étape 3 : l'état, après l'attente annoncée.
+    _tourner(
+        espaces,
+        datetime.fromisoformat(message["recu_le"]),
+        documentation.ATTENTE_PARCOURS_S,
+    )
+    statut = ETAPES["3"].fiche
+    lecture = _executer(client, statut, cle, **{documentation.MESSAGE_EXEMPLE: message["id"]})
+    assert lecture.status_code == statut.statut
+    fiche = lecture.json()
+    _memes_champs(fiche, statut.reponse)
+    assert fiche["etat"] == statut.reponse["etat"] == "LIVRE"
+    assert [e["etat"] for e in fiche["historique"]] == [
+        e["etat"] for e in statut.reponse["historique"]
+    ]
+    assert f"{documentation.ATTENTE_PARCOURS_S} secondes" in ETAPES["3"].texte
+
+    # Étape 4 : l'issue part en webhook, signée, marquée TEST.
+    espaces("worker")
+    (evenement,) = EvenementSortant.objects.filter(
+        nom=PointReception.Evenement.LIVRE, objet_id=message["id"]
+    ).values("nom", "client_id", "objet_id", "auteur_id", "donnees", "cle_idempotence")
+    with transaction.atomic():
+        (livraison,) = webhooks.repartir(json.loads(json.dumps(evenement, default=str)))
+    webhooks.livrer(livraison.id)
+    (entetes, recu, valide), *_ = recepteur.recus
+    assert valide
+    # La vérification publiée sur la page, exécutée telle quelle.
+    publiee = {}
+    exec(documentation.VERIFICATION_SIGNATURE["Python"], publiee)
+    assert publiee["signature_valide"](secret, recu, entetes["Signature"])
+    attendu = ETAPES["4"].exemple
+    corps_webhook = json.loads(recu)
+    _memes_champs(corps_webhook, attendu)
+    assert corps_webhook["type"] == attendu["type"]
+    assert corps_webhook["id"] == attendu["id"].replace(
+        documentation.MESSAGE_EXEMPLE, message["id"]
+    )
+    donnees = corps_webhook["donnees"]
+    assert donnees["message_id"] == message["id"]
+    assert _sauf(donnees, "message_id", "horodatage", "recu_le") == _sauf(
+        attendu["donnees"], "message_id", "horodatage", "recu_le"
+    )
+
+
+def test_les_autres_issues_annoncees_a_l_etape_cinq(client, compte_neuf, espaces):
+    compte, admin = compte_neuf
+    cle = _creer_cle_d_essai(client, admin)
+    texte = ETAPES["5"].texte
+    attendues = {"7": "NON_LIVRE", "8": "EXPIRE", "9": "SANS_ACCUSE"}
+    assert "7 (non livré), 8 (expiré) ou 9 (sans accusé" in texte
+    envoi = ETAPES["2"].fiche
+    assert _executer(client, envoi, cle).status_code == envoi.statut
+    # Le guide prévient : la même Idempotency-Key avec un autre corps est refusée.
+    autre_numero = {documentation.NUMERO_PARCOURS: documentation.NUMERO_PARCOURS[:-1] + "7"}
+    refus = _executer(client, envoi, cle, **autre_numero)
+    assert refus.status_code == 422
+    assert refus.json()["erreur"]["code"] == "IDEMPOTENCE_REUTILISEE"
+    assert "nouvelle Idempotency-Key pour chaque envoi" in texte
+    assert "IDEMPOTENCE_REUTILISEE" in texte
+    ids = {}
+    for chiffre in attendues:
+        numero = documentation.NUMERO_PARCOURS[:-1] + chiffre
+        reponse = _executer(
+            client,
+            envoi,
+            cle,
+            **{
+                documentation.NUMERO_PARCOURS: numero,
+                documentation.IDEMPOTENCE_EXEMPLE: f"essai-{chiffre}",
+            },
+        )
+        assert reponse.status_code == envoi.statut, reponse.content
+        ids[chiffre] = reponse.json()["messages"][0]["id"]
+    recu = timezone.now()
+    _tourner(espaces, recu, 25)
+    for chiffre, etat in attendues.items():
+        fiche = client.get(
+            f"/v1/messages/{ids[chiffre]}", headers={"Authorization": f"Bearer {cle}"}
+        )
+        assert fiche.json()["etat"] == etat
+    # Le sans accusé n'est annoncé par aucun webhook, comme le dit la page.
+    assert "SANS_ACCUSE" not in WEBHOOK_SORTS
+    espaces("worker")
+    assert not EvenementSortant.objects.filter(objet_id=ids["9"]).exists()
+
+
+def test_les_constats_sans_code_du_tableau_de_depannage(client, compte_neuf, espaces):
+    compte, admin = compte_neuf
+    cle = _creer_cle_d_essai(client, admin)
+    entetes = {"Authorization": f"Bearer {cle}"}
+    # Une adresse qui n'existe pas : 404 en HTML, sans enveloppe erreur.
+    absente = client.get("/v1/messagez", headers=entetes)
+    assert absente.status_code == 404
+    assert not absente["Content-Type"].startswith("application/json")
+    # Un compte suspendu : ENVOI_REFUSE, dans l'enveloppe commune, requete_id compris.
+    espaces("worker")
+    Client.objects.filter(id=compte.id).update(etat=Client.Etat.SUSPENDU)
+    espaces("client")
+    refus = _executer(client, ETAPES["2"].fiche, cle)
+    assert refus.status_code == documentation.ERREURS["ENVOI_REFUSE"][0]
+    assert refus.json()["erreur"].keys() == {"code", "message", "requete_id"}
+    assert refus.json()["erreur"]["code"] == "ENVOI_REFUSE"

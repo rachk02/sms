@@ -896,3 +896,16 @@ les points tranchés autrement ci-dessous.
   CONFLICT DO NOTHING, qui ne demande que INSERT) ; la lecture et le marquage
   (`apps.core.bus`) tournent dans l'ordonnanceur, sous le rôle worker. Non
   ouvert, décision de la session responsable du 1er décembre.
+
+## T-110, premier envoi en bac à sable, 1er décembre 2026
+
+- **Environnement proposé par défaut à la création d'une clé** (choix fait, à
+  confirmer par l'utilisateur) : l'écran Clés d'API propose le bac à sable en
+  premier et la vue retombe sur lui si le champ manque ; une clé de production
+  se choisit, elle ne s'obtient plus par défaut. Auparavant, la liste proposait
+  Production en premier. Accord de la session responsable ; fixé par
+  `apps/api/tests/test_parcours.py`.
+- **Critère humain de T-110** (à faire par l'utilisateur) : un premier envoi en
+  bac à sable réussi, sans question, par une personne qui ne connaît pas le
+  projet. Le test de bout en bout ne le remplace pas ; une relecture ligne par
+  ligne de la page par la session MoMoServer est proposée.

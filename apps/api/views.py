@@ -22,7 +22,7 @@ from apps.journal import selectors as journal
 
 from . import documentation, essais, services
 from . import webhooks as webhooks_services
-from .auth import VERSION, erreur, reponse, route_api
+from .auth import VERSION, erreur, reponse, requete_id, route_api
 from .models import Livraison, PointReception
 
 ENTETE_IDEMPOTENCE = "Idempotency-Key"
@@ -108,7 +108,11 @@ def _envoyer(request):
             entetes={"Retry-After": "1"},
         )
     except CampagneRefusee as refus:
-        statut, donnees = 422, {"erreur": {"code": "ENVOI_REFUSE", "message": str(refus)}}
+        # La même enveloppe que toute autre erreur, requete_id compris.
+        statut, donnees = (
+            422,
+            {"erreur": {"code": "ENVOI_REFUSE", "message": str(refus), "requete_id": requete_id()}},
+        )
     else:
         acceptes = sum(1 for envoi in sorts if envoi.accepte)
         donnees = {
@@ -357,6 +361,23 @@ def documentation_api(request):
         }
         for fiche in documentation.FICHES
     ]
+    parcours = [
+        {
+            "etape": etape,
+            "exemples": documentation.exemples(etape.fiche, base) if etape.fiche else {},
+            "statut": etape.fiche.statut if etape.fiche else None,
+            "reponse": json.dumps(
+                etape.fiche.reponse if etape.fiche else etape.exemple, ensure_ascii=False, indent=2
+            )
+            if (etape.fiche or etape.exemple)
+            else "",
+        }
+        for etape in documentation.PARCOURS
+    ]
+    depannage = [
+        (*documentation.ligne_de_depannage(symptome), symptome)
+        for symptome in documentation.DEPANNAGE
+    ]
     return render(
         request,
         "api/documentation.html",
@@ -366,6 +387,9 @@ def documentation_api(request):
             "base": base,
             "schema": base + "/v1/openapi.json",
             "regles": documentation.REGLES_INTEGRATEUR,
+            "parcours": parcours,
+            "depannage": depannage,
+            "production_seulement": documentation.PRODUCTION_SEULEMENT,
             "authentification": documentation.AUTHENTIFICATION,
             "bac_a_sable": documentation.BAC_A_SABLE,
             "quotas": documentation.QUOTAS,

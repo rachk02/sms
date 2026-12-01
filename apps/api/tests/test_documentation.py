@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import pytest
+from django.utils.html import escape
 
 from apps.api import auth, documentation, views
 from apps.api.models import PointReception
@@ -102,7 +103,7 @@ def test_chaque_route_porte_un_exemple_complet_dans_les_quatre_langages():
             assert documentation.CLE_EXEMPLE in code, (fiche.nom, langage)
             assert fiche.methode in code.upper(), (fiche.nom, langage)
             if fiche.corps:
-                assert "commande-42" in code, (fiche.nom, langage)
+                assert documentation.IDEMPOTENCE_EXEMPLE in code, (fiche.nom, langage)
         assert fiche.reponse, fiche.nom
 
 
@@ -131,3 +132,53 @@ def test_la_documentation_et_le_schema_se_lisent_sans_compte(client):
         assert documentation.chemin(fiche) in contenu
     for code in documentation.ERREURS:
         assert code in contenu
+    # Le parcours du premier envoi vient juste après les règles de version,
+    # avant la référence des routes ; le tableau de dépannage est publié.
+    regles = contenu.index("À lire avant d'écrire une ligne")
+    guide = contenu.index('id="premier-envoi"')
+    assert regles < guide < contenu.index('id="post-api-messages"')
+    for etape in documentation.PARCOURS:
+        assert escape(etape.titre) in contenu
+    assert 'id="depannage"' in contenu
+    for symptome in documentation.DEPANNAGE:
+        assert escape(documentation.ligne_de_depannage(symptome)[1]) in contenu
+
+
+def test_chaque_etape_du_parcours_porte_son_exemple_complet():
+    base = "https://api.exemple.bf"
+    for etape in documentation.PARCOURS:
+        if not etape.fiche:
+            continue
+        assert etape.fiche.nom in documentation.routes_publiques()
+        exemples = documentation.exemples(etape.fiche, base)
+        assert set(exemples) == {"cURL", "PHP", "Python", "JavaScript"}
+        for code in exemples.values():
+            assert documentation.CLE_EXEMPLE in code and base in code
+            if etape.fiche.methode == "POST":
+                assert "Idempotency-Key" in code
+
+
+def test_le_tableau_de_depannage_couvre_chaque_code_et_n_en_invente_aucun():
+    codes = [symptome.code for symptome in documentation.DEPANNAGE if symptome.code]
+    assert len(codes) == len(set(codes))
+    assert set(codes) == set(documentation.ERREURS) | set(documentation.REFUS)
+    for symptome in documentation.DEPANNAGE:
+        statut, constat = documentation.ligne_de_depannage(symptome)
+        if symptome.code in documentation.ERREURS:
+            assert statut == str(documentation.ERREURS[symptome.code][0])
+        assert constat and symptome.cause and symptome.remede
+        # Le constat s'écrit à la main pour une ligne sans code, jamais sinon.
+        assert bool(symptome.constat) == (symptome.code is None)
+
+
+def test_les_cas_de_production_seulement_ne_viennent_pas_du_bac_a_sable():
+    from apps.api import essais
+
+    controles = inspect.getsource(campagnes.controler_unitaires)
+    du_bac_a_sable = set(re.findall(r'envoi\.code(?:, envoi\.motif)? = "([A-Z_]+)"', controles))
+    assert du_bac_a_sable == set(documentation.REFUS) - documentation.PRODUCTION_SEULEMENT
+    assert documentation.PRODUCTION_SEULEMENT <= set(documentation.ERREURS) | set(
+        documentation.REFUS
+    )
+    # Le bac à sable ne touche pas au solde : il ne peut pas le trouver occupé.
+    assert "SoldeOccupe" not in inspect.getsource(essais)

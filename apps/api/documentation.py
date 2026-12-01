@@ -10,6 +10,10 @@ une route sans fiche, une fiche sans route, des méthodes qui diffèrent de
 celles de la vue, un code d'erreur rendu par le code mais absent d'ici ou
 documenté ici mais jamais rendu, et un texte d'en-tête qui s'écarterait de la
 politique de version.
+
+La page commence par un parcours de premier envoi en bac à sable (`PARCOURS`),
+que `apps/api/tests/test_parcours.py` rejoue contre les vues réelles, et porte
+un tableau symptôme et cause (`DEPANNAGE`) qui couvre chaque code rendu.
 """
 
 import json
@@ -19,14 +23,17 @@ from dataclasses import dataclass, field
 from django.urls import URLPattern
 
 from apps.campagnes.services import LOT_MAXIMUM, SEGMENTS_MAXIMUM
+from apps.comptes.models import CleApi
 
 from .auth import VERSION
+from .essais import DELAI_ACCUSE
 from .models import PointReception
 from .webhooks import TOLERANCE_S
 
 TITRE = "API EL-IMMEKA SMS"
 CLE_EXEMPLE = "sk_test_0a1b2c3d4e_VotreSecretIci"
 MESSAGE_EXEMPLE = "019a5f3e-7c2b-7d41-9a8e-3f2b1c0d4e5a"
+IDEMPOTENCE_EXEMPLE = "commande-42"
 
 # Texte repris tel quel de docs/api/politique-de-version.md (T-105) ; un test
 # vérifie qu'il n'en diverge pas.
@@ -56,8 +63,10 @@ BAC_A_SABLE = (
     "consommé et le plafond du compte n'est pas décompté. Le dernier chiffre du numéro "
     "choisit l'accusé simulé : 0 à 6 livré, 7 non livré, 8 expiré, 9 sans accusé. Le "
     "message est soumis une seconde après sa réception, son accusé arrive quatre "
-    "secondes après (vingt pour le sans accusé), et l'issue part en webhook avec "
-    "environnement TEST dans les données. Les messages d'essai restent lisibles trente "
+    "secondes après (vingt pour le sans accusé), et l'issue livrée, non livrée ou "
+    "expirée part en webhook avec environnement TEST dans les données ; le sans accusé "
+    "n'est annoncé par aucun webhook, en production non plus : lisez son statut. Les "
+    "messages d'essai restent lisibles trente "
     "jours, uniquement avec une clé d'essai ; une clé d'idempotence d'essai ne sert "
     "jamais en production."
 )
@@ -334,7 +343,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
     idempotence = fiche.methode == "POST"
     curl = [f"curl -X {fiche.methode} '{url}'", f"  -H 'Authorization: Bearer {CLE_EXEMPLE}'"]
     if idempotence:
-        curl.append("  -H 'Idempotency-Key: commande-42'")
+        curl.append(f"  -H 'Idempotency-Key: {IDEMPOTENCE_EXEMPLE}'")
     if corps:
         en_ligne = json.dumps(fiche.corps, ensure_ascii=False)
         curl += ["  -H 'Content-Type: application/json'", f"  -d '{en_ligne}'"]
@@ -344,7 +353,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
         f"reponse = requests.{fiche.methode.lower()}(",
         f'    "{url}",',
         f'    headers={{"Authorization": "Bearer {CLE_EXEMPLE}"'
-        + (', "Idempotency-Key": "commande-42"' if idempotence else "")
+        + (f', "Idempotency-Key": "{IDEMPOTENCE_EXEMPLE}"' if idempotence else "")
         + "},",
     ]
     if corps:
@@ -352,7 +361,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
     python += ["    timeout=30,", ")", "print(reponse.status_code, reponse.json())"]
     entetes_js = [f'"Authorization": "Bearer {CLE_EXEMPLE}"']
     if idempotence:
-        entetes_js.append('"Idempotency-Key": "commande-42"')
+        entetes_js.append(f'"Idempotency-Key": "{IDEMPOTENCE_EXEMPLE}"')
     if corps:
         entetes_js.append('"Content-Type": "application/json"')
     javascript = [
@@ -365,7 +374,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
     javascript += ["});", "console.log(reponse.status, await reponse.json());"]
     entetes_php = [f"'Authorization: Bearer {CLE_EXEMPLE}'"]
     if idempotence:
-        entetes_php.append("'Idempotency-Key: commande-42'")
+        entetes_php.append(f"'Idempotency-Key: {IDEMPOTENCE_EXEMPLE}'")
     if corps:
         entetes_php.append("'Content-Type: application/json'")
     php = [
@@ -408,6 +417,301 @@ def _php(valeur) -> str:
     return "'" + str(valeur).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
+# Premier envoi en bac à sable, en tête de la page.
+#
+# `apps/api/tests/test_parcours.py` rejoue ce parcours contre les vues réelles,
+# avec une vraie clé d'essai créée à l'écran du compte, en exécutant les
+# exemples cURL tels qu'ils sont publiés. Si le guide et le test divergent,
+# c'est le guide qui a tort : on corrige le guide, jamais le test pour le faire
+# passer.
+
+ECRAN_CLES = "/compte/cles-api"
+NUMERO_PARCOURS = "70000001"  # finit par 1 : accusé simulé « livré »
+# Accusé quatre secondes après la réception, constaté au tour suivant de
+# l'ordonnanceur, qui tourne chaque seconde.
+ATTENTE_PARCOURS_S = int(DELAI_ACCUSE.total_seconds()) + 1
+
+
+@dataclass(frozen=True)
+class Etape:
+    titre: str
+    texte: str
+    fiche: Fiche | None = None
+    # Ce que l'intégrateur reçoit à cette étape, quand ce n'est pas la réponse
+    # d'une route (le webhook).
+    exemple: dict | None = None
+
+
+ENVOI_PARCOURS = Fiche(
+    nom="api-messages",
+    methode="POST",
+    resume="Envoyer un message d'essai",
+    description="",
+    statut=202,
+    corps={"numero": NUMERO_PARCOURS, "texte": "Bonjour depuis le bac à sable."},
+    reponse={
+        "acceptes": 1,
+        "rejetes": 0,
+        "messages": [
+            {
+                "rang": 0,
+                "id": MESSAGE_EXEMPLE,
+                "etat": "RECU",
+                "numero": "+226" + NUMERO_PARCOURS,
+                "reseau": "ORANGE",
+                "expediteur": "36000",
+                "segments": 1,
+                "cout": 20,
+                "recu_le": "2026-11-08T09:15:02.481+00:00",
+            }
+        ],
+    },
+)
+
+STATUT_PARCOURS = Fiche(
+    nom="api-message",
+    methode="GET",
+    resume="Lire l'état du message",
+    description="",
+    reponse={
+        "id": MESSAGE_EXEMPLE,
+        "etat": "LIVRE",
+        "numero": "+226" + NUMERO_PARCOURS,
+        "reseau": "ORANGE",
+        "expediteur": "36000",
+        "cout": 20,
+        "motif_echec": None,
+        "campagne_id": None,
+        "recu_le": "2026-11-08T09:15:02.481+00:00",
+        "segments": 1,
+        "encodage": "GSM",
+        "soumis_le": "2026-11-08T09:15:03.502+00:00",
+        "accuse_le": "2026-11-08T09:15:06.517+00:00",
+        "diagnostic": None,
+        "historique": [
+            {"etat": "RECU", "horodatage": "2026-11-08T09:15:02.481+00:00"},
+            {"etat": "SOUMIS", "horodatage": "2026-11-08T09:15:03.502+00:00"},
+            {"etat": "LIVRE", "horodatage": "2026-11-08T09:15:06.517+00:00"},
+        ],
+    },
+    chemin_exemple={"message_id": MESSAGE_EXEMPLE},
+)
+
+WEBHOOK_PARCOURS = {
+    "id": f"webhook:essai:{MESSAGE_EXEMPLE}:LIVRE",
+    "type": PointReception.Evenement.LIVRE.value,
+    "cree_le": "2026-11-08T09:15:06.531+00:00",
+    "donnees": {
+        "message_id": MESSAGE_EXEMPLE,
+        "etat": "LIVRE",
+        "numero": "+226" + NUMERO_PARCOURS,
+        "reseau": "ORANGE",
+        "motif_echec": None,
+        "horodatage": "2026-11-08T09:15:06.517+00:00",
+        "recu_le": "2026-11-08T09:15:02.481+00:00",
+        "environnement": "TEST",
+    },
+}
+
+PARCOURS = (
+    Etape(
+        "1. Obtenir une clé d'essai",
+        "Un administrateur du compte ouvre son espace, rubrique Clés d'API "
+        f"({ECRAN_CLES}), donne un nom à la clé et garde l'environnement "
+        f"« {CleApi.Environnement.TEST.label} », proposé par défaut (une clé « "
+        f"{CleApi.Environnement.LIVE.label} » envoie de vrais messages). Il copie la "
+        "clé sk_test_... affichée : elle ne sera plus jamais "
+        "montrée. Rien d'autre à préparer : une clé ouvre toutes les routes de son "
+        "compte, sans droit à régler, et le bac à sable ne demande ni crédit ni "
+        "expéditeur approuvé.",
+    ),
+    Etape(
+        "2. Envoyer un message",
+        "Un POST /v1/messages avec la clé, un en-tête Idempotency-Key et le message. "
+        "Sans champ expediteur, le message part du numéro court de la plateforme, "
+        "toujours autorisé. Le numéro finit par 1 : son accusé simulé sera « livré ». "
+        "La réponse 202 donne l'identifiant du message dans messages[0].id ; gardez-le. "
+        "Après une coupure réseau, renvoyez la même requête avec la même "
+        "Idempotency-Key : vous recevez la même réponse, avec l'en-tête "
+        "Idempotent-Rejoue: true, et rien n'est envoyé deux fois.",
+        fiche=ENVOI_PARCOURS,
+    ),
+    Etape(
+        "3. Lire son état",
+        f"Environ {ATTENTE_PARCOURS_S} secondes plus tard, GET /v1/messages/{{id}} "
+        "rend l'état LIVRE et son historique daté : RECU, SOUMIS, LIVRE. Avant, "
+        "l'état est RECU ou SOUMIS : relisez jusqu'à un état final.",
+        fiche=STATUT_PARCOURS,
+    ),
+    Etape(
+        "4. Recevoir le webhook (facultatif)",
+        "Si un point de réception est déclaré pour l'événement "
+        f"{PointReception.Evenement.LIVRE.value} (rubrique Webhooks de l'espace du "
+        "compte, voir plus bas), il reçoit l'issue du message en POST, signée comme en "
+        "production, avec environnement TEST dans les données. Le point doit être une "
+        "adresse https publique : depuis un poste de développement, passez par un "
+        "tunnel vers votre machine. Sans point de réception, l'étape 3 suffit.",
+        exemple=WEBHOOK_PARCOURS,
+    ),
+    Etape(
+        "5. Essayer les autres issues, puis passer en production",
+        "Recommencez avec un numéro qui finit par 7 (non livré), 8 (expiré) ou 9 (sans "
+        "accusé, constaté après vingt secondes, sans webhook), et une nouvelle "
+        "Idempotency-Key pour chaque envoi : la même clé avec un autre corps est "
+        "refusée (422 IDEMPOTENCE_REUTILISEE). Pour la production, "
+        "remplacez la clé d'essai par une clé "
+        f"« {CleApi.Environnement.LIVE.label} » (sk_live_...) : mêmes routes, mêmes "
+        "réponses, mais le message part vraiment et consomme du crédit.",
+    ),
+)
+
+
+# Symptôme et cause : une ligne par code d'erreur et par refus, plus les cas
+# sans code. Le code HTTP n'est pas écrit ici, il est lu dans ERREURS ; un test
+# vérifie que chaque code a sa ligne et qu'aucune ligne n'invente de code.
+
+
+@dataclass(frozen=True)
+class Symptome:
+    code: str | None
+    cause: str
+    remede: str
+    # Le constat, pour une ligne sans code d'erreur.
+    constat: str = ""
+
+
+# Ces cas viennent du crédit et du plafond du compte, que le bac à sable ne
+# touche pas.
+PRODUCTION_SEULEMENT = frozenset({"SOLDE_OCCUPE", "PLAFOND_COMPTE", "SOLDE_INSUFFISANT"})
+
+DEPANNAGE = (
+    Symptome(
+        "CLE_INVALIDE",
+        "En-tête Authorization absent ou sans le mot Bearer, clé tronquée à la copie, "
+        "ou clé révoquée.",
+        "Envoyez Authorization: Bearer suivi de la clé entière. Une clé perdue ne se "
+        "relit pas : révoquez-la et créez-en une autre.",
+    ),
+    Symptome(
+        "METHODE_REFUSEE",
+        "Méthode HTTP que la route ne prend pas.",
+        "L'en-tête Allow de la réponse liste les méthodes acceptées.",
+    ),
+    Symptome(
+        "QUOTA_CLE_DEPASSE",
+        "Trop d'appels par seconde ou par minute avec cette clé.",
+        "Attendez le nombre de secondes de Retry-After ; regroupez les envois en lots.",
+    ),
+    Symptome(
+        "CORPS_INVALIDE",
+        "Corps qui n'est pas un objet JSON, messages qui n'est pas une liste d'objets, "
+        "ou liste vide.",
+        'Envoyez un objet JSON : un message seul, ou {"messages": [...]}.',
+    ),
+    Symptome(
+        "LOT_TROP_GRAND",
+        f"Plus de {LOT_MAXIMUM} messages dans un même appel.",
+        "Découpez le lot en plusieurs appels.",
+    ),
+    Symptome(
+        "IDEMPOTENCE_INVALIDE",
+        "Idempotency-Key de plus de 255 caractères.",
+        "Prenez une clé plus courte, un identifiant de commande par exemple.",
+    ),
+    Symptome(
+        "IDEMPOTENCE_REUTILISEE",
+        "La même Idempotency-Key a déjà servi, dans les vingt-quatre heures, pour un autre corps.",
+        "Une clé par envoi distinct ; ne réutilisez une clé que pour rejouer le même "
+        "envoi à l'identique.",
+    ),
+    Symptome(
+        "ENVOI_REFUSE",
+        "Le compte n'envoie plus rien : suspendu ou clos.",
+        "Écrivez au support en joignant requete_id.",
+    ),
+    Symptome(
+        "SOLDE_OCCUPE",
+        "Le solde est verrouillé par une autre opération en cours.",
+        "Réessayez après Retry-After, avec la même Idempotency-Key.",
+    ),
+    Symptome(
+        "RECHERCHE_REFUSEE",
+        "Plage de plus de 31 jours, date qui n'est pas au format AAAA-MM-JJ, limite "
+        "hors de 1 à 200, ou curseur abîmé.",
+        "Corrigez le paramètre nommé dans le message d'erreur.",
+    ),
+    Symptome(
+        "MESSAGE_INCONNU",
+        "Identifiant d'un autre compte, mal copié, ou lu avec la clé de l'autre "
+        "environnement : un message d'essai ne se lit qu'avec une clé d'essai, un "
+        "message réel qu'avec une clé de production.",
+        "Relisez avec une clé du même environnement que l'envoi.",
+    ),
+    Symptome(
+        "NUMERO_INVALIDE",
+        "Numéro illisible, trop court ou trop long.",
+        "Huit chiffres, ou le format international +226 suivi des huit chiffres.",
+    ),
+    Symptome(
+        "RESEAU_INCONNU",
+        "Le préfixe du numéro ne correspond à aucun réseau servi.",
+        "Vérifiez le numéro ; un numéro hors du pays n'est pas servi.",
+    ),
+    Symptome("TEXTE_VIDE", "Champ texte absent ou blanc.", "Renseignez texte."),
+    Symptome(
+        "TEXTE_TROP_LONG",
+        f"Le texte dépasse {SEGMENTS_MAXIMUM} segments.",
+        "Raccourcissez le texte ; un caractère hors de l'alphabet GSM réduit chaque "
+        "segment à 70 caractères.",
+    ),
+    Symptome(
+        "EXPEDITEUR_NON_AUTORISE",
+        "Le champ expediteur nomme un identifiant non approuvé sur le réseau du numéro, "
+        "en bac à sable comme en production.",
+        "Retirez expediteur pour partir du numéro court, ou attendez l'approbation de "
+        "l'identifiant (GET /v1/expediteurs).",
+    ),
+    Symptome(
+        "TARIF_ABSENT",
+        "Aucun tarif en vigueur pour ce réseau.",
+        "Écrivez au support : le tarif se règle du côté de la plateforme.",
+    ),
+    Symptome(
+        "PLAFOND_COMPTE",
+        "Plafond horaire ou journalier de messages du compte atteint.",
+        "Attendez l'heure ou le jour suivant (en-têtes Quota-Compte-*-Restant).",
+    ),
+    Symptome(
+        "SOLDE_INSUFFISANT",
+        "Disponible insuffisant pour ce message.",
+        "Rechargez le compte ; le solde se lit par GET /v1/solde.",
+    ),
+    Symptome(
+        None,
+        "Numéro qui finit par 9 en bac à sable : l'issue simulée est le sans accusé, "
+        "constaté après vingt secondes et annoncé par aucun webhook.",
+        "Lisez le statut ; prenez un numéro qui finit par 0 à 6 pour un message livré.",
+        constat="Le message reste SOUMIS, puis passe SANS_ACCUSE, sans webhook.",
+    ),
+    Symptome(
+        None,
+        "Adresse qui n'existe pas : chemin mal écrit ou sans le préfixe /v1/.",
+        "Reprenez l'adresse de la route dans cette page.",
+        constat="404 avec une page HTML, sans enveloppe erreur.",
+    ),
+)
+
+
+def ligne_de_depannage(symptome: Symptome) -> tuple[str, str]:
+    """Le constat d'une ligne : code HTTP et code d'erreur, tirés d'ERREURS ou
+    de REFUS, ou le constat écrit pour une ligne sans code."""
+    if symptome.code in ERREURS:
+        return str(ERREURS[symptome.code][0]), symptome.code
+    if symptome.code in REFUS:
+        return "202 ou 422", f"messages[].erreur.code = {symptome.code}"
+    return "", symptome.constat
+
+
 # Webhooks
 
 EVENEMENTS = dict(PointReception.Evenement.choices)
@@ -423,7 +727,9 @@ WEBHOOKS = (
     "de suite désactivent le point et préviennent celui qui l'a créé. L'en-tête "
     'Signature porte t=<horodatage>,v1=<HMAC-SHA256 hexadécimal de "<t>.<corps>">, '
     f"avec votre secret ; refusez une signature fausse ou un horodatage de plus de "
-    f"{TOLERANCE_S // 60} minutes. Le journal des livraisons est dans le même écran."
+    f"{TOLERANCE_S // 60} minutes. Le journal des livraisons est dans le même écran. "
+    "Un message resté sans accusé (SANS_ACCUSE) n'est annoncé par aucun événement : "
+    "son statut se lit par GET /v1/messages/{id}."
 )
 
 VERIFICATION_SIGNATURE = {

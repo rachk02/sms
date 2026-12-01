@@ -9,6 +9,27 @@
   {% for regle in regles %}<p class="mb-2 text-sm">{{ regle }}</p>{% endfor %}
 </section>
 
+<section class="mb-8" id="premier-envoi">
+  <h2 class="mb-2 text-lg font-semibold">Premier envoi en bac à sable</h2>
+  <p class="mb-4 text-sm">Cinq étapes, sans crédit et sans aucun vrai message. Ce parcours est rejoué tel quel par un test de la plateforme à chaque modification.</p>
+  {% for pas in parcours %}
+  <div class="mb-6">
+    <h3 class="mb-1 font-semibold">{{ pas.etape.titre }}</h3>
+    <p class="mb-2 text-sm">{{ pas.etape.texte }}</p>
+    {% for langage, code in pas.exemples.items %}
+    <details class="mb-2" {% if forloop.first %}open{% endif %}>
+      <summary class="cursor-pointer text-sm font-medium">{{ langage }}</summary>
+      <pre class="overflow-x-auto rounded bg-slate-900 p-3 text-xs text-slate-100"><code>{{ code }}</code></pre>
+    </details>
+    {% endfor %}
+    {% if pas.reponse %}
+    <p class="mt-2 mb-1 text-sm font-medium">{% if pas.statut %}Réponse {{ pas.statut }}{% else %}Reçu par votre point de réception{% endif %}</p>
+    <pre class="overflow-x-auto rounded bg-slate-100 p-3 text-xs"><code>{{ pas.reponse }}</code></pre>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+
 <section class="mb-8">
   <h2 class="mb-2 text-lg font-semibold">Authentification</h2>
   <p class="mb-3 text-sm">{{ authentification }}</p>
@@ -46,6 +67,24 @@
   <p class="mt-3 text-sm">Erreurs propres à cette route : {% for code in route.fiche.erreurs %}<span class="font-mono">{{ code }}</span>{% if not forloop.last %}, {% endif %}{% empty %}aucune{% endfor %} ; plus les erreurs communes.</p>
 </section>
 {% endfor %}
+
+<section class="mb-10 border-t border-slate-200 pt-6" id="depannage">
+  <h2 class="mb-3 text-lg font-semibold">Symptôme et cause</h2>
+  <p class="mb-3 text-sm">Une ligne par code que l'API rend, plus les cas sans code. Les cas marqués production seulement ne se produisent pas en bac à sable.</p>
+  <table class="mb-6 w-full text-sm">
+    <thead><tr class="text-left text-slate-500"><th class="py-1">HTTP</th><th>Constat</th><th>Cause</th><th>Que faire</th></tr></thead>
+    <tbody>
+    {% for statut, constat, symptome in depannage %}
+      <tr class="border-t border-slate-200 align-top">
+        <td class="py-1 pr-2">{{ statut }}</td>
+        <td class="pr-2 font-mono">{{ constat }}{% if symptome.code in production_seulement %}<br><span class="font-sans text-slate-500">production seulement</span>{% endif %}</td>
+        <td class="pr-2">{{ symptome.cause }}</td>
+        <td>{{ symptome.remede }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
 
 <section class="mb-10 border-t border-slate-200 pt-6">
   <h2 class="mb-3 text-lg font-semibold">Codes d'erreur</h2>
