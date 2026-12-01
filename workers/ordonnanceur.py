@@ -164,6 +164,7 @@ class Ordonnanceur(Worker):
         from apps.campagnes.planification import planifier
         from apps.contacts.services import effacer_comptes_clos
         from apps.core import bus
+        from apps.core.courriels import effacer as effacer_courriels
         from apps.credits import rapprochement
         from apps.journal.services import creer_partitions_a_venir, purger_partitions_anciennes
         from apps.paiements.services import facturer_en_attente
@@ -210,6 +211,9 @@ class Ordonnanceur(Worker):
                         await sync_to_async(constater_sans_accuse)()
                         await sync_to_async(solder_envois_unitaires)()
                         await sync_to_async(liberer_sorts_inconnus)()
+                        # Texte des courriels envoyés, et des abandonnés après
+                        # soixante-douze heures (décision du 1er décembre).
+                        await sync_to_async(effacer_courriels)()
                         # Préavis et clôtures des tickets échus (T-102).
                         await sync_to_async(traiter_echeances)()
                         # Page publique d'état, poussée chaque minute (T-103).

@@ -236,7 +236,9 @@ def test_un_succes_remet_le_compteur_d_echecs_a_zero(compte, recepteur):
     assert point.echecs_consecutifs == 0 and point.actif
 
 
-def test_cinq_echecs_desactivent_le_point_et_previennent_son_proprietaire(compte, recepteur):
+def test_cinq_echecs_desactivent_le_point_et_previennent_son_proprietaire(
+    compte, recepteur, livrer_courriels
+):
     client, admin = compte
     point, _ = _point(compte, recepteur.url)
     # Erreurs serveur, redirection (jamais suivie), page absente.
@@ -246,11 +248,13 @@ def test_cinq_echecs_desactivent_le_point_et_previennent_son_proprietaire(compte
         with pytest.raises(webhooks.LivraisonEchouee):
             webhooks.livrer(livraison.id)
     point.refresh_from_db()
+    livrer_courriels()
     assert point.actif and point.echecs_consecutifs == 4 and not mail.outbox
     with pytest.raises(webhooks.LivraisonEchouee):
         webhooks.livrer(livraisons[4].id)
     point.refresh_from_db()
     assert not point.actif and point.desactive_le and point.echecs_consecutifs == 5
+    livrer_courriels()
     (courriel,) = mail.outbox
     assert courriel.to == [admin.courriel] and point.url in courriel.body
     statuts = [Livraison.objects.get(id=lv.id).dernier_statut_http for lv in livraisons[:5]]

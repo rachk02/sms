@@ -59,7 +59,8 @@ def _adresse(export):
     return f"/contacts/exports/{export.id}"
 
 
-def test_le_courriel_porte_un_lien_du_portail_et_non_du_stockage(export):
+def test_le_courriel_porte_un_lien_du_portail_et_non_du_stockage(export, livrer_courriels):
+    livrer_courriels()
     corps = mail.outbox[-1].body
     assert f"{settings.PORTAIL_URL}{_adresse(export)}" in corps
     assert "X-Amz-Signature" not in corps

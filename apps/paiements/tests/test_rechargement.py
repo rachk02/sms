@@ -67,7 +67,9 @@ def test_les_credits_s_achetent_par_multiples_qui_tombent_juste():
             services.montants(hors, bornes)
 
 
-def test_un_paiement_confirme_navigateur_ferme_est_credite_par_la_relance(en_tant_que_worker):
+def test_un_paiement_confirme_navigateur_ferme_est_credite_par_la_relance(
+    en_tant_que_worker, livrer_courriels
+):
     """Le client a payé puis fermé son navigateur, et le rappel s'est perdu : la
     relance de l'ordonnanceur interroge le fournisseur, crédite et prévient."""
     membre = _membre()
@@ -86,6 +88,7 @@ def test_un_paiement_confirme_navigateur_ferme_est_credite_par_la_relance(en_tan
     assert transaction_.etat == Etat.CONFIRME
     (achat,) = Ecriture.objects.filter(client_id=membre.client_id, type=Ecriture.Type.ACHAT)
     assert achat.montant == 10_000
+    livrer_courriels()
     (courriel,) = mail.outbox
     assert courriel.to == [membre.courriel] and "10000 FCFA de crédits" in courriel.body
 
@@ -174,7 +177,9 @@ def test_le_back_office_coupe_la_tva_et_c_est_trace(en_tant_que_worker):
     assert trace.valeur_avant is None and trace.valeur_apres["tva_active"] is False
 
 
-def test_la_confirmation_ne_part_pas_vers_un_initiateur_retire(en_tant_que_worker):
+def test_la_confirmation_ne_part_pas_vers_un_initiateur_retire(
+    en_tant_que_worker, livrer_courriels
+):
     """L'initiateur retiré du compte avant la confirmation ne la reçoit pas :
     elle va aux administrateurs actifs du compte."""
     from apps.comptes.services import retirer_membre
@@ -192,7 +197,9 @@ def test_la_confirmation_ne_part_pas_vers_un_initiateur_retire(en_tant_que_worke
         administrateur.client, credits_ht=10_000, fournisseur_nom="simule", auteur=initiateur
     )
     retirer_membre(initiateur, auteur=administrateur)
+    livrer_courriels()
     mail.outbox.clear()
     fournisseurs.simuler(transaction_.reference_transaction, montant=11_800, etat="CONFIRME")
     services.relancer()
+    livrer_courriels()
     assert [m.to for m in mail.outbox] == [["admin@fasoriz.bf"]]

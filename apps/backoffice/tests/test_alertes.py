@@ -93,45 +93,57 @@ def test_seuls_les_agents_d_exploitation_actifs_sont_destinataires(agents):
     assert alertes.destinataires() == agents
 
 
-def test_une_alerte_de_fraude_critique_part_a_chaque_agent_d_exploitation(agents, compte):
+def test_une_alerte_de_fraude_critique_part_a_chaque_agent_d_exploitation(
+    agents, compte, livrer_courriels
+):
     assert _traiter(_fraude(compte, "CRITIQUE"))
+    livrer_courriels()
     assert sorted(m.to[0] for m in mail.outbox) == agents
     courriel = mail.outbox[0]
     assert courriel.subject == "Alerte anti-fraude critique : Faso Riz SA"
     assert "VOLUME_HORAIRE" in courriel.body and "12000" in courriel.body
 
 
-def test_une_alerte_de_fraude_non_critique_ne_part_pas(agents, compte):
+def test_une_alerte_de_fraude_non_critique_ne_part_pas(agents, compte, livrer_courriels):
     assert _traiter(_fraude(compte, "ALERTE"))
+    livrer_courriels()
     assert not mail.outbox
 
 
-def test_un_ecart_de_rapprochement_part_a_chaque_agent_d_exploitation(agents, compte):
+def test_un_ecart_de_rapprochement_part_a_chaque_agent_d_exploitation(
+    agents, compte, livrer_courriels
+):
     assert _traiter(_ecart(compte))
+    livrer_courriels()
     assert sorted(m.to[0] for m in mail.outbox) == agents
     courriel = mail.outbox[0]
     assert courriel.subject == "Écart de rapprochement du registre : Faso Riz SA"
     assert "10001 FCFA au cache, 10000 FCFA au registre, écart 1 FCFA" in courriel.body
 
 
-def test_une_raison_sociale_sur_deux_lignes_ne_casse_pas_l_objet(agents, compte):
+def test_une_raison_sociale_sur_deux_lignes_ne_casse_pas_l_objet(agents, compte, livrer_courriels):
     evenement = _ecart(compte)
     evenement["donnees"]["client"] = "Faso\r\nBcc: tiers@exemple.test"
     assert _traiter(evenement)
+    livrer_courriels()
     assert mail.outbox[0].subject == (
         "Écart de rapprochement du registre : Faso Bcc: tiers@exemple.test"
     )
     assert all(m.to[0] in agents and not m.bcc for m in mail.outbox)
 
 
-def test_un_evenement_relivre_ne_part_qu_une_fois(agents, compte):
+def test_un_evenement_relivre_ne_part_qu_une_fois(agents, compte, livrer_courriels):
     evenement = _ecart(compte)
     assert _traiter(evenement)
     assert not _traiter(evenement)
+    livrer_courriels()
     assert len(mail.outbox) == len(agents)
 
 
-def test_sans_agent_d_exploitation_l_alerte_est_journalisee(en_tant_que_worker, compte, caplog):
+def test_sans_agent_d_exploitation_l_alerte_est_journalisee(
+    en_tant_que_worker, compte, caplog, livrer_courriels
+):
     assert _traiter(_ecart(compte))
+    livrer_courriels()
     assert not mail.outbox
     assert "Aucun agent d'exploitation actif" in caplog.text

@@ -156,7 +156,9 @@ def test_trop_de_codes_refuses_deconnectent(client):
     assert "_auth_user_id" not in client.session
 
 
-def test_la_reinitialisation_exige_identite_et_motif_et_laisse_une_trace(en_tant_que_backoffice):
+def test_la_reinitialisation_exige_identite_et_motif_et_laisse_une_trace(
+    en_tant_que_backoffice, livrer_courriels
+):
     utilisateur = _utilisateur()
     secret = second_facteur.nouveau_secret()
     second_facteur.activer(utilisateur, secret, pyotp.TOTP(secret).now())
@@ -176,6 +178,7 @@ def test_la_reinitialisation_exige_identite_et_motif_et_laisse_une_trace(en_tant
     assert not CodeSecours.objects.filter(utilisateur=utilisateur).exists()
     entree = Audit.objects.get(action="comptes.second_facteur.reinitialise")
     assert entree.auteur_id == agent.pk and entree.motif == "Rappel au numéro du compte"
+    livrer_courriels()
     assert mail.outbox[-1].to == ["awa@exemple.bf"]
 
 

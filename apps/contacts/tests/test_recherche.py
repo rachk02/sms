@@ -136,7 +136,9 @@ def test_au_dela_du_seuil_l_ecran_propose_l_export(client, monkeypatch):
     assert not recherche.depasse_l_affichage(client, Filtres(numero="7000001"))
 
 
-def test_un_export_de_cent_mille_contacts_part_en_file_et_revient_par_courriel(client):
+def test_un_export_de_cent_mille_contacts_part_en_file_et_revient_par_courriel(
+    client, livrer_courriels
+):
     _inserer(client, 100_000)
     champs.declarer(client=client, libelle="Code client", valeur_repli="inconnu")
     demandeur = creer_utilisateur(courriel="u@exemple.bf", mot_de_passe="x", nom="U", client=client)
@@ -155,17 +157,20 @@ def test_un_export_de_cent_mille_contacts_part_en_file_et_revient_par_courriel(c
         premiere = flux.readline().decode()
     assert entete.strip() == "numero;nom;prenom;ville;operateur;entre_le;actif;Code client"
     assert premiere.startswith("+22670100000;Nom 100000;") and premiere.strip().endswith(";C100000")
+    livrer_courriels()
     courriel = mail.outbox[-1]
     # Un lien du portail, pas du stockage (décision A4) : voir test_lien_export.
     assert courriel.to == ["u@exemple.bf"] and f"/contacts/exports/{export.id}" in courriel.body
     assert "100000 contacts" in courriel.body
     # Relivré par le courtier : rien ne se refait.
+    livrer_courriels()
     envoyes = len(mail.outbox)
     assert recherche.produire(export.id).fichier_id == fini.fichier_id
+    livrer_courriels()
     assert len(mail.outbox) == envoyes
 
 
-def test_le_lien_d_export_ne_part_pas_vers_un_membre_retire(client):
+def test_le_lien_d_export_ne_part_pas_vers_un_membre_retire(client, livrer_courriels):
     """Retiré entre sa demande et la production, le demandeur ne reçoit pas le
     lien vers le répertoire, et personne d'autre ne le reçoit à sa place."""
     from apps.comptes.models import Utilisateur
@@ -182,7 +187,9 @@ def test_le_lien_d_export_ne_part_pas_vers_un_membre_retire(client):
     demandeur = creer_utilisateur(courriel="u@exemple.bf", mot_de_passe="x", nom="U", client=client)
     export = recherche.demander_export(client=client, demandeur=demandeur, filtres=Filtres())
     retirer_membre(demandeur, auteur=administrateur)
+    livrer_courriels()
     mail.outbox.clear()
     fini = recherche.produire(export.id)
     assert fini.etat == Export.Etat.TERMINE
+    livrer_courriels()
     assert mail.outbox == []

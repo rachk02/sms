@@ -80,6 +80,49 @@ class EvenementSortant(Identifiable):
         return self.nom
 
 
+class Courriel(Identifiable):
+    """Un courriel à envoyer, en attendant le worker qui l'envoie (décision du
+    1er décembre 2026 : aucun courriel perdu quand le serveur de courriel
+    tombe).
+
+    La file `courriels.sortants` ne porte que l'identifiant : le corps, qui
+    contient des liens à usage unique et des codes, ne passe ni par la boîte
+    d'envoi, ni par RabbitMQ, ni par le rebut. Il est effacé dès l'envoi, et
+    soixante-douze heures après l'abandon d'un courriel jamais parti. Comme la
+    boîte d'envoi, la table n'accepte du rôle applicatif que l'insertion ; le
+    worker, qui contourne le cloisonnement, la lit et l'écrit.
+    """
+
+    class Etat(models.TextChoices):
+        EN_ATTENTE = "EN_ATTENTE", "En attente"
+        ENVOYE = "ENVOYE", "Envoyé"
+        ABANDONNE = "ABANDONNE", "Abandonné"
+
+    destinataire = models.CharField(max_length=254)
+    sujet = models.CharField(max_length=255)
+    texte = models.TextField(blank=True)
+    etat = models.CharField(max_length=10, choices=Etat, default=Etat.EN_ATTENTE)
+    # Nature de l'erreur seulement, jamais le corps ni l'adresse.
+    derniere_erreur = models.CharField(max_length=200, blank=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    envoye_le = models.DateTimeField(null=True, blank=True)
+    abandonne_le = models.DateTimeField(null=True, blank=True)
+    efface_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "core_courriel"
+        indexes = [
+            models.Index(
+                fields=["etat", "abandonne_le"],
+                condition=models.Q(efface_le__isnull=True),
+                name="courriel_a_effacer",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.sujet} ({self.get_etat_display()})"
+
+
 class EvenementTraite(models.Model):
     """Trace des événements déjà traités, par consommateur. Écrite dans la même
     transaction que le traitement : un événement relivré après un traitement
