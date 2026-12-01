@@ -949,3 +949,14 @@ les points tranchés autrement ci-dessous.
   l'ARCEP (`charger_prefixes`), l'environnement local ne sait attribuer aucun
   numéro à un réseau et refuse tout envoi (RESEAU_INCONNU). Le test du
   parcours charge une ligne de test (70, ORANGE), signalée comme telle.
+- **Numéros de test du palier Découverte, sans écran** (à décider par
+  l'utilisateur) : un compte neuf est au palier Découverte, qui n'envoie
+  qu'à ses numéros de test vérifiés (`apps/comptes/services.py`,
+  `envoi_autorise`). Mais `declarer_numero_test` et `verifier_numero_test`
+  ne sont appelés que par les tests : aucun écran ni aucune route ne permet
+  d'en déclarer un. Un compte Découverte n'envoie donc rien de réel, et le
+  bandeau de l'accueil parle de numéros de test qu'on ne peut pas déclarer.
+  Le guide de l'API dit la vérité d'aujourd'hui (étape 7) : aucun envoi réel
+  tant que le dossier d'ouverture n'est pas approuvé. Rien n'est construit.
+- **Plafonds par palier provisoires** : `PLAFONDS_PAR_PALIER` porte des
+  valeurs de remplissage, « à trancher ». Le guide n'en publie aucune.

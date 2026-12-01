@@ -23,7 +23,9 @@ from dataclasses import dataclass, field
 from django.urls import URLPattern
 
 from apps.campagnes.services import LOT_MAXIMUM, SEGMENTS_MAXIMUM
-from apps.comptes.models import CleApi, Utilisateur
+from apps.comptes.models import CleApi, Client, Utilisateur
+from apps.comptes.services import MOTIF_BAC_A_SABLE
+from apps.telecom.numero_court import numero_court
 
 from .auth import VERSION
 from .essais import DELAI_ACCUSE
@@ -33,6 +35,9 @@ from .webhooks import TOLERANCE_S
 TITRE = "API EL-IMMEKA SMS"
 CLE_EXEMPLE = "sk_test_0a1b2c3d4e_VotreSecretIci"
 MESSAGE_EXEMPLE = "019a5f3e-7c2b-7d41-9a8e-3f2b1c0d4e5a"
+# Le numéro court de la plateforme est un réglage, factice jusqu'à son
+# attribution : les exemples le lisent, ils ne l'écrivent pas.
+NUMERO_COURT = numero_court()
 
 # Texte repris tel quel de docs/api/politique-de-version.md (T-105) ; un test
 # vérifie qu'il n'en diverge pas.
@@ -53,7 +58,9 @@ AUTHENTIFICATION = (
     "Chaque appel porte la clé du compte dans l'en-tête Authorization: Bearer <clé>. "
     "Une clé se crée dans l'espace du compte, rubrique Clés d'API, par un "
     "administrateur ; elle n'est montrée qu'une fois. Une clé révoquée est refusée "
-    "aussitôt. Les clés sk_live_ envoient de vrais messages et consomment du crédit."
+    "aussitôt. Les clés sk_live_ visent de vrais destinataires et consomment du "
+    "crédit, une fois le dossier d'ouverture du compte approuvé (voir Premier envoi, "
+    "étape 7)."
 )
 
 BAC_A_SABLE = (
@@ -166,7 +173,7 @@ ENVOI_REPONSE = {
             "etat": "RECU",
             "numero": "+22670000001",
             "reseau": "ORANGE",
-            "expediteur": "36000",
+            "expediteur": NUMERO_COURT,
             "segments": 1,
             "cout": 20,
             "recu_le": "2026-11-08T09:15:02.481+00:00",
@@ -186,7 +193,7 @@ LIGNE_JOURNAL = {
     "etat": "LIVRE",
     "numero": "+22670000001",
     "reseau": "ORANGE",
-    "expediteur": "BOUTIQUE",
+    "expediteur": NUMERO_COURT,
     "cout": 20,
     "motif_echec": None,
     "campagne_id": None,
@@ -467,7 +474,7 @@ ENVOI_PARCOURS = Fiche(
                 "etat": "RECU",
                 "numero": "+226" + NUMERO_PARCOURS,
                 "reseau": "ORANGE",
-                "expediteur": "36000",
+                "expediteur": NUMERO_COURT,
                 "segments": 1,
                 "cout": 20,
                 "recu_le": "2026-11-08T09:15:02.481+00:00",
@@ -486,7 +493,7 @@ STATUT_PARCOURS = Fiche(
         "etat": "LIVRE",
         "numero": "+226" + NUMERO_PARCOURS,
         "reseau": "ORANGE",
-        "expediteur": "36000",
+        "expediteur": NUMERO_COURT,
         "cout": 20,
         "motif_echec": None,
         "campagne_id": None,
@@ -530,16 +537,19 @@ PARCOURS = (
         f"en enregistre le premier utilisateur, {ADMINISTRATEUR}. Les clés d'API et "
         f"les points de réception des webhooks se gèrent par un {ADMINISTRATEUR}, et "
         "par lui seul : sans ce rôle, demandez à un administrateur du compte de faire "
-        "les étapes 1 et 2 pour vous, ou de vous donner son rôle.",
+        "les étapes 1 et 2 pour vous, ou de vous donner son rôle. La clé et le secret "
+        "de signature ne s'affichent qu'une fois : il vous les transmet par un canal "
+        "sûr, jamais par courriel en clair.",
     ),
     Etape(
         "1. Obtenir une clé d'essai",
         f"Dans l'espace du compte, rubrique Clés d'API ({ECRAN_CLES}), donnez un nom à "
         f"la clé et gardez l'environnement « {CleApi.Environnement.TEST.label} », "
-        f"proposé par défaut (une clé « {CleApi.Environnement.LIVE.label} » envoie de "
-        "vrais messages). Copiez la clé sk_test_... affichée : elle ne sera plus jamais "
-        "montrée. Une clé ouvre toutes les routes de son compte, sans droit à régler, "
-        "et le bac à sable ne demande ni crédit ni expéditeur approuvé.",
+        f"proposé par défaut (une clé « {CleApi.Environnement.LIVE.label} » vise de "
+        "vrais destinataires, voir l'étape 7). Copiez la clé sk_test_... affichée : "
+        "elle ne sera plus jamais montrée. Une clé ouvre toutes les routes de son "
+        "compte, sans droit à régler, et le bac à sable ne demande ni crédit ni "
+        "expéditeur approuvé.",
     ),
     Etape(
         "2. Déclarer un point de réception (facultatif)",
@@ -578,14 +588,25 @@ PARCOURS = (
         exemple=WEBHOOK_PARCOURS,
     ),
     Etape(
-        "6. Essayer les autres issues, puis passer en production",
+        "6. Essayer les autres issues",
         "Recommencez avec un numéro qui finit par 7 (non livré), 8 (expiré) ou 9 (sans "
         "accusé, constaté après vingt secondes, sans webhook), et une nouvelle "
         "Idempotency-Key pour chaque envoi : la même clé avec un autre corps est "
-        "refusée (422 IDEMPOTENCE_REUTILISEE). Pour la production, "
-        "remplacez la clé d'essai par une clé "
+        "refusée (422 IDEMPOTENCE_REUTILISEE).",
+    ),
+    Etape(
+        "7. Passer en production",
+        "Remplacez la clé d'essai par une clé "
         f"« {CleApi.Environnement.LIVE.label} » (sk_live_...) : mêmes routes, mêmes "
-        "réponses, mais le message part vraiment et consomme du crédit.",
+        "réponses. Pour qu'un message parte vraiment, trois conditions. Le compte a "
+        f"quitté le palier « {Client.Palier.DECOUVERTE.label} », celui de tout compte "
+        "neuf, par l'approbation de son dossier d'ouverture par EL-IMMEKA : avant, "
+        "l'envoi est accepté (202) puis rejeté avant le réseau, état REJETE, "
+        f"motif_echec {MOTIF_BAC_A_SABLE}, sans rien coûter, annoncé par le webhook "
+        f"{PointReception.Evenement.ECHEC.value}. Le disponible du compte couvre le coût "
+        "du message, réservé dès l'acceptation : sinon, refus SOLDE_INSUFFISANT. Un "
+        "champ expediteur, s'il est donné, nomme un identifiant approuvé sur le réseau "
+        "du numéro : sans lui, le message part du numéro court.",
     ),
 )
 
@@ -716,6 +737,15 @@ DEPANNAGE = (
         "constaté après vingt secondes et annoncé par aucun webhook.",
         "Lisez le statut ; prenez un numéro qui finit par 0 à 6 pour un message livré.",
         constat="Le message reste SOUMIS, puis passe SANS_ACCUSE, sans webhook.",
+    ),
+    Symptome(
+        None,
+        "Clé de production sur un compte encore au palier "
+        f"« {Client.Palier.DECOUVERTE.label} » : son dossier d'ouverture n'est pas "
+        "encore approuvé. Le message n'a rien coûté.",
+        "Faites approuver le dossier d'ouverture par EL-IMMEKA ; d'ici là, essayez avec "
+        "une clé d'essai.",
+        constat=f"202, puis le message passe REJETE, motif_echec {MOTIF_BAC_A_SABLE}.",
     ),
     Symptome(
         None,
