@@ -66,7 +66,9 @@ def _texte(pdf: bytes) -> str:
     return "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
 
 
+@override_settings(FACTURATION_EMETTEUR=dict.fromkeys(EMETTEUR, ""))
 def test_sans_identite_de_l_emetteur_aucune_facture_mais_le_credit_reste(compte, caplog):
+    # Identité vide posée ici : .env.example en règle une de développement.
     _achat(compte)
     assert services.facturer_en_attente() == 0
     assert not Facture.objects.exists()
