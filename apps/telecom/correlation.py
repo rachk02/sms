@@ -15,14 +15,15 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from redis.exceptions import RedisError
 
-from apps.core.redis import client_redis, tolerer
+from apps.core.redis import client_redis, en_pause, signaler_echec, tolerer
 
 from .models import AccuseOrphelin, Correlation
+from .passerelles import Accuse
 
 # Un accusé peut arriver jusqu'au terme de la validité du SMS, et un peu après :
 # la corrélation vit cette validité plus une marge.
@@ -34,6 +35,10 @@ def validite() -> timedelta:
 
 
 PREFIXE = "sms:correlation"
+
+# L'heure d'un orphelin vient du worker accusés, celle d'une soumission du
+# worker d'envoi : la recherche des orphelins d'une soumission tolère cet écart.
+ECART_HORLOGES = timedelta(minutes=5)
 journal = logging.getLogger(__name__)
 
 
@@ -70,11 +75,15 @@ def enregistrer(connecteur_id, reference_smsc: str, message_id, message_date_rec
 
 
 def retrouver(connecteur_id, reference_smsc: str) -> Correspondance | None:
-    try:
-        brut = _redis().get(cle_redis(connecteur_id, reference_smsc))
-    except RedisError as erreur:
-        journal.error("Redis indisponible, corrélation lue en base : %s", erreur)
-        brut = None
+    brut = None
+    # Pendant la pause du coupe-circuit, la base répond seule, sans attendre
+    # le délai d'un Redis muet.
+    if not en_pause():
+        try:
+            brut = _redis().get(cle_redis(connecteur_id, reference_smsc))
+        except RedisError as erreur:
+            signaler_echec()
+            journal.error("Redis indisponible, corrélation lue en base : %s", erreur)
     if brut is not None:
         valeur = json.loads(brut)
         return Correspondance(valeur["message_id"], parse_datetime(valeur["date"]))
@@ -86,6 +95,37 @@ def retrouver(connecteur_id, reference_smsc: str) -> Correspondance | None:
     if ligne is None:
         return None
     return Correspondance(ligne["message_id"], ligne["message_date_reception"])
+
+
+def verrouiller(connecteur_id, reference_smsc: str) -> None:
+    """Verrou de transaction sur un identifiant externe. Pris par l'écriture
+    de la soumission comme par l'application d'un accusé, toujours avant le
+    verrou du message : un accusé arrivé avant sa corrélation est soit rangé
+    orphelin avant qu'elle s'écrive, soit appliqué après, jamais perdu entre
+    les deux."""
+    with connection.cursor() as curseur:
+        curseur.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            [f"{PREFIXE}:{connecteur_id}:{reference_smsc}"],
+        )
+
+
+def orphelins_depuis(connecteur_id, reference_smsc: str, depuis: datetime) -> list:
+    """Accusés rangés orphelins pour cet identifiant depuis `depuis`, rendus
+    comme accusés, du plus ancien au plus récent."""
+    lignes = AccuseOrphelin.objects.filter(
+        connecteur_id=connecteur_id, reference_smsc=reference_smsc, recu_le__gte=depuis
+    ).order_by("recu_le")
+    return [
+        Accuse(
+            connecteur_id=connecteur_id,
+            reference_smsc=reference_smsc,
+            libelle_operateur=ligne.charge_utile["libelle_operateur"],
+            etat=ligne.charge_utile["etat"],
+            horodatage=parse_datetime(ligne.charge_utile["horodatage"]),
+        )
+        for ligne in lignes
+    ]
 
 
 def ranger_orphelin(accuse) -> AccuseOrphelin:

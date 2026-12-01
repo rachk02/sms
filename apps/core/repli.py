@@ -12,6 +12,7 @@ fermés.
 Après un échec, Redis est laissé de côté pendant cinq secondes : le compte se
 fait directement en mémoire, sans attendre à chaque appel le délai de
 connexion d'un Redis qui ne répond plus. Passé ce temps, Redis est retenté.
+Ce coupe-circuit est celui de `apps.core.redis`, commun au processus.
 
 Chaque échec est signalé : journal en erreur, et événement `api.quota.repli` à
 l'exploitation, au plus une fois par minute et par processus, pour qu'une
@@ -25,12 +26,12 @@ import time
 
 from redis.exceptions import RedisError
 
+from apps.core.redis import en_pause, rearmer, signaler_echec
+
 journal = logging.getLogger(__name__)
 
 EVENEMENT = "api.quota.repli"
 _ALERTE_TOUTES_LES_S = 60
-PAUSE_APRES_ECHEC_S = 5
-_dernier_echec = float("-inf")
 
 _verrou = threading.Lock()
 # clé : (valeur, instant d'expiration en secondes monotones)
@@ -42,24 +43,23 @@ _derniere_alerte = float("-inf")
 
 def vider() -> None:
     """Remet tout à zéro, pour les tests."""
-    global _derniere_alerte, _dernier_echec
+    global _derniere_alerte
     with _verrou:
         _compteurs.clear()
         _seaux.clear()
-        _derniere_alerte = _dernier_echec = float("-inf")
+        _derniere_alerte = float("-inf")
+    rearmer()
 
 
 def tenter(par_redis, en_memoire):
     """Rend (résultat, repli) : `par_redis()` si Redis répond, sinon
     `en_memoire()`. Dans les cinq secondes qui suivent un échec, Redis n'est
     pas retenté."""
-    global _dernier_echec
-    if time.monotonic() - _dernier_echec >= PAUSE_APRES_ECHEC_S:
+    if not en_pause():
         try:
             return par_redis(), False
         except RedisError as erreur:
-            with _verrou:
-                _dernier_echec = time.monotonic()
+            signaler_echec()
             alerter(erreur)
     return en_memoire(), True
 

@@ -50,6 +50,12 @@ class PasserelleIndisponible(Exception):
     à soumettre plus tard ; ce n'est pas un rejet."""
 
 
+class SoumissionNonPartie(PasserelleIndisponible):
+    """La passerelle n'a rien reçu, c'est certain : connexion refusée ou nom
+    introuvable, avant tout envoi d'octet. La soumission peut être refaite
+    sans risque de doublon, au contraire d'un délai dépassé."""
+
+
 class SoumissionRejetee(Exception):
     """La passerelle a refusé le message lui-même. Réessayer n'y changera rien."""
 

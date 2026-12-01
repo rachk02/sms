@@ -1,11 +1,14 @@
 """Corrélation des accusés, T-14. Contre le vrai Redis, sous le rôle worker."""
 
+import socket
+import threading
+import time
 import uuid
 
 import pytest
 import redis
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.comptes.models import Client
@@ -212,3 +215,119 @@ def test_redis_en_panne_un_accuse_sans_message_va_aux_orphelins(passerelle, redi
     )
     assert appliquer_accuse(accuse) is False
     assert AccuseOrphelin.objects.filter(reference_smsc="ffff0000deadbeef").count() == 1
+
+
+def _refus(passerelle, reference):
+    return Accuse(
+        connecteur_id=passerelle.connecteur.id,
+        reference_smsc=reference,
+        libelle_operateur="ESME_RINVDSTADR",
+        etat=Etat.REJETE,
+        horodatage=timezone.now(),
+    )
+
+
+def test_un_refus_arrive_avant_l_ecriture_de_la_soumission_s_applique_a_cette_ecriture(
+    passerelle, monkeypatch
+):
+    """Le refus du SMSC peut revenir avant que le worker ait écrit la
+    corrélation : rangé orphelin, il s'applique quand elle s'écrit."""
+
+    def soumettre_puis_refus(self, soumission):
+        appliquer_accuse(_refus(passerelle, "refus-rapide"))  # avant l'écriture
+        return "refus-rapide"
+
+    monkeypatch.setattr(type(passerelle), "soumettre", soumettre_puis_refus)
+    try:
+        message = soumettre(_nouveau_message(), passerelle)
+        assert message.etat == Etat.REJETE
+        assert Evenement.objects.filter(message_id=message.id, etat=Etat.REJETE).count() == 1
+        # La trace de l'orphelin reste.
+        assert AccuseOrphelin.objects.filter(reference_smsc="refus-rapide").count() == 1
+    finally:
+        correlation._redis().delete(correlation.cle_redis(passerelle.connecteur.id, "refus-rapide"))
+
+
+def test_un_orphelin_d_une_autre_reference_ne_touche_pas_la_soumission(passerelle, monkeypatch):
+    appliquer_accuse(_refus(passerelle, "autre-reference"))
+    monkeypatch.setattr(type(passerelle), "soumettre", lambda self, soumission: "la-bonne")
+    try:
+        assert soumettre(_nouveau_message(), passerelle).etat == Etat.SOUMIS
+    finally:
+        correlation._redis().delete(correlation.cle_redis(passerelle.connecteur.id, "la-bonne"))
+
+
+def test_un_refus_range_orphelin_pendant_l_ecriture_de_la_soumission_n_est_pas_perdu(
+    passerelle, monkeypatch
+):
+    """Course : l'accusé tient le verrou de l'identifiant et n'a pas encore
+    validé son orphelin quand la soumission s'écrit. Sans le verrou commun,
+    la soumission ne verrait pas l'orphelin et le message resterait SOUMIS."""
+    pret, fini = threading.Event(), []
+
+    def accuse_lent():
+        try:
+            with transaction.atomic():
+                correlation.verrouiller(passerelle.connecteur.id, "course")
+                pret.set()
+                time.sleep(1)
+                correlation.ranger_orphelin(_refus(passerelle, "course"))
+            fini.append(True)
+        finally:
+            connection.close()
+
+    monkeypatch.setattr(type(passerelle), "soumettre", lambda self, soumission: "course")
+    fil = threading.Thread(target=accuse_lent)
+    fil.start()
+    try:
+        assert pret.wait(10)
+        message = soumettre(_nouveau_message(), passerelle)
+        fil.join(10)
+        assert fini == [True]
+        assert message.etat == Etat.REJETE
+    finally:
+        fil.join(10)
+        correlation._redis().delete(correlation.cle_redis(passerelle.connecteur.id, "course"))
+
+
+def test_redis_muet_n_est_interroge_qu_une_fois_pendant_la_pause(
+    passerelle, message_soumis, monkeypatch
+):
+    appels = []
+
+    class Muet:
+        def get(self, cle):
+            appels.append(cle)
+            raise redis.TimeoutError("muet")
+
+    # Levé avant le nettoyage de message_soumis, qui parle au vrai Redis.
+    with monkeypatch.context() as remplacement:
+        remplacement.setattr(correlation, "client_redis", lambda: Muet())
+        for _ in range(3):
+            trouve = correlation.retrouver(passerelle.connecteur.id, message_soumis.reference_smsc)
+            assert str(trouve.message_id) == str(message_soumis.id)
+    assert len(appels) == 1  # les deux lectures suivantes vont droit à la base
+
+
+def test_une_soumission_non_partie_leve_le_marqueur_et_se_refait_normalement(passerelle):
+    """Connexion refusée : rien n'est parti, le message n'est pas laissé au
+    sort inconnu, le prochain essai le soumet."""
+    from apps.telecom.jasmin import Jasmin
+    from apps.telecom.passerelles import SoumissionNonPartie
+
+    with socket.socket() as prise:
+        prise.bind(("127.0.0.1", 0))
+        port_libre = prise.getsockname()[1]
+    message = _nouveau_message()
+    with pytest.raises(SoumissionNonPartie):
+        soumettre(message, Jasmin(passerelle.connecteur, url=f"http://127.0.0.1:{port_libre}"))
+    courant = Message.objects.get(id=message.id)
+    assert courant.soumission_debutee_le is None and courant.etat == message.etat
+    refait = soumettre(courant, passerelle)
+    try:
+        assert refait.etat == Etat.SOUMIS
+        assert refait.motif_echec != services_journal.MOTIF_SORT_INCONNU
+    finally:
+        correlation._redis().delete(
+            correlation.cle_redis(passerelle.connecteur.id, refait.reference_smsc)
+        )

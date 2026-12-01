@@ -139,12 +139,43 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   serait facturé au règlement à la livraison. Le comportement de Jasmin vient
   de la mémoire du relecteur, pas des sources : à vérifier sur Jasmin 0.11
   avant tout correctif, qui toucherait la corrélation des accusés.
+  Vérifié le 1er décembre 2026 sur les sources de la 0.11.0
+  (`jasmin/managers/listeners.py`, `dlr.py`, `throwers.py`, `configs.py`) :
+  le constat est exact. Après un refus, Jasmin relaie un rappel de niveau 1
+  portant le code ESME et efface sa demande d'accusé ; aucun niveau 2 ne
+  suit. Corrigé (branche locale `correctif-point-3`) : un refus final au
+  niveau 1 rejette le message (REJETE, non facturé). Un accusé arrivé avant
+  que la soumission soit écrite, rangé orphelin, s'applique quand elle
+  s'écrit, sous un verrou commun à l'identifiant (`correlation.verrouiller`).
+  Les refus que Jasmin resoumet de lui-même (ESME_RSYSERR, ESME_RTHROTTLED,
+  ESME_RMSGQFUL, ESME_RINVSCHED, valeur figée dans
+  `docker/jasmin/demarrer.sh`) sont ignorés : leur sort reste ouvert.
+- **Message freiné par l'opérateur, sans accusé final** (à trancher par
+  l'utilisateur, argent) : relevé dans les mêmes sources. Le rappel de
+  niveau 1 d'un refus resoumis part même quand Jasmin resoumet, et la demande
+  d'accusé est effacée dès ce premier refus : si la resoumission passe, le
+  niveau 2 ne revient jamais. Un message freiné une seule fois
+  (ESME_RTHROTTLED, le cas courant d'un débit trop haut) finit donc
+  SANS_ACCUSE et est facturé, qu'il soit livré ou non. Le débit plafonné par
+  liaison (D1) est aujourd'hui la seule parade. Options : laisser ainsi ;
+  rejeter le message au premier freinage, sans facturation, quitte à ne pas
+  facturer un message livré ; retirer les resoumissions de Jasmin et les
+  faire par la plateforme, qui garderait alors la demande d'accusé (chantier
+  de la passerelle). Non tranché.
 - **TRUNCATE sur le registre** (durcissement) : `docker/postgres/init/01-roles.sh`
   et `02-backoffice.sh` donnent TRUNCATE aux rôles applicatif, worker et
   back-office ; le déclencheur de `credits_registre` ne couvre que UPDATE et
   DELETE, ligne par ligne. Aucun chemin applicatif ne s'en sert. Fermeture
   possible : retirer TRUNCATE sur cette table à ces rôles, ou un déclencheur
   `BEFORE TRUNCATE`. Touche aux rôles de la base : non fait.
+  Repris le 1er décembre 2026 : TRUNCATE n'est accordé que par les scripts du
+  poste de développement (`01-roles.sh`, `02-backoffice.sh`), pour la remise
+  à zéro des tests, qui vide la base sous le rôle applicatif ; le retirer, ou
+  poser un déclencheur `BEFORE TRUNCATE`, casserait chaque test
+  transactionnel. La production pose ses propres droits. Ajouté :
+  `verifier_base --production` refuse tout TRUNCATE accordé à un autre rôle
+  que le propriétaire et signale le registre et l'audit. À lancer au
+  déploiement (liste d'avant déploiement).
 - **Rejeu du rebut juste après un essai à blanc** (C6, limite connue) :
   `rejouer_rebut` lit le nombre de messages prêts au rebut. Un essai à blanc
   rend les messages lus par un rejet que le courtier ne confirme pas : un
@@ -183,6 +214,16 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   parti, laisse le marqueur de soumission ; le message finit en file au sort
   inconnu, à vérifier à la main. Distinguer le refus de connexion du délai
   dépassé changerait le chemin de soumission et de reprise : non fait.
+  Corrigé le 1er décembre 2026 (branche locale `correctif-point-3`) : une
+  connexion refusée ou un nom introuvable, où rien n'est parti, lève
+  `SoumissionNonPartie` ; le marqueur de soumission est levé et le prochain
+  essai soumet normalement. Un délai dépassé garde le chemin du sort inconnu,
+  Jasmin ayant pu tout recevoir.
+- **Redis muet** (piste du 26 novembre) : faite le 1er décembre 2026. Le
+  coupe-circuit des quotas devient celui du processus (`apps.core.redis`) :
+  après un échec, la corrélation lit la base et les écritures tolérées sont
+  omises pendant cinq secondes, au lieu d'attendre deux secondes à chaque
+  appel.
 
 ## Relecture de sécurité de l'API publique, 8 novembre 2026
 

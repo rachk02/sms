@@ -11,6 +11,7 @@ par le SMSC, puis l'état final). Seul l'état final devient un accusé interne.
 
 import logging
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,6 +32,7 @@ from .passerelles import (
     PasserelleIndisponible,
     SortSoumission,
     Soumission,
+    SoumissionNonPartie,
     SoumissionRejetee,
     Statut,
 )
@@ -44,6 +46,12 @@ DELAI_S = 10
 
 # Réponse attendue par Jasmin à un rappel : sans elle, il le relaie à nouveau.
 ACQUITTEMENT_RAPPEL = "ACK/Jasmin"
+
+# Refus du SMSC que Jasmin resoumet de lui-même (submit_error_retrial,
+# jasmin/managers/configs.py de la 0.11.0 ; valeur figée par
+# docker/jasmin/demarrer.sh, qu'un test compare à cette liste). Leur rappel de
+# niveau 1 ne dit pas le sort final : la resoumission peut encore passer.
+REFUS_RESOUMIS = frozenset({"ESME_RSYSERR", "ESME_RTHROTTLED", "ESME_RMSGQFUL", "ESME_RINVSCHED"})
 
 
 def adresse_rappel(base: str, connecteur_id) -> str:
@@ -113,6 +121,10 @@ class Jasmin(Passerelle):
             raise SoumissionRejetee(str(erreur.code), motif.group(1) if motif else texte) from None
         except OSError as erreur:
             self._etat = EtatLiaison.DECONNECTE
+            # urllib enveloppe l'erreur de connexion dans URLError.reason.
+            cause = getattr(erreur, "reason", erreur)
+            if isinstance(cause, ConnectionRefusedError | socket.gaierror):
+                raise SoumissionNonPartie(f"API de Jasmin injoignable : {erreur}") from None
             raise PasserelleIndisponible(f"API de Jasmin injoignable : {erreur}") from None
         self._etat = EtatLiaison.CONNECTE
         accepte = REPONSE_ACCEPTEE.search(texte)
@@ -155,12 +167,36 @@ class Jasmin(Passerelle):
     def interpreter_rappel(self, donnees: dict) -> Accuse | None:
         """Un rappel d'accusé de Jasmin, champs `id`, `message_status`, `level`.
 
-        Le niveau 1 annonce l'acceptation par le SMSC (ESME_ROK) : pas un état
-        final, ignoré. Le niveau 2 porte l'état final.
+        Le niveau 1 porte la réponse du SMSC à la soumission. ESME_ROK n'est
+        pas un état final : ignoré, le niveau 2 suivra. Un refus est final :
+        Jasmin efface alors sa demande d'accusé et n'enverra jamais de niveau 2
+        (jasmin/managers/dlr.py de la 0.11.0). Le message est rejeté, sans quoi
+        il passerait sans accusé et serait facturé. Seuls les refus que Jasmin
+        resoumet de lui-même sont ignorés, leur sort restant ouvert.
         """
-        if str(donnees.get("level")) != "2":
-            return None
+        niveau = str(donnees.get("level"))
         libelle = str(donnees.get("message_status", ""))
+        if niveau == "1":
+            code = libelle.strip().upper()
+            if code == "ESME_ROK" or not code.startswith("ESME_"):
+                return None
+            if code in REFUS_RESOUMIS:
+                journal.warning(
+                    "Refus %s du SMSC pour %s, resoumis par Jasmin : sort final inconnu.",
+                    code,
+                    donnees.get("id"),
+                    extra={"connecteur_id": str(self.connecteur.id)},
+                )
+                return None
+            return Accuse(
+                connecteur_id=self.connecteur.id,
+                reference_smsc=str(donnees["id"]),
+                libelle_operateur=code,
+                etat=Etat.REJETE,
+                horodatage=timezone.now(),
+            )
+        if niveau != "2":
+            return None
         return Accuse(
             connecteur_id=self.connecteur.id,
             reference_smsc=str(donnees["id"]),

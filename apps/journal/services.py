@@ -19,7 +19,7 @@ from apps.core.redis import client_redis, tolerer
 from apps.telecom import correlation, sante
 from apps.telecom.models import Connecteur, MotCle
 from apps.telecom.numero_court import numero_court
-from apps.telecom.passerelles import SortSoumission, Soumission
+from apps.telecom.passerelles import SortSoumission, Soumission, SoumissionNonPartie
 from apps.telecom.services import marquer_rapproche
 
 from .models import HORS_CAMPAGNE, Compteur, Destinataire, Evenement, Message
@@ -488,7 +488,15 @@ def soumettre(message: Message, passerelle, source: str = Evenement.Source.WORKE
         if not passerelle.retrouve_ses_soumissions:
             return _sort_inconnu(message, passerelle, source)
 
-    reference = passerelle.soumettre(soumission)
+    try:
+        reference = passerelle.soumettre(soumission)
+    except SoumissionNonPartie:
+        # Rien n'est parti : le marqueur est levé, pour que le prochain essai
+        # soumette normalement au lieu de finir au sort inconnu.
+        Message.objects.filter(
+            **cle, soumission_debutee_le=debut, date_soumission__isnull=True
+        ).update(soumission_debutee_le=None, modifie_le=timezone.now())
+        raise
     return _enregistrer_soumission(message, passerelle, reference, source, debut)
 
 
@@ -640,6 +648,8 @@ def reste_a_soumettre(campagne_id, depuis_le: datetime) -> bool:
 def _enregistrer_soumission(
     message, passerelle, reference, source, soumis_le, reprise=False
 ) -> Message:
+    # Le verrou de l'identifiant avant celui du message, comme appliquer_accuse.
+    correlation.verrouiller(passerelle.connecteur.id, reference)
     courant = _verrouiller(message)
     details = {"reference_smsc": reference}
     if reprise:
@@ -655,6 +665,12 @@ def _enregistrer_soumission(
         date_soumission=soumis_le,
     )
     correlation.enregistrer(passerelle.connecteur.id, reference, message.id, message.date_reception)
+    # Un accusé arrivé avant cette écriture a été rangé orphelin (un refus du
+    # SMSC peut revenir en quelques millisecondes) : il s'applique maintenant.
+    # La ligne d'orphelin reste, comme toute trace d'accusé.
+    depuis = soumis_le - correlation.ECART_HORLOGES
+    for accuse in correlation.orphelins_depuis(passerelle.connecteur.id, reference, depuis):
+        appliquer_accuse(accuse)
     compteur = CLE_SOUMIS.format(connecteur_id=passerelle.connecteur.id)
     transaction.on_commit(
         lambda: tolerer(lambda: client_redis().incr(compteur), "compteur de soumissions")
@@ -704,7 +720,10 @@ def appliquer_accuse(accuse) -> bool:
 
     Le message est lu par sa clé exacte, date de réception comprise : une seule
     partition ouverte, et un verrou qui sérialise deux accusés concurrents.
+    Le verrou de l'identifiant, pris d'abord, le sérialise aussi avec
+    l'écriture de la soumission (voir `correlation.verrouiller`).
     """
+    correlation.verrouiller(accuse.connecteur_id, accuse.reference_smsc)
     correspondance = correlation.retrouver(accuse.connecteur_id, accuse.reference_smsc)
     if correspondance is None:
         correlation.ranger_orphelin(accuse)

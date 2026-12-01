@@ -5,6 +5,8 @@ compris dans la chaîne. Le test de bascule tourne aussi contre le vrai Jasmin
 du docker-compose quand il est lancé (profil passerelle), et s'efface sinon.
 """
 
+import ast
+import re
 import socket
 import threading
 import time
@@ -22,11 +24,12 @@ from apps.core.etats import ETATS_TERMINAUX, Etat
 from apps.journal.models import Message
 from apps.journal.services import appliquer_accuse, enregistrer_message, soumettre
 from apps.telecom import correlation
-from apps.telecom.jasmin import ACQUITTEMENT_RAPPEL, Jasmin
+from apps.telecom.jasmin import ACQUITTEMENT_RAPPEL, REFUS_RESOUMIS, Jasmin
 from apps.telecom.models import Connecteur, Operateur
 from apps.telecom.passerelles import (
     PasserelleIndisponible,
     Soumission,
+    SoumissionNonPartie,
     SoumissionRejetee,
     passerelle_pour,
 )
@@ -121,9 +124,26 @@ def test_une_api_injoignable_rend_la_passerelle_indisponible():
         prise.bind(("127.0.0.1", 0))
         port_libre = prise.getsockname()[1]
     passerelle = _jasmin(f"http://127.0.0.1:{port_libre}")
-    with pytest.raises(PasserelleIndisponible):
+    # Contre un vrai port fermé : urllib enveloppe le refus dans URLError.
+    with pytest.raises(SoumissionNonPartie):
         passerelle.soumettre(Soumission("+22670123456", "x", "E"))
     assert not passerelle.disponible
+
+
+def test_une_api_qui_ne_repond_pas_n_est_pas_une_soumission_non_partie(monkeypatch):
+    """Un délai dépassé laisse le sort ouvert : Jasmin a peut-être tout reçu."""
+    import apps.telecom.jasmin as module
+
+    monkeypatch.setattr(module, "DELAI_S", 0.3)
+    serveur = _Serveur(lambda chemin, donnees: (time.sleep(1), (200, 'Success "x"'))[1])
+    try:
+        with pytest.raises(PasserelleIndisponible) as erreur:
+            _jasmin(f"http://127.0.0.1:{serveur.port}").soumettre(
+                Soumission("+22670123456", "x", "E")
+            )
+        assert not isinstance(erreur.value, SoumissionNonPartie)
+    finally:
+        serveur.fermer()
 
 
 def test_un_rappel_de_niveau_1_n_est_pas_un_accuse_final():
@@ -132,6 +152,36 @@ def test_un_rappel_de_niveau_1_n_est_pas_un_accuse_final():
         passerelle.interpreter_rappel({"id": "abc", "level": "1", "message_status": "ESME_ROK"})
         is None
     )
+
+
+@pytest.mark.parametrize("statut", ["ESME_RINVDSTADR", "ESME_RSUBMITFAIL", "esme_rinvsrcadr"])
+def test_un_refus_final_du_smsc_au_niveau_1_rejette_le_message(statut):
+    """Jasmin 0.11 efface sa demande d'accusé après un refus : aucun niveau 2
+    ne suivra (jasmin/managers/dlr.py). Sans ce rejet, le message passerait
+    sans accusé et serait facturé."""
+    passerelle = _jasmin("http://inutile")
+    accuse = passerelle.interpreter_rappel({"id": "ref-1", "level": "1", "message_status": statut})
+    assert (accuse.reference_smsc, accuse.etat, accuse.libelle_operateur) == (
+        "ref-1",
+        Etat.REJETE,
+        statut.upper(),
+    )
+    assert accuse.connecteur_id == passerelle.connecteur.id
+
+
+@pytest.mark.parametrize("statut", sorted(REFUS_RESOUMIS))
+def test_un_refus_que_jasmin_resoumet_n_est_pas_un_accuse(statut):
+    passerelle = _jasmin("http://inutile")
+    assert (
+        passerelle.interpreter_rappel({"id": "ref-1", "level": "1", "message_status": statut})
+        is None
+    )
+
+
+def test_les_refus_resoumis_sont_ceux_que_jasmin_recoit_au_demarrage():
+    script = (settings.BASE_DIR / "docker" / "jasmin" / "demarrer.sh").read_text(encoding="utf-8")
+    valeur = re.search(r'regler sm-listener submit_error_retrial "(.+)"', script).group(1)
+    assert set(ast.literal_eval(valeur)) == REFUS_RESOUMIS
 
 
 @pytest.mark.parametrize(

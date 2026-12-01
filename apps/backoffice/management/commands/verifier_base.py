@@ -1,9 +1,13 @@
 """Vérifie qu'une base est complète et protégée, et compte ses lignes.
 
 Sert après une restauration : la base restaurée doit passer tous les contrôles
-et rendre les mêmes comptes que la base d'origine.
+et rendre les mêmes comptes que la base d'origine. Avec `--production`, au
+déploiement, vérifie aussi qu'aucun rôle hors le propriétaire ne peut vider une
+table d'un coup (TRUNCATE) : le registre de crédits et l'audit ne sont protégés
+que ligne par ligne, et TRUNCATE n'est accordé que sur le poste de
+développement, pour remettre à zéro la base des tests.
 
-    manage.py verifier_base [--comptages fichier.json] [--comparer fichier.json]
+    manage.py verifier_base [--production] [--comptages fichier.json] [--comparer fichier.json]
 """
 
 import json
@@ -90,15 +94,45 @@ def _lignes(sql, parametres=None, using="worker"):
         return curseur.fetchall()
 
 
+# Accordé à un autre rôle que le propriétaire, TRUNCATE vide une table sans
+# passer par les déclencheurs ligne par ligne de l'écriture seule.
+TRUNCATE_ACCORDE = """
+SELECT r.rolname, count(*), bool_or(c.relname IN ('credits_registre', 'core_audit'))
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN LATERAL aclexplode(c.relacl) a
+JOIN pg_roles r ON r.oid = a.grantee
+WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+  AND a.privilege_type = 'TRUNCATE' AND a.grantee <> c.relowner
+GROUP BY r.rolname
+ORDER BY r.rolname
+"""
+
+
+def fautes_de_production() -> list[str]:
+    fautes = []
+    for role, nombre, ecriture_seule in _lignes(TRUNCATE_ACCORDE):
+        dont = ", dont le registre de crédits ou l'audit" if ecriture_seule else ""
+        fautes.append(f"TRUNCATE accordé à {role} sur {nombre} table(s){dont}")
+    return fautes
+
+
 class Command(BaseCommand):
     help = "Contrôle la structure et la protection de la base, et compte ses lignes."
 
     def add_arguments(self, parser):
         parser.add_argument("--comptages", help="Écrit les comptes par table dans ce fichier.")
         parser.add_argument("--comparer", help="Compare les comptes à ceux de ce fichier.")
+        parser.add_argument(
+            "--production",
+            action="store_true",
+            help="Refuse aussi tout droit TRUNCATE accordé à un autre rôle que le propriétaire.",
+        )
 
-    def handle(self, *args, comptages=None, comparer=None, **options):
+    def handle(self, *args, comptages=None, comparer=None, production=False, **options):
         fautes = []
+        if production:
+            fautes += fautes_de_production()
 
         executeur = MigrationExecutor(connections["proprietaire"])
         manquantes = executeur.migration_plan(executeur.loader.graph.leaf_nodes())

@@ -150,6 +150,12 @@ class AccuseOrphelin(Identifiable):
 
     class Meta:
         db_table = "telecom_accuse_orphelin"
+        # Lu à chaque soumission, pour reprendre un accusé arrivé avant elle.
+        indexes = [
+            models.Index(
+                fields=["connecteur", "reference_smsc", "recu_le"], name="orphelin_reference"
+            )
+        ]
 
     def __str__(self):
         return f"{self.connecteur_id} {self.reference_smsc}"
