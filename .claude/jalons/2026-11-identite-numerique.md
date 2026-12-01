@@ -10,6 +10,7 @@
 
 - [2026-11-30 09:06:07] Ordre décidé avec l'utilisateur : proposition de logo, puis identité numérique, puis pages (journal).
 - [2026-12-01 21:56:46] L'utilisateur garde le violet #4A2A78 et fait commencer par la correction du kit, avant la vérification de la marque et du domaine (journal).
+- [2026-12-01 22:32:26] Correction des lignes de palette : le kit n'est pas validé et l'utilisateur compte changer les couleurs ; pas d'intégration au dépôt avant sa validation (journal).
 - [2026-11-30 09:31:00] Piste D retenue : Envoi, un carré dont un quart part en livraison (journal).
 - [2026-11-30 10:04:01] Correction de la ligne précédente : l'utilisateur écarte Envoi et le nom EL-IMMEKA SMS, retient le nom Sira (voir le journal du 30 novembre) puis la piste D, le giratoire, et demande le kit complet.
 - [2026-11-30 10:27:15] Palette retenue : variante A, violet et corail ; l'interface est blanche et noir profond, le violet n'y est pas mis en avant (journal). Corrige la palette vert et or proposée plus tôt.
