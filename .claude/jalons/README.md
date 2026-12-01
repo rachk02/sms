@@ -30,4 +30,4 @@ Le lot 10 et T-112 sont hors du périmètre de lancement (décision du 2026-11-0
 | [Chantier : facturation exacte des messages refusés par le SMSC (point 9)](2026-12-facturation-exacte.md) | 1er décembre 2026 | clos |
 | [Chantier : T-110, premier envoi en bac à sable](2026-12-t110-premier-envoi.md) | 1er décembre 2026 | clos |
 | [Chantier : numéros de test du bac à sable](2026-12-numeros-test.md) | 1er décembre 2026 | clos |
-| [Chantier : jeu de démonstration du poste de développement](2026-12-jeu-de-demonstration.md) | 1er décembre 2026 en cours | en cours |
+| [Chantier : jeu de démonstration du poste de développement](2026-12-jeu-de-demonstration.md) | 1er décembre 2026 | clos |

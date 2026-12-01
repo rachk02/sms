@@ -17,6 +17,10 @@ Prérequis : Docker avec Compose, et [uv](https://docs.astral.sh/uv/).
     uv run python manage.py declarer_files
     uv run python manage.py semer_developpement   # jeu fictif : préfixes, liaisons simulées, compte de démonstration
 
+`semer_developpement` écrit par les connexions worker et backoffice : Docker doit
+tourner et `.env` doit porter leurs identifiants (`POSTGRES_WORKER_*`,
+`POSTGRES_BACKOFFICE_*`).
+
 Au premier démarrage, PostgreSQL crée trois rôles (voir
 `docker/postgres/init/01-roles.sh`) : le propriétaire des tables, qui passe les
 migrations, le rôle applicatif du service web, soumis au cloisonnement par
