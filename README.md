@@ -15,6 +15,7 @@ Prérequis : Docker avec Compose, et [uv](https://docs.astral.sh/uv/).
     uv sync
     uv run python manage.py migrate --database proprietaire
     uv run python manage.py declarer_files
+    uv run python manage.py semer_developpement   # jeu fictif : préfixes, liaisons simulées, compte de démonstration
 
 Au premier démarrage, PostgreSQL crée trois rôles (voir
 `docker/postgres/init/01-roles.sh`) : le propriétaire des tables, qui passe les

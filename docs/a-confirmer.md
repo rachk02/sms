@@ -992,3 +992,27 @@ suivants sont des choix faits pour le construire, à confirmer.
   écran »** (section T-110 ci-dessus) : l'écran existe désormais
   (`/compte/numeros-test`). Un compte Découverte envoie vers ses numéros de
   test vérifiés ; l'étape 7 du guide et sa ligne de dépannage le disent.
+
+## Jeu de démonstration du poste de développement, 1er décembre 2026
+
+Décision de l'utilisateur : un jeu de démonstration fictif pour que le poste
+de développement envoie quelque chose (`manage.py semer_developpement`).
+
+- **Le jeu est fictif et réservé au poste** : les préfixes 901 (ORANGE), 902
+  (MOOV) et 903 (TELECEL) sont inventés et ne correspondent pas au plan de
+  numérotation ; ils vivent dans la commande, sous un commentaire « FICTIF ».
+  Les liaisons sont simulées, rien ne sort du poste. La commande refuse de
+  tourner hors de `config.settings.dev` et n'écrase pas une table des
+  préfixes qui n'est pas son jeu sans `--remplacer`. La règle « aucun vrai
+  préfixe dans le dépôt » reste vraie.
+- **Valeurs choisies** (choix faits, à confirmer) : compte « Compte de
+  démonstration (fictif) » au palier Vérifié, administrateur
+  `admin@demonstration.test` (domaine réservé aux essais), crédité de
+  100 000 FCFA une fois (référence DEMO-DEVELOPPEMENT) ; liaisons à 50
+  messages par seconde, accusé simulé après deux secondes, aucun échec
+  simulé. Le prix est le prix provisoire du poste
+  (`SMS_PRIX_SEGMENT_PROVISOIRE`, 20 FCFA par défaut dans `dev.py`), tant
+  qu'aucune grille publique n'est en vigueur.
+- **Correction de la ligne « Poste de développement »** (section des numéros
+  de test ci-dessus) : la table de test à charger est celle de
+  `semer_developpement`.
