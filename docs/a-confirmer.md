@@ -1025,3 +1025,12 @@ de développement envoie quelque chose (`manage.py semer_developpement`).
   sont perdus, leur nombre est journalisé, et leurs messages restent SOUMIS
   jusqu'au constat sans accusé. Sans effet en production, qui ne sert aucune
   liaison simulée. `workers/envoi.py`, docstring du module.
+
+## Liaison controle-lot2-orange du poste de développement, 1er décembre 2026
+
+- **Désactivée, pas supprimée** (état constaté, suite à confirmer) : la
+  suppression demandée par l'utilisateur a été refusée par la base, des
+  messages, corrélations, entrants et un incident du point de contrôle du
+  lot 2 y étant rattachés (clés PROTECT). Le connecteur a été désactivé par
+  `telecom.enregistrer_connecteur`, audité ; l'ordonnanceur ne l'interroge
+  plus. Le supprimer demande de décider d'abord du sort de ces lignes.
