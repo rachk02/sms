@@ -26,6 +26,12 @@ class Message(models.Model):
         # confirmation d'une désinscription (T-71). Gratuite, hors registre de
         # crédits, et soumise même vers un numéro de la liste noire.
         SYSTEME = "SYSTEME", "Message système"
+        # Code de vérification d'un numéro de test (bac à sable), envoyé par la
+        # plateforme au numéro que le client déclare. Gratuit, hors registre de
+        # crédits, exempté du bac à sable mais pas de la liste noire. Jamais
+        # montré au client : le lire lui permettrait de vérifier un numéro qu'il
+        # ne détient pas.
+        CODE = "CODE", "Code de vérification"
 
     pk = models.CompositePrimaryKey("id", "date_reception")
     id = models.UUIDField(default=uuid.uuid7, editable=False)

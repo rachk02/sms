@@ -1189,6 +1189,76 @@ def confirmer_desinscription(
     return message
 
 
+# Numéros de test du bac à sable (décision de l'utilisateur du 1er décembre
+# 2026) : un compte au palier Découverte déclare ses numéros, chacun confirmé
+# par un code que la plateforme lui envoie, gratuitement. Chaque code étant un
+# SMS offert, il est borné : un par minute et par numéro (comptes), dix numéros
+# par compte, et CODES_PAR_JOUR par compte et par jour.
+CODES_PAR_JOUR = 20
+TEXTE_CODE = "Code de vérification de votre numéro de test : {code}. Valable 10 minutes."
+
+
+class CodeRefuse(ValueError):
+    pass
+
+
+def envoyer_code_numero_test(client, numero: str):
+    """Déclare `numero` comme numéro de test du client, ou en redemande le
+    code, et met le code en file vers ce numéro. Renvoie le numéro de test.
+
+    Le message porte la nature CODE : gratuit, hors registre de crédits,
+    exempté du bac à sable, soumis à la liste noire, et jamais montré au
+    client (journal, export, fiche, API), qui sinon lirait le code d'un numéro
+    qu'il ne détient pas. Le code n'est écrit dans aucun journal applicatif."""
+    from apps.comptes.services import NumeroTestRefuse, declarer_numero_test
+    from apps.telecom.prefixes import classer
+
+    try:
+        numero_normalise = normaliser(numero)
+    except NumeroInvalide as refus:
+        raise CodeRefuse(str(refus)) from None
+    operateur = classer(numero_normalise)
+    if not operateur:
+        raise CodeRefuse(
+            "Réseau du numéro inconnu : la table des préfixes de la plateforme ne le connaît pas."
+        )
+    maintenant = timezone.now()
+    with transaction.atomic():
+        # Deux déclarations simultanées du même compte ne passent pas ensemble
+        # sous le plafond du jour.
+        with connection.cursor() as curseur:
+            curseur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"codes:{client.id}"]
+            )
+        debut_du_jour = timezone.localtime(maintenant).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        envoyes = Message.objects.filter(
+            client_id=client.id,
+            nature=Message.Nature.CODE,
+            date_reception__gte=debut_du_jour,
+            date_reception__lte=maintenant,
+        ).count()
+        if envoyes >= CODES_PAR_JOUR:
+            raise CodeRefuse(f"{CODES_PAR_JOUR} codes par jour au plus : réessayez demain.")
+        try:
+            numero_test, code = declarer_numero_test(client, numero_normalise)
+        except NumeroTestRefuse as refus:
+            raise CodeRefuse(str(refus)) from None
+        message = enregistrer_message(
+            client=client,
+            numero_normalise=numero_normalise,
+            operateur=operateur,
+            expediteur_libelle=numero_court(),
+            texte=TEXTE_CODE.format(code=code),
+            cout_unitaire=0,
+            nature=Message.Nature.CODE,
+            source=Evenement.Source.API,
+        )
+        mettre_en_file(message, prioritaire=True)
+    return numero_test
+
+
 # Recalcul des compteurs d'une campagne (T-91)
 
 # Les compteurs reconstruits depuis les événements, heure par heure, comme

@@ -116,8 +116,10 @@ class WorkerEnvoi(Worker):
         from apps.journal.models import Message
         from apps.journal.services import refuse_a_la_soumission
 
-        if message.nature == Message.Nature.SYSTEME:
-            return  # obligation de la plateforme : ni réservation ni registre (T-71)
+        if message.nature != Message.Nature.CLIENT:
+            # Obligation de la plateforme (T-71) ou code de vérification d'un
+            # numéro de test : ni réservation ni registre.
+            return
         with transaction.atomic():
             message = Message.objects.select_for_update().get(
                 id=message.id, date_reception=message.date_reception

@@ -9,6 +9,7 @@
   {% if bac_a_sable %}
     <div class="border-b border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
       Compte en bac à sable : vos envois ne partent que vers vos numéros de test vérifiés.
+      {% if user.role == "ADMIN" %}<a class="underline" href="{% url 'numeros-test' %}">Déclarer un numéro de test</a>.{% endif %}
       {% if dossier %}Dossier d'ouverture : {{ dossier.get_etat_display|lower }}{% if dossier.etat == "REJETE" %}, motif : {{ dossier.get_motif_rejet_display }}{% if dossier.motif_detail %} ({{ dossier.motif_detail }}){% endif %}{% endif %}.{% else %}Aucun dossier déposé.{% endif %}
     </div>
   {% endif %}
@@ -28,4 +29,5 @@
 <p class="mt-2"><a class="underline" href="{% url 'mot-de-passe-changer' %}">Changer de mot de passe</a></p>
 {% if user.role == "ADMIN" %}<p class="mt-2"><a class="underline" href="{% url 'cles-api' %}">Clés d'API</a></p>{% endif %}
 {% if user.role == "ADMIN" %}<p class="mt-2"><a class="underline" href="{% url 'webhooks' %}">Webhooks</a></p>{% endif %}
+{% if user.role == "ADMIN" %}<p class="mt-2"><a class="underline" href="{% url 'numeros-test' %}">Numéros de test</a></p>{% endif %}
 {% endblock %}

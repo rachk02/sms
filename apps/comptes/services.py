@@ -200,21 +200,38 @@ class NumeroTestRefuse(ValueError):
 
 
 CODE_VALIDITE = timedelta(minutes=10)
+# Chaque code est un SMS gratuit : un même numéro n'en reçoit qu'un par minute.
+DELAI_ENTRE_CODES = timedelta(minutes=1)
 
 
 @transaction.atomic
 def declarer_numero_test(client, numero_normalise: str) -> tuple[NumeroTest, str]:
-    """Déclare un numéro de test et renvoie le code à six chiffres à lui envoyer.
-    Seul le condensat du code est conservé."""
-    if client.numeros_test.count() >= NumeroTest.MAXIMUM_PAR_CLIENT:
-        raise NumeroTestRefuse(f"{NumeroTest.MAXIMUM_PAR_CLIENT} numéros de test au plus.")
+    """Déclare un numéro de test, ou redemande un code pour un numéro déjà
+    déclaré, et renvoie le code à six chiffres à lui envoyer. Seul le condensat
+    du code est conservé. Redéclarer un numéro vérifié le remet à vérifier."""
+    maintenant = timezone.now()
+    existant = (
+        NumeroTest.objects.select_for_update()
+        .filter(client=client, numero_normalise=numero_normalise)
+        .first()
+    )
+    if existant is None:
+        if client.numeros_test.count() >= NumeroTest.MAXIMUM_PAR_CLIENT:
+            raise NumeroTestRefuse(f"{NumeroTest.MAXIMUM_PAR_CLIENT} numéros de test au plus.")
+    elif existant.code_expire_le and (
+        existant.code_expire_le - CODE_VALIDITE > maintenant - DELAI_ENTRE_CODES
+    ):
+        raise NumeroTestRefuse(
+            "Un code vient de partir vers ce numéro : réessayez dans une minute."
+        )
     code = f"{secrets.randbelow(1_000_000):06d}"
     numero, _ = NumeroTest.objects.update_or_create(
         client=client,
         numero_normalise=numero_normalise,
         defaults={
             "code_condensat": make_password(code),
-            "code_expire_le": timezone.now() + CODE_VALIDITE,
+            "code_expire_le": maintenant + CODE_VALIDITE,
+            "essais": 0,
             "verifie_le": None,
         },
     )
@@ -223,6 +240,8 @@ def declarer_numero_test(client, numero_normalise: str) -> tuple[NumeroTest, str
 
 @transaction.atomic
 def verifier_numero_test(client, numero_normalise: str, code: str) -> bool:
+    """Vrai si le code est le bon et encore valable. Un code faux compte un
+    essai ; au bout de ESSAIS_MAX, le code tombe et il faut en redemander un."""
     numero = (
         NumeroTest.objects.select_for_update()
         .filter(client=client, numero_normalise=numero_normalise)
@@ -233,11 +252,16 @@ def verifier_numero_test(client, numero_normalise: str, code: str) -> bool:
         or not numero.code_condensat
         or numero.code_expire_le is None
         or numero.code_expire_le < timezone.now()
-        or not check_password(code, numero.code_condensat)
     ):
         return False
-    numero.verifie_le, numero.code_condensat = timezone.now(), ""
-    numero.save(update_fields=["verifie_le", "code_condensat", "modifie_le"])
+    if not check_password(code, numero.code_condensat):
+        numero.essais += 1
+        if numero.essais >= NumeroTest.ESSAIS_MAX:
+            numero.code_condensat = ""
+        numero.save(update_fields=["essais", "code_condensat", "modifie_le"])
+        return False
+    numero.verifie_le, numero.code_condensat, numero.essais = timezone.now(), "", 0
+    numero.save(update_fields=["verifie_le", "code_condensat", "essais", "modifie_le"])
     return True
 
 
@@ -261,7 +285,11 @@ def controle_compte_actif(message) -> str | None:
 
 
 def controle_bac_a_sable(message) -> str | None:
-    """Contrôle avant soumission, enregistré au démarrage (voir apps.core.controles)."""
+    """Contrôle avant soumission, enregistré au démarrage (voir apps.core.controles).
+    Le code de vérification d'un numéro de test en est exempté, lui seul : il
+    va par nature vers un numéro pas encore vérifié."""
+    if message.nature == "CODE":
+        return None
     if envoi_autorise(message.client, message.numero_normalise):
         return None
     return MOTIF_BAC_A_SABLE

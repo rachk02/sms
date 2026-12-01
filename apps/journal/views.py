@@ -84,3 +84,47 @@ def fiche_message(request, pk):
     if fiche is None:
         raise Http404
     return render(request, "journal/message.html", {"fiche": fiche, "m": fiche.message})
+
+
+# Numéros de test du bac à sable (décision de l'utilisateur du 1er décembre 2026)
+
+
+@permission_requise("cles.gerer")
+def numeros_test(request):
+    """Déclare les numéros de test du compte et les vérifie par le code reçu.
+    Réservé aux administrateurs, comme les clés d'API : un code est un SMS
+    offert par la plateforme."""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+
+    from apps.comptes.models import Client, NumeroTest
+    from apps.comptes.services import verifier_numero_test
+
+    from . import services
+
+    client = request.user.client
+    erreur = ""
+    if request.method == "POST":
+        action, numero = request.POST.get("action"), request.POST.get("numero", "")
+        if action == "code":
+            try:
+                envoye = services.envoyer_code_numero_test(client, numero)
+            except services.CodeRefuse as refus:
+                erreur = str(refus)
+            else:
+                messages.success(request, f"Code envoyé au {envoye.numero_normalise}.")
+                return redirect("numeros-test")
+        elif action == "verifier":
+            if verifier_numero_test(client, numero, request.POST.get("code", "").strip()):
+                messages.success(request, f"Le {numero} est vérifié.")
+                return redirect("numeros-test")
+            erreur = "Code faux ou expiré. Après cinq essais faux, demandez un nouveau code."
+    contexte = {
+        "numeros": NumeroTest.objects.filter(client=client).order_by("cree_le"),
+        "bac_a_sable": client.palier == Client.Palier.DECOUVERTE,
+        "maximum": NumeroTest.MAXIMUM_PAR_CLIENT,
+        "erreur": erreur,
+    }
+    reponse = render(request, "journal/numeros_test.html", contexte)
+    reponse["Cache-Control"] = "no-store"
+    return reponse

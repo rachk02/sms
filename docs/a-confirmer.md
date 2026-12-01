@@ -949,3 +949,24 @@ les points tranchés autrement ci-dessous.
   l'ARCEP (`charger_prefixes`), l'environnement local ne sait attribuer aucun
   numéro à un réseau et refuse tout envoi (RESEAU_INCONNU). Le test du
   parcours charge une ligne de test (70, ORANGE), signalée comme telle.
+
+## Numéros de test du bac à sable, 1er décembre 2026
+
+Décision de l'utilisateur : un écran minimal où un compte déclare ses numéros
+de test, chacun confirmé par un code envoyé par SMS gratuit. Les points
+suivants sont des choix faits pour le construire, à confirmer.
+
+- **Bornes du code gratuit** (choix fait, à confirmer) : dix numéros par compte
+  (borne existante de T-40), un code par minute et par numéro, vingt codes par
+  compte et par jour, cinq essais faux par code avant qu'il tombe.
+- **Écran réservé aux administrateurs du compte** (choix fait, à confirmer) :
+  même permission que les clés d'API, un code étant un SMS offert.
+- **Le code n'est jamais montré au client** (choix fait) : absent de la
+  recherche, de l'export, de la fiche et de l'API, sinon le client lirait le
+  code d'un numéro qu'il ne détient pas. Il est exempté du bac à sable, lui
+  seul, et reste soumis à la liste noire.
+- **Expéditeur du code** : le numéro court de la plateforme
+  (`SMS_NUMERO_COURT`).
+- **Poste de développement** : sans table des préfixes, le code est refusé
+  avec « Réseau du numéro inconnu » ; il faut charger une table de test pour
+  le voir partir.

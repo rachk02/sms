@@ -254,11 +254,14 @@ class NumeroTest(Base):
     Dix au plus par client, vérifiés par un code avant de servir."""
 
     MAXIMUM_PAR_CLIENT = 10
+    ESSAIS_MAX = 5
 
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="numeros_test")
     numero_normalise = models.CharField(max_length=20)
     code_condensat = models.CharField(max_length=128, blank=True)
     code_expire_le = models.DateTimeField(null=True, blank=True)
+    # Essais faux sur le code en cours : au-delà de ESSAIS_MAX, le code tombe.
+    essais = models.SmallIntegerField(default=0, db_default=0)
     verifie_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -126,7 +126,7 @@ def export_csv(client_id, debut: datetime, fin: datetime, filtres: Filtres | Non
     while True:
         lot = Message.objects.filter(
             client_id=client_id, date_reception__gte=debut, date_reception__lt=fin
-        )
+        ).exclude(nature=Message.Nature.CODE)
         if filtres:
             lot = filtres.appliquer(lot)
         if curseur:
@@ -334,7 +334,7 @@ def requete_de_recherche(client_id, filtres: Filtres, apres: str | None = None):
             client_id=client_id,
             date_reception__gte=filtres.debut,
             date_reception__lt=filtres.fin,
-        )
+        ).exclude(nature=Message.Nature.CODE)
     )
     if apres:
         moment, identifiant = _lire_curseur(apres)
@@ -508,10 +508,13 @@ def diagnostic(message: Message, etapes: list) -> str:
 
 def fiche(client_id, message_id, date_reception: datetime) -> Fiche | None:
     """La fiche d'un message, lue par sa clé exacte (une seule partition), avec
-    son historique d'états daté ; None s'il n'est pas à ce client."""
-    message = Message.objects.filter(
-        client_id=client_id, id=message_id, date_reception=date_reception
-    ).first()
+    son historique d'états daté ; None s'il n'est pas à ce client, ou s'il
+    porte un code de vérification, que le client ne lit jamais."""
+    message = (
+        Message.objects.filter(client_id=client_id, id=message_id, date_reception=date_reception)
+        .exclude(nature=Message.Nature.CODE)
+        .first()
+    )
     if message is None:
         return None
     evenements = Evenement.objects.filter(
