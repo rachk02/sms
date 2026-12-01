@@ -9,6 +9,7 @@ import json
 
 from django.contrib import messages as django_messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from apps.campagnes.services import LOT_MAXIMUM, CampagneRefusee, accepter_unitaires
@@ -174,6 +175,17 @@ def _journal(request):
             "suivant": page.suivant,
             "a_suivre": page.suivant is not None,
         }
+    )
+
+
+@csrf_exempt
+def route_inconnue(request, reste=""):
+    """Toute adresse sous /v1/ qui ne correspond à aucune route : 404 dans
+    l'enveloppe d'erreur de l'API, plutôt qu'une page HTML."""
+    return erreur(
+        404,
+        "ROUTE_INCONNUE",
+        "Aucune route de l'API à cette adresse : reprenez le chemin dans la documentation.",
     )
 
 
@@ -404,5 +416,6 @@ def documentation_api(request):
             "webhooks": documentation.WEBHOOKS,
             "evenements": list(documentation.EVENEMENTS.items()),
             "verification": list(documentation.VERIFICATION_SIGNATURE.items()),
+            "vecteur": documentation.VECTEUR_SIGNATURE,
         },
     )

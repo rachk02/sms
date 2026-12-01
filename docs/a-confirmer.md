@@ -960,3 +960,10 @@ les points tranchés autrement ci-dessous.
   tant que le dossier d'ouverture n'est pas approuvé. Rien n'est construit.
 - **Plafonds par palier provisoires** : `PLAFONDS_PAR_PALIER` porte des
   valeurs de remplissage, « à trancher ». Le guide n'en publie aucune.
+- **Livraisons d'essai et désactivation d'un point** (choix fait, à
+  confirmer par l'utilisateur) : une livraison de webhook d'essai
+  (environnement TEST) ne compte plus dans les échecs consécutifs d'un
+  point, ni en échec ni en réussite. Un développeur dont le tunnel n'est
+  pas lancé ne voit plus son point désactivé en quelques envois d'essai.
+  Les livraisons réelles suivent la règle d'avant : au cinquième échec de
+  suite, le point est désactivé. `apps/api/webhooks.py`, `livrer`.

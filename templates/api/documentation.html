@@ -132,5 +132,15 @@
     <pre class="overflow-x-auto rounded bg-slate-900 p-3 text-xs text-slate-100"><code>{{ code }}</code></pre>
   </details>
   {% endfor %}
+  <p class="mt-4 mb-2 text-sm font-medium">Vecteur de test</p>
+  <p class="mb-2 text-sm">Avec ce secret, cet horodatage et ce corps, au caractère près, votre code doit trouver l'empreinte v1 de cet en-tête. L'horodatage est ancien : comparez l'empreinte sans le contrôle de la fenêtre de cinq minutes.</p>
+  <table class="w-full text-sm">
+    <tbody>
+      <tr class="border-t border-slate-200"><td class="py-1 pr-2">Secret</td><td class="break-all font-mono">{{ vecteur.secret }}</td></tr>
+      <tr class="border-t border-slate-200"><td class="py-1 pr-2">t</td><td class="font-mono">{{ vecteur.t }}</td></tr>
+      <tr class="border-t border-slate-200"><td class="py-1 pr-2">Corps</td><td class="break-all font-mono">{{ vecteur.corps }}</td></tr>
+      <tr class="border-t border-slate-200"><td class="py-1 pr-2">En-tête Signature</td><td class="break-all font-mono">{{ vecteur.entete }}</td></tr>
+    </tbody>
+  </table>
 </section>
 {% endblock %}

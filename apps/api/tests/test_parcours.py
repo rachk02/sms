@@ -15,6 +15,17 @@ développement est neutralisé. Leurs valeurs sont des données de test.
 
 Ce test ne remplace pas le critère humain de T-110 : un premier envoi réussi
 par une personne qui ne connaît pas le projet, sans poser de question.
+
+Ce que ces tests ne couvrent pas, dit honnêtement :
+- la livraison du webhook par le vrai ordonnanceur et le worker des webhooks :
+  le test appelle `repartir` et `livrer` lui-même ;
+- l'avancée du bac à sable par l'ordonnanceur : le test appelle
+  `essais.avancer` à chaque seconde simulée ;
+- les exemples PHP et cURL de vérification de signature : seuls les exemples
+  Python et JavaScript sont exécutés (contre le vecteur de test) ;
+- parmi les exemples de référence, seul celui de POST /v1/messages est rejoué ;
+  ceux des lectures (journal, solde, expéditeurs) ne le sont pas ;
+- un tunnel réel vers un poste de développement, et le https du point.
 """
 
 import json
@@ -330,14 +341,14 @@ def test_les_autres_issues_annoncees_a_l_etape_six(client, compte_neuf, espaces)
     assert not EvenementSortant.objects.filter(objet_id=ids["9"]).exists()
 
 
-def test_les_constats_sans_code_du_tableau_de_depannage(client, compte_neuf, espaces):
+def test_les_constats_du_tableau_de_depannage(client, compte_neuf, espaces):
     compte, admin = compte_neuf
     cle = _creer_cle_d_essai(client, admin)
     entetes = {"Authorization": f"Bearer {cle}"}
-    # Une adresse qui n'existe pas : 404 en HTML, sans enveloppe erreur.
+    # Une adresse qui n'existe pas sous /v1/ : ROUTE_INCONNUE, dans l'enveloppe.
     absente = client.get("/v1/messagez", headers=entetes)
     assert absente.status_code == 404
-    assert not absente["Content-Type"].startswith("application/json")
+    assert absente.json()["erreur"]["code"] == "ROUTE_INCONNUE"
     # Un compte suspendu : ENVOI_REFUSE, dans l'enveloppe commune, requete_id compris.
     espaces("worker")
     Client.objects.filter(id=compte.id).update(etat=Client.Etat.SUSPENDU)

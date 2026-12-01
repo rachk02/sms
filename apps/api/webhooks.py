@@ -480,6 +480,10 @@ def _prevenir_proprietaire(point) -> None:
         envoyer(destinataire, "Point de réception désactivé", texte)
 
 
+def _d_essai(livraison) -> bool:
+    return (livraison.corps.get("donnees") or {}).get("environnement") == "TEST"
+
+
 def _apres_echec(point) -> None:
     point.echecs_consecutifs += 1
     champs = ["echecs_consecutifs"]
@@ -525,14 +529,18 @@ def livrer(livraison_id) -> Livraison:
         livraison.derniere_erreur = reponse.erreur[:TAILLE_ERREUR]
         livraison.derniere_tentative_le = timezone.now()
         champs = ["tentatives", "dernier_statut_http", "derniere_erreur", "derniere_tentative_le"]
+        # Une livraison d'essai (bac à sable) ne touche pas au compte d'échecs du
+        # point : un tunnel pas encore lancé pendant une première intégration ne
+        # désactive pas le point (choix du 1er décembre 2026, à confirmer).
+        essai = _d_essai(livraison)
         if reponse.reussie:
             livraison.etat = Livraison.Etat.LIVREE
             livraison.livree_le = livraison.derniere_tentative_le
             champs += ["etat", "livree_le"]
-            if point.echecs_consecutifs:
+            if point.echecs_consecutifs and not essai:
                 point.echecs_consecutifs = 0
                 point.save(update_fields=["echecs_consecutifs"])
-        else:
+        elif not essai:
             _apres_echec(point)
         livraison.save(update_fields=champs)
     if not reponse.reussie:

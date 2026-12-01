@@ -613,3 +613,65 @@ def test_la_reactivation_refuse_un_port_hors_liste(compte, production, settings)
         webhooks.reactiver_point(ancien, auteur=admin)
     ancien.refresh_from_db()
     assert not ancien.actif
+
+
+def _evenement_d_essai(client):
+    evenement = _evenement(client)
+    evenement["donnees"]["environnement"] = "TEST"
+    return evenement
+
+
+def test_les_echecs_d_une_livraison_d_essai_ne_comptent_pas(compte, recepteur):
+    """Un tunnel pas encore lancé pendant une première intégration ne désactive
+    pas le point : les livraisons d'essai n'y comptent ni en échec ni en
+    réussite (choix du 1er décembre 2026, à confirmer)."""
+    client, _ = compte
+    point, _ = _point(compte, recepteur.url)
+    seuil = webhooks.ECHECS_AVANT_DESACTIVATION
+    recepteur.statuts = [500] * (seuil + 1)
+    essais = [lv for _ in range(seuil + 1) for lv in _repartir(_evenement_d_essai(client))]
+    for livraison in essais:
+        with pytest.raises(webhooks.LivraisonEchouee):
+            webhooks.livrer(livraison.id)
+    point.refresh_from_db()
+    assert point.actif and point.echecs_consecutifs == 0
+    # Une réussite d'essai ne remet pas à zéro les échecs réels.
+    recepteur.statuts = [500]
+    (reelle,) = _repartir(_evenement(client))
+    with pytest.raises(webhooks.LivraisonEchouee):
+        webhooks.livrer(reelle.id)
+    (essai,) = _repartir(_evenement_d_essai(client))
+    assert webhooks.livrer(essai.id).etat == Livraison.Etat.LIVREE
+    point.refresh_from_db()
+    assert point.echecs_consecutifs == 1
+
+
+def test_une_livraison_qui_echoue_seule_desactive_le_point_a_la_relance_documentee(
+    compte, recepteur
+):
+    """Ce que dit la documentation (documentation.WEBHOOKS) : la première
+    tentative et chaque relance comptent ; une livraison seule atteint le seuil
+    à la relance nommée, et la relance suivante la trouve abandonnée."""
+    from apps.api import documentation
+    from apps.core.files import PALIERS_MS
+
+    client, _ = compte
+    point, _ = _point(compte, recepteur.url)
+    seuil = webhooks.ECHECS_AVANT_DESACTIVATION
+    assert len(PALIERS_MS) >= seuil - 1
+    recepteur.statuts = [500] * seuil
+    (livraison,) = _repartir(_evenement(client))
+    # Tentative initiale, puis une par palier de relance.
+    for tentative in range(seuil):
+        with pytest.raises(webhooks.LivraisonEchouee):
+            webhooks.livrer(livraison.id)
+        point.refresh_from_db()
+        assert point.actif == (tentative < seuil - 1)
+    relance_du_seuil = documentation.RELANCES[seuil - 2]
+    assert relance_du_seuil == documentation._duree(PALIERS_MS[seuil - 2])
+    assert f"atteint ce seuil à sa relance de {relance_du_seuil}" in documentation.WEBHOOKS
+    assert f"au {seuil}e échec de suite" in documentation.WEBHOOKS
+    assert ", ".join(documentation.RELANCES[:-1]) in documentation.WEBHOOKS
+    # La relance suivante trouve le point désactivé : abandonnée sans tentative.
+    assert webhooks.livrer(livraison.id).etat == Livraison.Etat.REBUT
+    assert len(recepteur.recus) == seuil
