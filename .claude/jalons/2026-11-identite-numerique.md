@@ -21,6 +21,7 @@
 - [2026-11-30 10:15:52] Planche de quatre palettes produite à la demande de l'utilisateur après sa question sur le choix de la couleur (`kit/presentation/palettes.png`).
 - [2026-11-30 10:20:14] Planche de palettes refaite en mode clair (fond blanc) et mode sombre (noir profond), avec ton éclairci du principal sur noir (`kit/presentation/palettes.png`). Le kit en cours reste en vert et or sur papier, à recaler selon le choix.
 - [2026-11-30 10:27:16] Kit régénéré en violet et corail (32 SVG, 13 PNG, icônes web, jetons CSS clair et sombre, guide version 2.0). Le vert et or des lignes précédentes est remplacé.
+- [2026-12-01 21:53:34] Transfert de savoir de la session Kadenz reçu, résumé dans `docs_of_interest/identite/transfert-kadenz-2026-12-01.md` (hors git) ; plan local proposé à l'utilisateur (journal).
 
 ## Reste à faire et risques
 
