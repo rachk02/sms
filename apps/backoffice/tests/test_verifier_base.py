@@ -2,12 +2,18 @@
 
 La base des tests a TRUNCATE pour ses rôles, qui la remettent à zéro entre
 deux tests : le contrôle doit le voir. Retiré, puis rendu, le contrôle passe.
+
+verifier_base, toujours : le rôle applicatif n'a que INSERT sur les courriels
+et rien sur les clés traitées.
 """
 
 import pytest
 from django.db import connections
 
-from apps.backoffice.management.commands.verifier_base import fautes_de_production
+from apps.backoffice.management.commands.verifier_base import (
+    fautes_de_droits,
+    fautes_de_production,
+)
 
 pytestmark = pytest.mark.django_db(
     transaction=True, databases=["default", "worker", "proprietaire"]
@@ -42,3 +48,16 @@ def test_sans_truncate_hors_le_proprietaire_le_controle_passe():
             # Rendu, sans quoi la remise à zéro des tests suivants échouerait.
             for table, role in accords:
                 curseur.execute(f'GRANT TRUNCATE ON "{table}" TO "{role}"')
+
+
+def test_le_role_applicatif_n_a_que_l_insertion_sur_les_courriels():
+    assert fautes_de_droits() == []
+    role = connections["default"].settings_dict["USER"]
+    with connections["proprietaire"].cursor() as curseur:
+        curseur.execute(f'GRANT SELECT ON core_courriel TO "{role}"')
+        try:
+            assert fautes_de_droits() == [
+                f"core_courriel : SELECT accordé à {role}, soumis au cloisonnement"
+            ]
+        finally:
+            curseur.execute(f'REVOKE SELECT ON core_courriel FROM "{role}"')

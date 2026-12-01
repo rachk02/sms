@@ -17,7 +17,7 @@ from smtplib import SMTPDataError, SMTPRecipientsRefused, SMTPServerDisconnected
 import aio_pika
 import pytest
 from django.core import mail
-from django.db import transaction
+from django.db import ProgrammingError, transaction
 from django.utils import timezone
 
 from apps.core import bus, courriels
@@ -62,11 +62,20 @@ def test_seul_l_identifiant_passe_par_la_boite_d_envoi():
     assert mail.outbox == []  # rien ne part avant le worker
 
 
-def test_le_role_applicatif_ecrit_sans_pouvoir_relire():
+def test_le_role_applicatif_ecrit_sans_pouvoir_relire_ni_modifier():
     courriel_id = courriels.envoyer("awa@exemple.bf", "Invitation", CORPS)
-    assert not Courriel.objects.using("default").filter(id=courriel_id).exists()
-    assert Courriel.objects.using("default").count() == 0
-    assert _courriel(courriel_id).etat == Courriel.Etat.EN_ATTENTE
+    # Ni lecture, ni modification, ni suppression : un refus de droit, pas
+    # seulement zéro ligne (core 0048, en plus de la politique de 0047).
+    for operation in (
+        lambda courriels_vus: courriels_vus.filter(id=courriel_id).exists(),
+        lambda courriels_vus: courriels_vus.filter(id=courriel_id).update(texte=""),
+        lambda courriels_vus: courriels_vus.filter(id=courriel_id).delete(),
+    ):
+        with pytest.raises(ProgrammingError, match="permission denied"):
+            with transaction.atomic(using="default"):
+                operation(Courriel.objects.using("default"))
+    courriel = _courriel(courriel_id)
+    assert courriel.etat == Courriel.Etat.EN_ATTENTE and courriel.texte == CORPS
 
 
 def test_une_action_annulee_n_enregistre_ni_courriel_ni_evenement():
