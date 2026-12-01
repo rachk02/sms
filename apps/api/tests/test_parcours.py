@@ -8,9 +8,10 @@ Le test n'écrit pas lui-même ce que le guide annonce : il exécute les exemple
 cURL publiés (méthode, adresse, en-têtes, corps) contre les vues réelles, avec
 une vraie clé d'essai créée à l'écran du compte, et compare les réponses à
 celles que la page affiche. Le compte est neuf, comme celui d'un intégrateur :
-son administrateur, aucun crédit, aucun expéditeur approuvé. Le tarif et la
-table des préfixes sont posés comme la plateforme les pose, pas par
-l'intégrateur.
+son administrateur, aucun crédit, aucun expéditeur approuvé. La grille
+publique et la table des préfixes sont posées comme la plateforme les pose,
+par ses services, pas par l'intégrateur ; le prix provisoire du poste de
+développement est neutralisé. Leurs valeurs sont des données de test.
 
 Ce test ne remplace pas le critère humain de T-110 : un premier envoi réussi
 par une personne qui ne connaît pas le projet, sans poser de question.
@@ -34,27 +35,38 @@ from apps.core.models import EvenementSortant
 from apps.credits import services as credits
 from apps.expediteurs.models import Expediteur
 from apps.journal.services import WEBHOOK_SORTS
-from apps.telecom.models import Prefixe
+from apps.telecom import prefixes
 
-pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker"])
+pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker", "backoffice"])
 
 BASE = "http://testserver"
 ETAPES = {etape.titre[0]: etape for etape in documentation.PARCOURS}
+
+# Données de test, pas le plan de numérotation ni la grille réelle : elles
+# donnent au numéro du guide un réseau et un prix, comme le fichier de l'ARCEP
+# et la grille publique publiée le feront sur la plateforme.
+PREFIXES_DE_TEST = "# Données de test\nprefixe,operateur\n70,ORANGE\n"
+PRIX_DE_TEST = 20
 
 
 @pytest.fixture
 def compte_neuf(espaces, settings):
     """Un compte tel que le back-office l'enregistre : actif, son premier
     utilisateur administrateur, rien d'autre."""
-    # Côté plateforme : un tarif en vigueur et la table des préfixes.
-    settings.SMS_PRIX_SEGMENT_PROVISOIRE = 20
+    # Côté plateforme : la table des préfixes et une grille publique en vigueur,
+    # posées par leurs services. Aucun prix de secours.
+    settings.SMS_PRIX_SEGMENT_PROVISOIRE = None
     settings.SMS_NUMERO_COURT = "36000"
     # Le récepteur de test écoute sur 127.0.0.1, en http.
     settings.WEBHOOKS_ADRESSES_PRIVEES = True
+    prefixes.charger(PREFIXES_DE_TEST, pays="BF")
     espaces("worker")
-    Prefixe.objects.bulk_create(
-        [Prefixe(pays="BF", prefixe="70", operateur="ORANGE")], ignore_conflicts=True
+    agent = creer_utilisateur(
+        courriel="tarifs@el-immeka.test", mot_de_passe="x-1234-abcd", nom="T", is_superuser=True
     )
+    version = credits.creer_version(credits.creer_grille("Grille publique", auteur=agent))
+    credits.fixer_palier(version, pays="BF", operateur="ORANGE", prix_unitaire=PRIX_DE_TEST)
+    credits.publier_version(version, auteur=agent)
     client = creer_client(raison_sociale="Intégrateur Neuf SARL", forme=Client.Forme.SOCIETE)
     admin = creer_utilisateur(
         courriel="dev@integrateur.bf",
@@ -68,8 +80,7 @@ def compte_neuf(espaces, settings):
     assert not Expediteur.objects.filter(client=client).exists()
     espaces("client")
     yield client, admin
-    espaces("worker")
-    Prefixe.objects.filter(pays="BF").delete()
+    prefixes.charger("", pays="BF")
 
 
 @pytest.fixture
@@ -123,6 +134,26 @@ def _sauf(objet: dict, *cles) -> dict:
     return {cle: valeur for cle, valeur in objet.items() if cle not in cles}
 
 
+def _declarer_point(client, admin, url: str) -> str:
+    """Étape 2, à l'écran, comme le guide la décrit : l'adresse, les événements
+    cochés par défaut. Rend le secret affiché."""
+    etape = ETAPES["2"]
+    assert reverse("webhooks") == documentation.ECRAN_WEBHOOKS
+    assert documentation.ECRAN_WEBHOOKS in etape.texte
+    assert "tous le sont par défaut" in etape.texte
+    client.force_login(admin)
+    page = client.get(documentation.ECRAN_WEBHOOKS).content.decode()
+    motif = r'<input type="checkbox" name="evenements" value="([\w.]+)"( checked)?'
+    cases = re.findall(motif, page)
+    assert cases and all(cochee for _, cochee in cases)
+    evenements = [valeur for valeur, _ in cases]
+    assert PointReception.Evenement.LIVRE in evenements
+    reponse = client.post(documentation.ECRAN_WEBHOOKS, {"url": url, "evenements": evenements})
+    secret = re.search(r"whsec_[A-Za-z0-9_-]+", reponse.content.decode())[0]
+    client.logout()
+    return secret
+
+
 def _creer_cle_d_essai(client, admin) -> str:
     """Étape 1, à l'écran, comme le guide la décrit."""
     etape = ETAPES["1"]
@@ -169,16 +200,12 @@ def test_le_premier_envoi_en_bac_a_sable_se_deroule_comme_le_guide_le_dit(
     compte, admin = compte_neuf
     cle = _creer_cle_d_essai(client, admin)
 
-    # Étape 4, préparée d'avance : un point de réception pour les messages livrés.
-    espaces("worker")
-    point, secret = webhooks.creer_point(
-        client=compte, url=recepteur.url, evenements=[PointReception.Evenement.LIVRE], auteur=admin
-    )
+    # Étape 2 : le point de réception, déclaré à l'écran avant l'envoi.
+    secret = _declarer_point(client, admin, recepteur.url)
     recepteur.secret = secret
-    espaces("client")
 
-    # Étape 2 : l'envoi publié, puis son rejeu avec la même Idempotency-Key.
-    envoi = ETAPES["2"].fiche
+    # Étape 3 : l'envoi publié, puis son rejeu avec la même Idempotency-Key.
+    envoi = ETAPES["3"].fiche
     reponse = _executer(client, envoi, cle)
     assert reponse.status_code == envoi.statut, reponse.content
     corps = reponse.json()
@@ -193,13 +220,13 @@ def test_le_premier_envoi_en_bac_a_sable_se_deroule_comme_le_guide_le_dit(
     assert credits.solde(compte.id).disponible == 0  # rien n'est consommé
     espaces("client")
 
-    # Étape 3 : l'état, après l'attente annoncée.
+    # Étape 4 : l'état, après l'attente annoncée.
     _tourner(
         espaces,
         datetime.fromisoformat(message["recu_le"]),
         documentation.ATTENTE_PARCOURS_S,
     )
-    statut = ETAPES["3"].fiche
+    statut = ETAPES["4"].fiche
     lecture = _executer(client, statut, cle, **{documentation.MESSAGE_EXEMPLE: message["id"]})
     assert lecture.status_code == statut.statut
     fiche = lecture.json()
@@ -208,9 +235,9 @@ def test_le_premier_envoi_en_bac_a_sable_se_deroule_comme_le_guide_le_dit(
     assert [e["etat"] for e in fiche["historique"]] == [
         e["etat"] for e in statut.reponse["historique"]
     ]
-    assert f"{documentation.ATTENTE_PARCOURS_S} secondes" in ETAPES["3"].texte
+    assert f"{documentation.ATTENTE_PARCOURS_S} secondes" in ETAPES["4"].texte
 
-    # Étape 4 : l'issue part en webhook, signée, marquée TEST.
+    # Étape 5 : l'issue part en webhook, signée, marquée TEST.
     espaces("worker")
     (evenement,) = EvenementSortant.objects.filter(
         nom=PointReception.Evenement.LIVRE, objet_id=message["id"]
@@ -224,7 +251,7 @@ def test_le_premier_envoi_en_bac_a_sable_se_deroule_comme_le_guide_le_dit(
     publiee = {}
     exec(documentation.VERIFICATION_SIGNATURE["Python"], publiee)
     assert publiee["signature_valide"](secret, recu, entetes["Signature"])
-    attendu = ETAPES["4"].exemple
+    attendu = ETAPES["5"].exemple
     corps_webhook = json.loads(recu)
     _memes_champs(corps_webhook, attendu)
     assert corps_webhook["type"] == attendu["type"]
@@ -238,13 +265,13 @@ def test_le_premier_envoi_en_bac_a_sable_se_deroule_comme_le_guide_le_dit(
     )
 
 
-def test_les_autres_issues_annoncees_a_l_etape_cinq(client, compte_neuf, espaces):
+def test_les_autres_issues_annoncees_a_l_etape_six(client, compte_neuf, espaces):
     compte, admin = compte_neuf
     cle = _creer_cle_d_essai(client, admin)
-    texte = ETAPES["5"].texte
+    texte = ETAPES["6"].texte
     attendues = {"7": "NON_LIVRE", "8": "EXPIRE", "9": "SANS_ACCUSE"}
     assert "7 (non livré), 8 (expiré) ou 9 (sans accusé" in texte
-    envoi = ETAPES["2"].fiche
+    envoi = ETAPES["3"].fiche
     assert _executer(client, envoi, cle).status_code == envoi.statut
     # Le guide prévient : la même Idempotency-Key avec un autre corps est refusée.
     autre_numero = {documentation.NUMERO_PARCOURS: documentation.NUMERO_PARCOURS[:-1] + "7"}
@@ -262,7 +289,7 @@ def test_les_autres_issues_annoncees_a_l_etape_cinq(client, compte_neuf, espaces
             cle,
             **{
                 documentation.NUMERO_PARCOURS: numero,
-                documentation.IDEMPOTENCE_EXEMPLE: f"essai-{chiffre}",
+                envoi.idempotence: f"essai-{chiffre}",
             },
         )
         assert reponse.status_code == envoi.statut, reponse.content
@@ -292,7 +319,50 @@ def test_les_constats_sans_code_du_tableau_de_depannage(client, compte_neuf, esp
     espaces("worker")
     Client.objects.filter(id=compte.id).update(etat=Client.Etat.SUSPENDU)
     espaces("client")
-    refus = _executer(client, ETAPES["2"].fiche, cle)
+    refus = _executer(client, ETAPES["3"].fiche, cle)
     assert refus.status_code == documentation.ERREURS["ENVOI_REFUSE"][0]
     assert refus.json()["erreur"].keys() == {"code", "message", "requete_id"}
     assert refus.json()["erreur"]["code"] == "ENVOI_REFUSE"
+
+
+def test_sans_le_role_d_administrateur_les_cles_et_les_webhooks_sont_fermes(
+    client, compte_neuf, espaces
+):
+    """Étape 0 : seul un administrateur du compte fait les étapes 1 et 2."""
+    compte, _ = compte_neuf
+    espaces("worker")
+    membre = creer_utilisateur(
+        courriel="membre@integrateur.bf",
+        mot_de_passe="une-autre-phrase-solide",
+        nom="Membre",
+        client=compte,
+        role=Utilisateur.Role.UTILISATEUR,
+        courriel_verifie_le=timezone.now(),
+    )
+    espaces("client")
+    assert "étapes 1 et 2" in ETAPES["0"].texte
+    client.force_login(membre)
+    for ecran in (documentation.ECRAN_CLES, documentation.ECRAN_WEBHOOKS):
+        assert client.get(ecran).status_code == 403, ecran
+        assert client.post(ecran, {"nom": "x", "url": "https://exemple.bf/x"}).status_code == 403
+    espaces("worker")
+    assert not CleApi.objects.filter(client=compte).exists()
+    assert not PointReception.objects.filter(client=compte).exists()
+
+
+def test_l_exemple_de_reference_de_l_envoi_rend_ce_que_la_page_montre(client, compte_neuf):
+    """L'exemple de POST /v1/messages, copié tel quel sur un compte neuf avec
+    une clé d'essai, rend la réponse que la page affiche : un message accepté,
+    un refusé."""
+    _, admin = compte_neuf
+    cle = _creer_cle_d_essai(client, admin)
+    (fiche,) = [f for f in documentation.FICHES if f.nom == "api-messages" and f.methode == "POST"]
+    reponse = _executer(client, fiche, cle)
+    assert reponse.status_code == fiche.statut, reponse.content
+    corps = reponse.json()
+    _memes_champs(corps, fiche.reponse)
+    assert _sauf(corps, "messages") == _sauf(fiche.reponse, "messages")
+    accepte, refuse = corps["messages"]
+    annonce_accepte, annonce_refuse = fiche.reponse["messages"]
+    assert _sauf(accepte, "id", "recu_le") == _sauf(annonce_accepte, "id", "recu_le")
+    assert refuse == annonce_refuse

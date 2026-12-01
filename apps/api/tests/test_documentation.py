@@ -102,8 +102,11 @@ def test_chaque_route_porte_un_exemple_complet_dans_les_quatre_langages():
             assert adresse in code, (fiche.nom, langage)
             assert documentation.CLE_EXEMPLE in code, (fiche.nom, langage)
             assert fiche.methode in code.upper(), (fiche.nom, langage)
-            if fiche.corps:
-                assert documentation.IDEMPOTENCE_EXEMPLE in code, (fiche.nom, langage)
+            if fiche.methode == "POST":
+                assert f"Idempotency-Key: {fiche.idempotence}" in code.replace('"', ""), (
+                    fiche.nom,
+                    langage,
+                )
         assert fiche.reponse, fiche.nom
 
 
@@ -182,3 +185,43 @@ def test_les_cas_de_production_seulement_ne_viennent_pas_du_bac_a_sable():
     )
     # Le bac à sable ne touche pas au solde : il ne peut pas le trouver occupé.
     assert "SoldeOccupe" not in inspect.getsource(essais)
+
+
+def _fiches_publiees():
+    return [*documentation.FICHES, *(e.fiche for e in documentation.PARCOURS if e.fiche)]
+
+
+def test_chaque_exemple_publie_porte_sa_propre_cle_d_idempotence():
+    """Copier deux exemples de la page tels quels ne doit jamais rendre 422
+    IDEMPOTENCE_REUTILISEE : une clé d'idempotence ne sert qu'à un seul corps."""
+    corps_par_cle = {}
+    for fiche in _fiches_publiees():
+        if fiche.methode != "POST":
+            continue
+        assert fiche.idempotence, fiche.resume
+        corps = json.dumps(fiche.corps, sort_keys=True)
+        assert corps_par_cle.setdefault(fiche.idempotence, corps) == corps, fiche.idempotence
+
+
+def test_l_etape_zero_dit_qui_ouvre_le_compte_et_qui_cree_les_cles():
+    """Pas d'inscription en ligne : un compte ne se crée que par le back-office.
+    Les clés et les webhooks sont réservés à l'administrateur du compte."""
+    from apps.comptes.models import Utilisateur
+    from apps.comptes.permissions import PERMISSIONS
+
+    texte = documentation.PARCOURS[0].texte
+    assert documentation.PARCOURS[0].titre.startswith("0. ")
+    assert "pas d'inscription en ligne" in texte and "ouvert par EL-IMMEKA" in texte
+    for permission in ("cles.gerer", "webhooks.gerer"):
+        assert PERMISSIONS[permission] == {Utilisateur.Role.ADMIN}, permission
+    assert documentation.ADMINISTRATEUR in texte
+    # Hors des tests, seul le back-office (et ses commandes) crée un compte.
+    definition = RACINE / "apps" / "comptes" / "services.py"
+    appelants = {
+        chemin.relative_to(RACINE).parts[1]
+        for chemin in (RACINE / "apps").rglob("*.py")
+        if "tests" not in chemin.parts
+        and chemin != definition
+        and "creer_client(" in chemin.read_text(encoding="utf-8")
+    }
+    assert appelants == {"backoffice"}

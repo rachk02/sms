@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from django.urls import URLPattern
 
 from apps.campagnes.services import LOT_MAXIMUM, SEGMENTS_MAXIMUM
-from apps.comptes.models import CleApi
+from apps.comptes.models import CleApi, Utilisateur
 
 from .auth import VERSION
 from .essais import DELAI_ACCUSE
@@ -33,7 +33,6 @@ from .webhooks import TOLERANCE_S
 TITRE = "API EL-IMMEKA SMS"
 CLE_EXEMPLE = "sk_test_0a1b2c3d4e_VotreSecretIci"
 MESSAGE_EXEMPLE = "019a5f3e-7c2b-7d41-9a8e-3f2b1c0d4e5a"
-IDEMPOTENCE_EXEMPLE = "commande-42"
 
 # Texte repris tel quel de docs/api/politique-de-version.md (T-105) ; un test
 # vérifie qu'il n'en diverge pas.
@@ -151,6 +150,10 @@ class Fiche:
     erreurs: tuple[str, ...] = ()
     chemin_exemple: dict = field(default_factory=dict)
     requete_exemple: str = ""
+    # Idempotency-Key des exemples d'un POST : une par fiche, jamais la même
+    # pour deux corps publiés, sinon l'exemple copié tel quel serait refusé
+    # (422 IDEMPOTENCE_REUTILISEE). Un test y veille.
+    idempotence: str = ""
 
 
 ENVOI_REPONSE = {
@@ -163,14 +166,17 @@ ENVOI_REPONSE = {
             "etat": "RECU",
             "numero": "+22670000001",
             "reseau": "ORANGE",
-            "expediteur": "BOUTIQUE",
+            "expediteur": "36000",
             "segments": 1,
             "cout": 20,
             "recu_le": "2026-11-08T09:15:02.481+00:00",
         },
         {
             "rang": 1,
-            "erreur": {"code": "NUMERO_INVALIDE", "message": "Numéro invalide : trop court."},
+            "erreur": {
+                "code": "NUMERO_INVALIDE",
+                "message": "Numéro invalide : caractères non numériques.",
+            },
         },
     ],
 }
@@ -207,15 +213,12 @@ FICHES = (
         ),
         corps={
             "messages": [
-                {
-                    "numero": "70000001",
-                    "texte": "Votre commande est prête.",
-                    "expediteur": "BOUTIQUE",
-                },
+                {"numero": "70000001", "texte": "Votre commande est prête."},
                 {"numero": "abc", "texte": "Votre commande est prête."},
             ]
         },
         reponse=ENVOI_REPONSE,
+        idempotence="commande-42",
         erreurs=(
             "CORPS_INVALIDE",
             "LOT_TROP_GRAND",
@@ -343,7 +346,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
     idempotence = fiche.methode == "POST"
     curl = [f"curl -X {fiche.methode} '{url}'", f"  -H 'Authorization: Bearer {CLE_EXEMPLE}'"]
     if idempotence:
-        curl.append(f"  -H 'Idempotency-Key: {IDEMPOTENCE_EXEMPLE}'")
+        curl.append(f"  -H 'Idempotency-Key: {fiche.idempotence}'")
     if corps:
         en_ligne = json.dumps(fiche.corps, ensure_ascii=False)
         curl += ["  -H 'Content-Type: application/json'", f"  -d '{en_ligne}'"]
@@ -353,7 +356,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
         f"reponse = requests.{fiche.methode.lower()}(",
         f'    "{url}",',
         f'    headers={{"Authorization": "Bearer {CLE_EXEMPLE}"'
-        + (f', "Idempotency-Key": "{IDEMPOTENCE_EXEMPLE}"' if idempotence else "")
+        + (f', "Idempotency-Key": "{fiche.idempotence}"' if idempotence else "")
         + "},",
     ]
     if corps:
@@ -361,7 +364,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
     python += ["    timeout=30,", ")", "print(reponse.status_code, reponse.json())"]
     entetes_js = [f'"Authorization": "Bearer {CLE_EXEMPLE}"']
     if idempotence:
-        entetes_js.append(f'"Idempotency-Key": "{IDEMPOTENCE_EXEMPLE}"')
+        entetes_js.append(f'"Idempotency-Key": "{fiche.idempotence}"')
     if corps:
         entetes_js.append('"Content-Type": "application/json"')
     javascript = [
@@ -374,7 +377,7 @@ def exemples(fiche: Fiche, base: str) -> dict[str, str]:
     javascript += ["});", "console.log(reponse.status, await reponse.json());"]
     entetes_php = [f"'Authorization: Bearer {CLE_EXEMPLE}'"]
     if idempotence:
-        entetes_php.append(f"'Idempotency-Key: {IDEMPOTENCE_EXEMPLE}'")
+        entetes_php.append(f"'Idempotency-Key: {fiche.idempotence}'")
     if corps:
         entetes_php.append("'Content-Type: application/json'")
     php = [
@@ -426,7 +429,11 @@ def _php(valeur) -> str:
 # passer.
 
 ECRAN_CLES = "/compte/cles-api"
-NUMERO_PARCOURS = "70000001"  # finit par 1 : accusé simulé « livré »
+ECRAN_WEBHOOKS = "/compte/webhooks"
+# Finit par 1 : accusé simulé « livré ». Le réseau affiché (ORANGE) n'est
+# qu'un exemple : le réseau d'un préfixe vient du fichier de l'ARCEP chargé par
+# l'exploitation (`charger_prefixes`), jamais du code.
+NUMERO_PARCOURS = "70000001"
 # Accusé quatre secondes après la réception, constaté au tour suivant de
 # l'ordonnanceur, qui tourne chaque seconde.
 ATTENTE_PARCOURS_S = int(DELAI_ACCUSE.total_seconds()) + 1
@@ -449,6 +456,7 @@ ENVOI_PARCOURS = Fiche(
     description="",
     statut=202,
     corps={"numero": NUMERO_PARCOURS, "texte": "Bonjour depuis le bac à sable."},
+    idempotence="premier-envoi-1",
     reponse={
         "acceptes": 1,
         "rejetes": 0,
@@ -513,20 +521,38 @@ WEBHOOK_PARCOURS = {
     },
 }
 
+ADMINISTRATEUR = Utilisateur.Role.ADMIN.label.lower()
+
 PARCOURS = (
     Etape(
-        "1. Obtenir une clé d'essai",
-        "Un administrateur du compte ouvre son espace, rubrique Clés d'API "
-        f"({ECRAN_CLES}), donne un nom à la clé et garde l'environnement "
-        f"« {CleApi.Environnement.TEST.label} », proposé par défaut (une clé « "
-        f"{CleApi.Environnement.LIVE.label} » envoie de vrais messages). Il copie la "
-        "clé sk_test_... affichée : elle ne sera plus jamais "
-        "montrée. Rien d'autre à préparer : une clé ouvre toutes les routes de son "
-        "compte, sans droit à régler, et le bac à sable ne demande ni crédit ni "
-        "expéditeur approuvé.",
+        "0. Avant de commencer",
+        "Il n'y a pas d'inscription en ligne : le compte est ouvert par EL-IMMEKA, qui "
+        f"en enregistre le premier utilisateur, {ADMINISTRATEUR}. Les clés d'API et "
+        f"les points de réception des webhooks se gèrent par un {ADMINISTRATEUR}, et "
+        "par lui seul : sans ce rôle, demandez à un administrateur du compte de faire "
+        "les étapes 1 et 2 pour vous, ou de vous donner son rôle.",
     ),
     Etape(
-        "2. Envoyer un message",
+        "1. Obtenir une clé d'essai",
+        f"Dans l'espace du compte, rubrique Clés d'API ({ECRAN_CLES}), donnez un nom à "
+        f"la clé et gardez l'environnement « {CleApi.Environnement.TEST.label} », "
+        f"proposé par défaut (une clé « {CleApi.Environnement.LIVE.label} » envoie de "
+        "vrais messages). Copiez la clé sk_test_... affichée : elle ne sera plus jamais "
+        "montrée. Une clé ouvre toutes les routes de son compte, sans droit à régler, "
+        "et le bac à sable ne demande ni crédit ni expéditeur approuvé.",
+    ),
+    Etape(
+        "2. Déclarer un point de réception (facultatif)",
+        "Pour recevoir l'issue du message sans la demander, déclarez avant l'envoi, "
+        f"rubrique Webhooks ({ECRAN_WEBHOOKS}), l'adresse qui la recevra, l'événement "
+        f"{PointReception.Evenement.LIVRE.value} coché (tous le sont par défaut). Copiez "
+        "le secret de signature whsec_... affiché : il ne sera plus jamais montré. Le "
+        "point doit être une adresse https publique : depuis un poste de développement, "
+        "passez par un tunnel vers votre machine. Sans point de réception, passez à "
+        "l'étape 3 : l'étape 4 suffit pour connaître l'issue.",
+    ),
+    Etape(
+        "3. Envoyer un message",
         "Un POST /v1/messages avec la clé, un en-tête Idempotency-Key et le message. "
         "Sans champ expediteur, le message part du numéro court de la plateforme, "
         "toujours autorisé. Le numéro finit par 1 : son accusé simulé sera « livré ». "
@@ -537,24 +563,22 @@ PARCOURS = (
         fiche=ENVOI_PARCOURS,
     ),
     Etape(
-        "3. Lire son état",
+        "4. Lire son état",
         f"Environ {ATTENTE_PARCOURS_S} secondes plus tard, GET /v1/messages/{{id}} "
         "rend l'état LIVRE et son historique daté : RECU, SOUMIS, LIVRE. Avant, "
         "l'état est RECU ou SOUMIS : relisez jusqu'à un état final.",
         fiche=STATUT_PARCOURS,
     ),
     Etape(
-        "4. Recevoir le webhook (facultatif)",
-        "Si un point de réception est déclaré pour l'événement "
-        f"{PointReception.Evenement.LIVRE.value} (rubrique Webhooks de l'espace du "
-        "compte, voir plus bas), il reçoit l'issue du message en POST, signée comme en "
-        "production, avec environnement TEST dans les données. Le point doit être une "
-        "adresse https publique : depuis un poste de développement, passez par un "
-        "tunnel vers votre machine. Sans point de réception, l'étape 3 suffit.",
+        "5. Recevoir le webhook (facultatif)",
+        "Si vous avez déclaré un point de réception à l'étape 2, il reçoit l'issue du "
+        "message en POST, signée comme en production, avec environnement TEST dans les "
+        "données. Vérifiez la signature avec le secret de l'étape 2 (voir Vérifier la "
+        "signature, plus bas).",
         exemple=WEBHOOK_PARCOURS,
     ),
     Etape(
-        "5. Essayer les autres issues, puis passer en production",
+        "6. Essayer les autres issues, puis passer en production",
         "Recommencez avec un numéro qui finit par 7 (non livré), 8 (expiré) ou 9 (sans "
         "accusé, constaté après vingt secondes, sans webhook), et une nouvelle "
         "Idempotency-Key pour chaque envoi : la même clé avec un autre corps est "

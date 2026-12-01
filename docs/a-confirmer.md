@@ -200,7 +200,7 @@ de crédits. Les défauts certains sont corrigés avec leur test (voir
   transactionnel. La production pose ses propres droits. Ajouté :
   `verifier_base --production` refuse tout TRUNCATE accordé à un autre rôle
   que le propriétaire et signale le registre et l'audit. À lancer au
-  déploiement (liste d'avant déploiement).
+  déploiement (`docs/exploitation/avant-deploiement.md`).
 - **Rejeu du rebut juste après un essai à blanc** (C6, limite connue) :
   `rejouer_rebut` lit le nombre de messages prêts au rebut. Un essai à blanc
   rend les messages lus par un rejet que le courtier ne confirme pas : un
@@ -934,3 +934,18 @@ les points tranchés autrement ci-dessous.
   bac à sable réussi, sans question, par une personne qui ne connaît pas le
   projet. Le test de bout en bout ne le remplace pas ; une relecture ligne par
   ligne de la page par la session MoMoServer est proposée.
+- **Adresse de contact des intégrateurs** (à fournir par l'utilisateur) :
+  l'étape 0 du guide dit que le compte est ouvert par EL-IMMEKA, sans
+  inscription en ligne, mais ne donne aucune adresse à qui écrire pour
+  l'obtenir. Aucune n'est inventée ; à ajouter au guide quand elle sera
+  fournie.
+- **Grille publique avant d'ouvrir l'API** : sans grille publique en vigueur,
+  le premier envoi du guide est refusé (TARIF_ABSENT), bac à sable compris.
+  Inscrit à `docs/exploitation/avant-deploiement.md`. Le test du parcours
+  publie sa grille par les services, avec un prix de test, et neutralise le
+  prix provisoire du poste de développement.
+- **Pas de table des préfixes sur le poste de développement** : aucun préfixe
+  n'est dans le dépôt ; tant que l'exploitation n'a pas fourni le fichier de
+  l'ARCEP (`charger_prefixes`), l'environnement local ne sait attribuer aucun
+  numéro à un réseau et refuse tout envoi (RESEAU_INCONNU). Le test du
+  parcours charge une ligne de test (70, ORANGE), signalée comme telle.
