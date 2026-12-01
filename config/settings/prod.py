@@ -66,3 +66,12 @@ if MAILERS["default"]["BACKEND"] in MOTEURS_DE_DEVELOPPEMENT:
 PORTAIL_URL = env("PORTAIL_URL").rstrip("/")
 if not PORTAIL_URL.startswith("https://"):
     raise ImproperlyConfigured("PORTAIL_URL doit être une adresse en https en production.")
+
+# Les mentions de facturation du poste de développement sont marquées FICTIF
+# (.env.example) : elles ne passent jamais sur une facture réelle. Vides, aucune
+# facture n'est émise, ce qui reste permis.
+if any("FICTIF" in valeur.upper() for valeur in FACTURATION_EMETTEUR.values()):
+    raise ImproperlyConfigured(
+        "Une mention FACTURATION_* est une valeur fictive de développement :"
+        " interdite en production."
+    )

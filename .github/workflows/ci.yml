@@ -61,9 +61,12 @@ jobs:
           cp .env.example .env
           docker run --rm --env-file .env -e DJANGO_SETTINGS_MODULE=config.settings.recette \
             sms:ci python manage.py check
-          # prod.py refuse le moteur de courriel de la console et une adresse
-          # hors https : on lui donne ce qu'une production doit fournir.
+          # prod.py refuse le moteur de courriel de la console, une adresse
+          # hors https et les mentions de facturation fictives : on lui donne
+          # ce qu'une production doit fournir, mentions vides (aucune facture).
           docker run --rm --env-file .env \
             -e SMS_MOTEUR_COURRIEL=django.core.mail.backends.smtp.EmailBackend \
             -e PORTAIL_URL=https://sms.exemple.invalid \
+            -e FACTURATION_RCCM= -e FACTURATION_IFU= \
+            -e FACTURATION_REGIME_FISCAL= -e FACTURATION_ADRESSE= \
             sms:ci gunicorn --check-config config.wsgi:application
