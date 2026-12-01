@@ -22,7 +22,9 @@ reste relevée jusqu'à ce que ses accusés soient tous partis. À l'arrêt, un
 dernier relevé part après les messages en cours ; les accusés pas encore dus
 sont perdus avec la mémoire du processus, et leur nombre est journalisé : leurs
 messages restent SOUMIS jusqu'au constat sans accusé. Acceptable pour une
-liaison simulée, jamais servie en production.
+liaison simulée, jamais servie en production. Le relevé partage le fil des
+soumissions et attend derrière le créneau de débit de celle en cours : sous un
+débit bas, les accusés simulés prennent du retard, sans qu'aucun se perde.
 """
 
 import asyncio
