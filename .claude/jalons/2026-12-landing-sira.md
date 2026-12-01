@@ -14,9 +14,12 @@
 ## Travaux
 
 - [2026-12-01 22:59:40] Section 1 (bandeau, en-tête, hero) construite en deux palettes, banc CSP vert à 1440 et 390 px, hauteur égale au modèle ; hors git, pas de commit de code.
+- [2026-12-01 23:14:37] Section 1 validée par l'utilisateur (journal 2026-12-01 23:04:53).
+- [2026-12-01 23:14:37] Sections 2 (cartes de fonctions) et 3 (usages, carte produit) construites, banc CSP vert, hauteurs égales au modèle à 1440 px ; hors git.
+- [2026-12-01 23:14:37] Trois propositions du symbole dans la couleur du logo du modèle (dark forest), hors git ; dossier de dépôt des vidéos créé.
 
 ## Reste à faire et risques
 
 - Réponses de l'utilisateur aux questions E1 à E10 de construction/ECARTS.md.
-- Sections 2 à 11, puis interactions (sira.js) et portage en gabarits Django.
+- Sections 4 à 8 (témoignages, grille, questions, pied de page), puis interactions (sira.js) et portage en gabarits Django.
 - Risque de droits sur une reprise aussi proche d'un site tiers (E9) ; proximité du logo de Pebble avec le symbole Giratoire (E8).
