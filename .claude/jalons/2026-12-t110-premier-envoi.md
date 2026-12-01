@@ -22,8 +22,11 @@
 
 - 2026-12-01 12:35:11 : Étape 0, point de réception avant l'envoi, une Idempotency-Key par exemple, exemple de référence qui rend vraiment 202 ; seconde faute du guide trouvée par le test (message de NUMERO_INVALIDE) ; liste d'avant déploiement ; commit à suivre.
 - 2026-12-01 12:55:59 : PR n° 4 fusionnée sur main en avance rapide (9bf912c), CI 46648205782 verte (1565 passés, 4 ignorés), seconde lecture de MoMoServer sans bloquant.
+- 2026-12-01 16:29:53 : PR n° 5 (suite de relecture : relances et désactivation, essais non comptés, vecteur de signature, exemples robustes, ROUTE_INCONNUE, étape 7 Découverte) fusionnée sur main en avance rapide, commit dcee5c7, CI 46680542150 verte.
 
 ## Reste à faire et risques
+
+- 2026-12-01 16:29:53 : les lignes « PR suivante » ci-dessous sont livrées par la PR n° 5. Restent : l'écran des numéros de test et la correction de l'étape 7, de la ligne de dépannage Découverte et du registre (PR n° 6 de la session responsable) ; les décisions de l'utilisateur (livraisons d'essai non comptées, adresse de contact, environnement par défaut d'une clé, critère humain).
 
 - Relecture ligne par ligne de la page par la session MoMoServer, demandée par la session responsable.
 - Critère humain : un premier envoi par une personne qui ne connaît pas le projet.
