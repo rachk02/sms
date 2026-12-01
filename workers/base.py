@@ -98,6 +98,15 @@ class Worker:
     async def traiter(self, message, canal, file_origine: str) -> None:
         raise NotImplementedError
 
+    def taches_annexes(self) -> list:
+        """Coroutines lancées à côté de la consommation, une fois le worker
+        prêt, et annulées à l'arrêt, après les messages en cours."""
+        return []
+
+    async def avant_fermeture(self) -> None:
+        """Dernier travail à l'arrêt : après les messages en cours et les tâches
+        annexes, avant la fermeture des connexions."""
+
     def _recepteur(self, canal, file_origine):
         async def recevoir(message):
             tache = asyncio.current_task()
@@ -120,6 +129,7 @@ class Worker:
             installer_arret(asyncio.get_running_loop(), self.arret)
         connexion = await bus.connecter()
         battement = None
+        annexes = []
         try:
             canal = await connexion.channel()
             await canal.set_qos(prefetch_count=self.prefetch)
@@ -132,6 +142,7 @@ class Worker:
             journal.info("%s à l'écoute de %s.", self.nom, ", ".join(self.files))
             self.pret.set()
             battement = asyncio.create_task(battre(self))
+            annexes = [asyncio.create_task(tache) for tache in self.taches_annexes()]
 
             await self.arret.wait()
 
@@ -144,7 +155,12 @@ class Worker:
                     journal.warning(
                         "%s sort avec %d message(s) interrompu(s).", self.nom, len(restants)
                     )
+            for annexe in annexes:
+                await arreter_battement(annexe)
+            await self.avant_fermeture()
         finally:
+            for annexe in annexes:
+                await arreter_battement(annexe)
             await arreter_battement(battement)
             await connexion.close()
             await sync_to_async(connections.close_all)()

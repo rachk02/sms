@@ -10,6 +10,7 @@ adaptateur, jamais toucher au code métier.
 import logging
 import random
 import secrets
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -215,7 +216,12 @@ class Simulateur(Passerelle):
     certains SMSC, et produit un accusé après un délai réglable, avec un taux
     d'échec paramétrable. Réglages lus dans `connecteur.parametres` :
     `delai_accuse_s`, `taux_echec`, `graine`, et `libelles` pour remplacer les
-    libellés d'accusé par ceux d'un autre opérateur."""
+    libellés d'accusé par ceux d'un autre opérateur.
+
+    Les accusés attendent en mémoire jusqu'à ce qu'on les relève : le worker
+    d'envoi le fait chaque seconde (`WorkerEnvoi.relever_accuses`), la recette
+    de charge et les tests le font eux-mêmes. Un verrou protège l'attente, lue
+    par le relevé et modifiée par les soumissions."""
 
     correspondance: ClassVar[dict[str, Etat]] = {
         "DELIVRD": Etat.LIVRE,
@@ -241,6 +247,7 @@ class Simulateur(Passerelle):
         self.soumissions: dict[str, Soumission] = {}
         self.segments: dict[str, list[Segment]] = {}
         self.accuses_rendus: dict[str, str] = {}
+        self._verrou = threading.Lock()
 
     def etat(self) -> EtatLiaison:
         # `coupe` dans les réglages simule une liaison tombée côté opérateur.
@@ -250,39 +257,64 @@ class Simulateur(Passerelle):
 
     def soumettre(self, soumission: Soumission) -> str:
         self._exiger_disponible()
-        reference = secrets.token_hex(8)
-        echec = self.aleatoire.random() < self.taux_echec
-        libelle = self.libelle_echec if echec else self.libelle_livre
-        self.en_attente.append(
-            _EnAttente(reference, soumission, libelle, self.horloge() + self.delai)
-        )
-        self.soumissions[reference] = soumission
-        # Ce que le réseau recevrait : les segments et leur en-tête de concaténation.
-        self.segments[reference] = decouper(soumission.texte, self.aleatoire.randrange(256))
-        return reference
+        with self._verrou:
+            reference = secrets.token_hex(8)
+            echec = self.aleatoire.random() < self.taux_echec
+            libelle = self.libelle_echec if echec else self.libelle_livre
+            self.en_attente.append(
+                _EnAttente(reference, soumission, libelle, self.horloge() + self.delai)
+            )
+            self.soumissions[reference] = soumission
+            # Ce que le réseau recevrait : les segments et leur en-tête de concaténation.
+            self.segments[reference] = decouper(soumission.texte, self.aleatoire.randrange(256))
+            return reference
 
     def statut(self, soumission: Soumission, reference_smsc: str | None = None) -> Statut:
-        if reference_smsc is None:
-            reference_smsc = next(
-                (ref for ref, connue in self.soumissions.items() if connue == soumission), None
-            )
-        if reference_smsc not in self.soumissions:
-            return Statut(SortSoumission.INCONNUE)
-        if reference_smsc in self.accuses_rendus:
-            libelle = self.accuses_rendus[reference_smsc]
+        with self._verrou:
+            if reference_smsc is None:
+                reference_smsc = next(
+                    (ref for ref, connue in self.soumissions.items() if connue == soumission), None
+                )
+            if reference_smsc not in self.soumissions:
+                return Statut(SortSoumission.INCONNUE)
+            libelle = self.accuses_rendus.get(reference_smsc)
+        if libelle is not None:
             return Statut(SortSoumission.TERMINEE, reference_smsc, self.traduire(libelle))
         return Statut(SortSoumission.ACCEPTEE, reference_smsc)
 
     def accuses_dus(self, maintenant: datetime | None = None) -> list[Accuse]:
         maintenant = maintenant or self.horloge()
-        dus = [e for e in self.en_attente if e.du_le <= maintenant]
-        self.en_attente = [e for e in self.en_attente if e.du_le > maintenant]
-        for attente in dus:
-            self.accuses_rendus[attente.reference] = attente.libelle
+        with self._verrou:
+            dus = [e for e in self.en_attente if e.du_le <= maintenant]
+            self.en_attente = [e for e in self.en_attente if e.du_le > maintenant]
+            for attente in dus:
+                self.accuses_rendus[attente.reference] = attente.libelle
         return [
             Accuse(self.connecteur.id, e.reference, e.libelle, self.traduire(e.libelle), e.du_le)
             for e in dus
         ]
+
+    def remettre(self, accuses: list[Accuse]) -> None:
+        """Remet en attente des accusés relevés que l'appelant n'a pas pu
+        transmettre : ils seront rendus au relevé suivant, et `statut` ne les dit
+        plus terminés d'ici là."""
+        with self._verrou:
+            for accuse in accuses:
+                reference = accuse.reference_smsc
+                self.accuses_rendus.pop(reference, None)
+                self.en_attente.append(
+                    _EnAttente(
+                        reference,
+                        self.soumissions[reference],
+                        accuse.libelle_operateur,
+                        accuse.horodatage,
+                    )
+                )
+
+    def accuses_en_attente(self) -> int:
+        """Nombre d'accusés pas encore relevés, dus ou à venir."""
+        with self._verrou:
+            return len(self.en_attente)
 
 
 def _adaptateurs() -> dict[str, type[Passerelle]]:

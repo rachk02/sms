@@ -11,8 +11,21 @@ processus, et l'attend juste avant l'appel à la passerelle.
 Chaque message de file porte l'identifiant et la date de réception du message
 au journal. La soumission passe par `journal.services.soumettre`, qui ne soumet
 jamais deux fois : une relivraison par le courtier est sans danger.
+
+Une liaison simulée (poste de développement, recette) garde ses accusés en
+mémoire, dans le processus qui a soumis : elle ne les pousse pas comme Jasmin.
+Le worker les relève chaque seconde et les dépose dans la file des accusés par
+la boîte d'envoi, par le même chemin et avec la même clé d'idempotence que le
+point d'entrée des rappels de Jasmin ; le relais de l'ordonnanceur et le worker
+des accusés font le reste. Une passerelle simulée refaite (connecteur modifié)
+reste relevée jusqu'à ce que ses accusés soient tous partis. À l'arrêt, un
+dernier relevé part après les messages en cours ; les accusés pas encore dus
+sont perdus avec la mémoire du processus, et leur nombre est journalisé : leurs
+messages restent SOUMIS jusqu'au constat sans accusé. Acceptable pour une
+liaison simulée, jamais servie en production.
 """
 
+import asyncio
 import json
 import os
 import time
@@ -20,6 +33,9 @@ import time
 from apps.core.files import FILES
 
 from .base import Worker, journal, lancer
+
+# Période du relevé des accusés des liaisons simulées.
+RELEVE_S = 1.0
 
 
 class WorkerEnvoi(Worker):
@@ -38,6 +54,8 @@ class WorkerEnvoi(Worker):
         self.prefetch = prefetch or int(os.environ.get("SMS_PREFETCH_ENVOI", self.prefetch))
         self.passerelles = {}
         self.versions = {}
+        # Passerelles simulées remplacées dont des accusés restent à relever.
+        self.retirees = []
 
     def _passerelle(self, connecteur):
         from apps.telecom.passerelles import passerelle_pour
@@ -54,7 +72,11 @@ class WorkerEnvoi(Worker):
             or self.versions.get(connecteur.id) != connecteur.modifie_le
             or not passerelle.disponible
         ):
+            ancienne = passerelle
             passerelle = passerelle_pour(connecteur)
+            if ancienne is not None and self._simulee(ancienne):
+                # Ses accusés en attente partiront aux relevés suivants.
+                self.retirees.append(ancienne)
             self.passerelles[connecteur.id] = passerelle
             self.versions[connecteur.id] = connecteur.modifie_le
         return passerelle
@@ -141,6 +163,79 @@ class WorkerEnvoi(Worker):
                 )
             except SansReservation:
                 journal.warning("Message %s envoyé sans réservation de crédit.", message.id)
+
+    @staticmethod
+    def _simulee(passerelle) -> bool:
+        from apps.telecom.passerelles import Simulateur
+
+        return isinstance(passerelle, Simulateur)
+
+    def relever_accuses(self) -> int:
+        """Dépose dans la file des accusés ceux que les liaisons simulées de ce
+        processus ont rendus, et renvoie leur nombre. Les accusés d'une
+        passerelle partent ensemble ou pas du tout : si la boîte d'envoi refuse,
+        ils sont remis en attente pour le relevé suivant. Une liaison Jasmin
+        n'est pas touchée : elle pousse ses accusés par le point d'entrée des
+        rappels."""
+        from django.db import transaction
+
+        from apps.core.evenements import publier
+        from apps.telecom import accuses
+
+        nombre = 0
+        simulees = [p for p in list(self.passerelles.values()) if self._simulee(p)]
+        for passerelle in simulees + list(self.retirees):
+            dus = passerelle.accuses_dus()
+            if not dus:
+                continue
+            try:
+                with transaction.atomic():
+                    for accuse in dus:
+                        # La clé de `api.rappels.rappel_jasmin`, à l'identique.
+                        publier(
+                            self.topologie.nom(accuses.FILE),
+                            echange=self.topologie.echange,
+                            donnees=accuses.vers_dict(accuse),
+                            cle_idempotence=f"accuse:{accuse.connecteur_id}:{accuse.reference_smsc}:{accuse.etat}",
+                        )
+            except Exception:
+                passerelle.remettre(dus)
+                raise
+            nombre += len(dus)
+        self.retirees = [p for p in self.retirees if p.accuses_en_attente()]
+        return nombre
+
+    async def _relever_en_boucle(self) -> None:
+        from asgiref.sync import sync_to_async
+
+        while True:
+            try:
+                await sync_to_async(self.relever_accuses)()
+            except Exception:
+                journal.warning("Relevé des accusés simulés en échec.", exc_info=True)
+            await asyncio.sleep(RELEVE_S)
+
+    def taches_annexes(self) -> list:
+        return [self._relever_en_boucle()]
+
+    async def avant_fermeture(self) -> None:
+        from asgiref.sync import sync_to_async
+
+        try:
+            await sync_to_async(self.relever_accuses)()
+        except Exception:
+            journal.warning("Dernier relevé des accusés simulés en échec.", exc_info=True)
+        perdus = sum(
+            p.accuses_en_attente()
+            for p in list(self.passerelles.values()) + self.retirees
+            if self._simulee(p)
+        )
+        if perdus:
+            journal.warning(
+                "%d accusé(s) simulé(s) pas encore dû(s), perdu(s) à l'arrêt : leurs messages "
+                "restent SOUMIS jusqu'au constat sans accusé.",
+                perdus,
+            )
 
     async def traiter(self, message, canal, file_origine: str) -> None:
         from asgiref.sync import sync_to_async
