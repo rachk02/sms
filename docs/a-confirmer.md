@@ -949,6 +949,24 @@ les points tranchés autrement ci-dessous.
   l'ARCEP (`charger_prefixes`), l'environnement local ne sait attribuer aucun
   numéro à un réseau et refuse tout envoi (RESEAU_INCONNU). Le test du
   parcours charge une ligne de test (70, ORANGE), signalée comme telle.
+- **Numéros de test du palier Découverte, sans écran** (à décider par
+  l'utilisateur) : un compte neuf est au palier Découverte, qui n'envoie
+  qu'à ses numéros de test vérifiés (`apps/comptes/services.py`,
+  `envoi_autorise`). Mais `declarer_numero_test` et `verifier_numero_test`
+  ne sont appelés que par les tests : aucun écran ni aucune route ne permet
+  d'en déclarer un. Un compte Découverte n'envoie donc rien de réel, et le
+  bandeau de l'accueil parle de numéros de test qu'on ne peut pas déclarer.
+  Le guide de l'API dit la vérité d'aujourd'hui (étape 7) : aucun envoi réel
+  tant que le dossier d'ouverture n'est pas approuvé. Rien n'est construit.
+- **Plafonds par palier provisoires** : `PLAFONDS_PAR_PALIER` porte des
+  valeurs de remplissage, « à trancher ». Le guide n'en publie aucune.
+- **Livraisons d'essai et désactivation d'un point** (choix fait, à
+  confirmer par l'utilisateur) : une livraison de webhook d'essai
+  (environnement TEST) ne compte plus dans les échecs consécutifs d'un
+  point, ni en échec ni en réussite. Un développeur dont le tunnel n'est
+  pas lancé ne voit plus son point désactivé en quelques envois d'essai.
+  Les livraisons réelles suivent la règle d'avant : au cinquième échec de
+  suite, le point est désactivé. `apps/api/webhooks.py`, `livrer`.
 
 ## Numéros de test du bac à sable, 1er décembre 2026
 
@@ -970,3 +988,7 @@ suivants sont des choix faits pour le construire, à confirmer.
 - **Poste de développement** : sans table des préfixes, le code est refusé
   avec « Réseau du numéro inconnu » ; il faut charger une table de test pour
   le voir partir.
+- **Correction de la ligne « Numéros de test du palier Découverte, sans
+  écran »** (section T-110 ci-dessus) : l'écran existe désormais
+  (`/compte/numeros-test`). Un compte Découverte envoie vers ses numéros de
+  test vérifiés ; l'étape 7 du guide et sa ligne de dépannage le disent.

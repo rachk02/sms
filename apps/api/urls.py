@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from . import rappels, views
 
@@ -20,4 +20,6 @@ urlpatterns = [
     ),
     path("compte/webhooks/<uuid:pk>/reactiver", views.reactiver_webhook, name="webhook-reactiver"),
     path("compte/alerte-solde", views.alerte_solde, name="alerte-solde"),
+    # En dernier : toute autre adresse sous /v1/ rend 404 en JSON (ROUTE_INCONNUE).
+    re_path(r"^v1/(?P<reste>.*)$", views.route_inconnue, name="api-route-inconnue"),
 ]

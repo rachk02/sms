@@ -23,16 +23,22 @@ from dataclasses import dataclass, field
 from django.urls import URLPattern
 
 from apps.campagnes.services import LOT_MAXIMUM, SEGMENTS_MAXIMUM
-from apps.comptes.models import CleApi, Utilisateur
+from apps.comptes.models import CleApi, Client, Utilisateur
+from apps.comptes.services import MOTIF_BAC_A_SABLE
+from apps.core.files import PALIERS_MS
+from apps.telecom.numero_court import numero_court
 
 from .auth import VERSION
 from .essais import DELAI_ACCUSE
 from .models import PointReception
-from .webhooks import TOLERANCE_S
+from .webhooks import DELAI_S, ECHECS_AVANT_DESACTIVATION, TOLERANCE_S, signer
 
 TITRE = "API EL-IMMEKA SMS"
 CLE_EXEMPLE = "sk_test_0a1b2c3d4e_VotreSecretIci"
 MESSAGE_EXEMPLE = "019a5f3e-7c2b-7d41-9a8e-3f2b1c0d4e5a"
+# Le numéro court de la plateforme est un réglage, factice jusqu'à son
+# attribution : les exemples le lisent, ils ne l'écrivent pas.
+NUMERO_COURT = numero_court()
 
 # Texte repris tel quel de docs/api/politique-de-version.md (T-105) ; un test
 # vérifie qu'il n'en diverge pas.
@@ -53,7 +59,9 @@ AUTHENTIFICATION = (
     "Chaque appel porte la clé du compte dans l'en-tête Authorization: Bearer <clé>. "
     "Une clé se crée dans l'espace du compte, rubrique Clés d'API, par un "
     "administrateur ; elle n'est montrée qu'une fois. Une clé révoquée est refusée "
-    "aussitôt. Les clés sk_live_ envoient de vrais messages et consomment du crédit."
+    "aussitôt. Les clés sk_live_ visent de vrais destinataires et consomment du "
+    "crédit, une fois le dossier d'ouverture du compte approuvé (voir Premier envoi, "
+    "étape 7)."
 )
 
 BAC_A_SABLE = (
@@ -62,7 +70,7 @@ BAC_A_SABLE = (
     "consommé et le plafond du compte n'est pas décompté. Le dernier chiffre du numéro "
     "choisit l'accusé simulé : 0 à 6 livré, 7 non livré, 8 expiré, 9 sans accusé. Le "
     "message est soumis une seconde après sa réception, son accusé arrive quatre "
-    "secondes après (vingt pour le sans accusé), et l'issue livrée, non livrée ou "
+    "secondes après la réception (vingt pour le sans accusé), et l'issue livrée, non livrée ou "
     "expirée part en webhook avec environnement TEST dans les données ; le sans accusé "
     "n'est annoncé par aucun webhook, en production non plus : lisez son statut. Les "
     "messages d'essai restent lisibles trente "
@@ -100,6 +108,7 @@ ERREURS = {
     "SOLDE_OCCUPE": (503, "Solde occupé par une autre opération ; réessayer après Retry-After."),
     "RECHERCHE_REFUSEE": (400, "Plage de dates, filtre, curseur ou limite invalide."),
     "MESSAGE_INCONNU": (404, "Aucun message de ce compte ne porte cet identifiant."),
+    "ROUTE_INCONNUE": (404, "Aucune route de l'API à cette adresse sous /v1/."),
 }
 
 # Refus message par message d'un envoi, dans `messages[].erreur.code`.
@@ -166,7 +175,7 @@ ENVOI_REPONSE = {
             "etat": "RECU",
             "numero": "+22670000001",
             "reseau": "ORANGE",
-            "expediteur": "36000",
+            "expediteur": NUMERO_COURT,
             "segments": 1,
             "cout": 20,
             "recu_le": "2026-11-08T09:15:02.481+00:00",
@@ -186,7 +195,7 @@ LIGNE_JOURNAL = {
     "etat": "LIVRE",
     "numero": "+22670000001",
     "reseau": "ORANGE",
-    "expediteur": "BOUTIQUE",
+    "expediteur": NUMERO_COURT,
     "cout": 20,
     "motif_echec": None,
     "campagne_id": None,
@@ -324,7 +333,7 @@ def routes_publiques() -> dict[str, str]:
         for motif in urls.urlpatterns
         if isinstance(motif, URLPattern)
         and str(motif.pattern).startswith("v1/")
-        and motif.name != "api-openapi"
+        and motif.name not in ("api-openapi", "api-route-inconnue")
     }
 
 
@@ -467,7 +476,7 @@ ENVOI_PARCOURS = Fiche(
                 "etat": "RECU",
                 "numero": "+226" + NUMERO_PARCOURS,
                 "reseau": "ORANGE",
-                "expediteur": "36000",
+                "expediteur": NUMERO_COURT,
                 "segments": 1,
                 "cout": 20,
                 "recu_le": "2026-11-08T09:15:02.481+00:00",
@@ -486,7 +495,7 @@ STATUT_PARCOURS = Fiche(
         "etat": "LIVRE",
         "numero": "+226" + NUMERO_PARCOURS,
         "reseau": "ORANGE",
-        "expediteur": "36000",
+        "expediteur": NUMERO_COURT,
         "cout": 20,
         "motif_echec": None,
         "campagne_id": None,
@@ -530,16 +539,19 @@ PARCOURS = (
         f"en enregistre le premier utilisateur, {ADMINISTRATEUR}. Les clés d'API et "
         f"les points de réception des webhooks se gèrent par un {ADMINISTRATEUR}, et "
         "par lui seul : sans ce rôle, demandez à un administrateur du compte de faire "
-        "les étapes 1 et 2 pour vous, ou de vous donner son rôle.",
+        "les étapes 1 et 2 pour vous, ou de vous donner son rôle. La clé et le secret "
+        "de signature ne s'affichent qu'une fois : il vous les transmet par un canal "
+        "sûr, jamais par courriel en clair.",
     ),
     Etape(
         "1. Obtenir une clé d'essai",
         f"Dans l'espace du compte, rubrique Clés d'API ({ECRAN_CLES}), donnez un nom à "
         f"la clé et gardez l'environnement « {CleApi.Environnement.TEST.label} », "
-        f"proposé par défaut (une clé « {CleApi.Environnement.LIVE.label} » envoie de "
-        "vrais messages). Copiez la clé sk_test_... affichée : elle ne sera plus jamais "
-        "montrée. Une clé ouvre toutes les routes de son compte, sans droit à régler, "
-        "et le bac à sable ne demande ni crédit ni expéditeur approuvé.",
+        f"proposé par défaut (une clé « {CleApi.Environnement.LIVE.label} » vise de "
+        "vrais destinataires, voir l'étape 7). Copiez la clé sk_test_... affichée : "
+        "elle ne sera plus jamais montrée. Une clé ouvre toutes les routes de son "
+        "compte, sans droit à régler, et le bac à sable ne demande ni crédit ni "
+        "expéditeur approuvé.",
     ),
     Etape(
         "2. Déclarer un point de réception (facultatif)",
@@ -578,14 +590,25 @@ PARCOURS = (
         exemple=WEBHOOK_PARCOURS,
     ),
     Etape(
-        "6. Essayer les autres issues, puis passer en production",
+        "6. Essayer les autres issues",
         "Recommencez avec un numéro qui finit par 7 (non livré), 8 (expiré) ou 9 (sans "
         "accusé, constaté après vingt secondes, sans webhook), et une nouvelle "
         "Idempotency-Key pour chaque envoi : la même clé avec un autre corps est "
-        "refusée (422 IDEMPOTENCE_REUTILISEE). Pour la production, "
-        "remplacez la clé d'essai par une clé "
+        "refusée (422 IDEMPOTENCE_REUTILISEE).",
+    ),
+    Etape(
+        "7. Passer en production",
+        "Remplacez la clé d'essai par une clé "
         f"« {CleApi.Environnement.LIVE.label} » (sk_live_...) : mêmes routes, mêmes "
-        "réponses, mais le message part vraiment et consomme du crédit.",
+        "réponses. Pour qu'un message parte vraiment, trois conditions. Le compte a "
+        f"quitté le palier « {Client.Palier.DECOUVERTE.label} », celui de tout compte "
+        "neuf, par l'approbation de son dossier d'ouverture par EL-IMMEKA : avant, "
+        "l'envoi est accepté (202) puis rejeté avant le réseau, état REJETE, "
+        f"motif_echec {MOTIF_BAC_A_SABLE}, sans rien coûter, annoncé par le webhook "
+        f"{PointReception.Evenement.ECHEC.value}. Le disponible du compte couvre le coût "
+        "du message, réservé dès l'acceptation : sinon, refus SOLDE_INSUFFISANT. Un "
+        "champ expediteur, s'il est donné, nomme un identifiant approuvé sur le réseau "
+        "du numéro : sans lui, le message part du numéro court.",
     ),
 )
 
@@ -672,6 +695,13 @@ DEPANNAGE = (
         "Relisez avec une clé du même environnement que l'envoi.",
     ),
     Symptome(
+        "ROUTE_INCONNUE",
+        "Adresse sous /v1/ qui ne correspond à aucune route : chemin mal écrit, ou "
+        "identifiant qui n'est pas un UUID.",
+        "Reprenez l'adresse de la route dans cette page. Sans le préfixe /v1/, la réponse "
+        "ne vient pas de l'API.",
+    ),
+    Symptome(
         "NUMERO_INVALIDE",
         "Numéro illisible, trop court ou trop long.",
         "Huit chiffres, ou le format international +226 suivi des huit chiffres.",
@@ -719,9 +749,12 @@ DEPANNAGE = (
     ),
     Symptome(
         None,
-        "Adresse qui n'existe pas : chemin mal écrit ou sans le préfixe /v1/.",
-        "Reprenez l'adresse de la route dans cette page.",
-        constat="404 avec une page HTML, sans enveloppe erreur.",
+        "Clé de production sur un compte encore au palier "
+        f"« {Client.Palier.DECOUVERTE.label} » : son dossier d'ouverture n'est pas "
+        "encore approuvé. Le message n'a rien coûté.",
+        "Faites approuver le dossier d'ouverture par EL-IMMEKA ; d'ici là, essayez avec "
+        "une clé d'essai.",
+        constat=f"202, puis le message passe REJETE, motif_echec {MOTIF_BAC_A_SABLE}.",
     ),
 )
 
@@ -740,18 +773,38 @@ def ligne_de_depannage(symptome: Symptome) -> tuple[str, str]:
 
 EVENEMENTS = dict(PointReception.Evenement.choices)
 
+
+def _duree(ms: int) -> str:
+    return f"{ms // 3_600_000} h" if ms >= 3_600_000 else f"{ms // 60_000} min"
+
+
+RELANCES = [_duree(ms) for ms in PALIERS_MS]
+# Rang de la relance à laquelle une livraison qui échoue seule atteint le seuil
+# de désactivation (la première tentative compte pour un échec).
+RELANCE_DU_SEUIL = RELANCES[ECHECS_AVANT_DESACTIVATION - 2]
+
 WEBHOOKS = (
     "Déclarez un point de réception dans l'espace du compte, rubrique Webhooks : une "
     "adresse https publique, sur le port 443 (celui d'une adresse sans port) ou 8443, "
     "et les événements voulus. Le secret de signature (whsec_...) "
     "n'est montré qu'une fois. Chaque événement arrive en POST JSON : id (stable : "
-    "dédoublonnez sur lui), type, cree_le, donnees. Répondez 2xx en moins de dix "
-    "secondes ; toute autre réponse, une redirection ou un silence est réessayé après "
-    "une minute, cinq, trente, deux heures et six heures, puis abandonné. Cinq échecs "
-    "de suite désactivent le point et préviennent celui qui l'a créé. L'en-tête "
-    'Signature porte t=<horodatage>,v1=<HMAC-SHA256 hexadécimal de "<t>.<corps>">, '
-    f"avec votre secret ; refusez une signature fausse ou un horodatage de plus de "
-    f"{TOLERANCE_S // 60} minutes. Le journal des livraisons est dans le même écran. "
+    f"dédoublonnez sur lui), type, cree_le, donnees. Répondez 2xx en moins de {DELAI_S} "
+    "secondes ; toute autre réponse, une redirection ou un silence est un échec, "
+    f"réessayé après {', '.join(RELANCES[:-1])} et {RELANCES[-1]}, puis abandonné. "
+    "Chaque échec compte pour le point, toutes livraisons confondues, et une réussite "
+    f"remet ce compte à zéro : au {ECHECS_AVANT_DESACTIVATION}e échec de suite, le point "
+    "est désactivé, ses livraisons en attente sont abandonnées, et celui qui l'a créé "
+    "(à défaut, les administrateurs du compte) est prévenu par courriel. Une livraison "
+    f"qui échoue seule atteint ce seuil à sa relance de {RELANCE_DU_SEUIL} : un point "
+    "réparé se réactive dans l'écran Webhooks. Les livraisons d'essai (environnement "
+    "TEST) ne comptent pas : ni leurs échecs ni leurs réussites ne touchent ce compte. "
+    'L\'en-tête Signature porte t=<horodatage>,v1=<HMAC-SHA256 hexadécimal de "<t>.<corps>">, '
+    "avec votre secret. Calculez-le sur les octets du corps tels que reçus, avant toute "
+    "lecture du JSON : un cadre qui relit puis réécrit le JSON (express.json(), "
+    "request.data de Django REST, $request->json()) change les octets et fausse la "
+    f"signature. Refusez une signature fausse ou un horodatage de plus de "
+    f"{TOLERANCE_S // 60} minutes. Un vecteur de test est publié avec les exemples. Le "
+    "journal des livraisons est dans le même écran. "
     "Un message resté sans accusé (SANS_ACCUSE) n'est annoncé par aucun événement : "
     "son statut se lit par GET /v1/messages/{id}."
 )
@@ -759,36 +812,73 @@ WEBHOOKS = (
 VERIFICATION_SIGNATURE = {
     "Python": """import hashlib, hmac, time
 
+# corps : les octets reçus, avant toute lecture du JSON
+# (Django : request.body ; Flask : request.get_data()).
 def signature_valide(secret: str, corps: bytes, entete: str) -> bool:
-    champs = dict(m.split("=", 1) for m in entete.split(",") if "=" in m)
-    t = int(champs.get("t", "0"))
+    champs = dict(m.strip().split("=", 1) for m in entete.split(",") if "=" in m)
+    try:
+        t = int(champs.get("t", ""))
+    except ValueError:
+        return False
     if abs(time.time() - t) > 300:
         return False
     attendue = hmac.new(secret.encode(), f"{t}.".encode() + corps, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(attendue, champs.get("v1", ""))""",
+    return hmac.compare_digest(attendue.encode(), champs.get("v1", "").encode())""",
     "PHP": """<?php
+// $corps : les octets reçus, avant toute lecture du JSON
+// (file_get_contents('php://input')).
 function signature_valide(string $secret, string $corps, string $entete): bool {
-    parse_str(str_replace(',', '&', $entete), $champs);
-    $t = (int) ($champs['t'] ?? 0);
+    $champs = [];
+    foreach (explode(',', $entete) as $morceau) {
+        $paire = explode('=', trim($morceau), 2);
+        if (count($paire) === 2) { $champs[$paire[0]] = $paire[1]; }
+    }
+    if (!ctype_digit($champs['t'] ?? '')) { return false; }
+    $t = (int) $champs['t'];
     if (abs(time() - $t) > 300) { return false; }
     $attendue = hash_hmac('sha256', $t . '.' . $corps, $secret);
     return hash_equals($attendue, $champs['v1'] ?? '');
 }""",
     "JavaScript": """import crypto from "node:crypto";
 
+// corps : les octets reçus, un Buffer, avant toute lecture du JSON
+// (Express : express.raw({ type: "application/json" }), puis req.body).
 function signatureValide(secret, corps, entete) {
-  const champs = Object.fromEntries(entete.split(",").map((m) => m.split("=", 2)));
-  const t = Number(champs.t || 0);
+  const champs = {};
+  for (const morceau of entete.split(",")) {
+    const i = morceau.indexOf("=");
+    if (i > 0) champs[morceau.slice(0, i).trim()] = morceau.slice(i + 1);
+  }
+  if (!/^[0-9]+$/.test(champs.t || "")) return false;
+  const t = Number(champs.t);
   if (Math.abs(Date.now() / 1000 - t) > 300) return false;
-  const attendue = crypto.createHmac("sha256", secret).update(`${t}.${corps}`).digest("hex");
-  const recue = String(champs.v1 || "");
-  return recue.length === attendue.length &&
-    crypto.timingSafeEqual(Buffer.from(attendue), Buffer.from(recue));
+  const attendue = Buffer.from(
+    crypto.createHmac("sha256", secret).update(`${t}.`).update(corps).digest("hex")
+  );
+  const recue = Buffer.from(String(champs.v1 || ""));
+  return recue.length === attendue.length && crypto.timingSafeEqual(attendue, recue);
 }""",
     "cURL": (
-        "# Calcul de contrôle en ligne de commande, corps lu tel que reçu :\n"
-        'printf \'%s.%s\' "$T" "$(cat corps.json)" | openssl dgst -sha256 -hmac "$SECRET"'
+        "# Contrôle en ligne de commande : corps.json contient les octets reçus, à\n"
+        "# l'identique (fin de ligne comprise) ; $T est la valeur t de l'en-tête.\n"
+        '{ printf \'%s.\' "$T"; cat corps.json; } | openssl dgst -sha256 -hmac "$SECRET"'
     ),
+}
+
+# Vecteur de test : avec ce secret, cet horodatage et ce corps, au caractère
+# près, votre code doit trouver cette signature. Hors de la fenêtre de cinq
+# minutes : comparez l'empreinte, sans le contrôle de l'horodatage.
+_VECTEUR_SECRET = "whsec_vecteur_de_test_ne_sert_nulle_part"
+_VECTEUR_T = 1764547200
+_VECTEUR_CORPS = (
+    '{"id":"webhook:vecteur","type":"client.message.livre",'
+    '"cree_le":"2025-12-01T00:00:00+00:00","donnees":{"etat":"LIVRE","reseau":"ORANGE"}}'
+)
+VECTEUR_SIGNATURE = {
+    "secret": _VECTEUR_SECRET,
+    "t": _VECTEUR_T,
+    "corps": _VECTEUR_CORPS,
+    "entete": signer(_VECTEUR_SECRET, _VECTEUR_CORPS.encode(), _VECTEUR_T),
 }
 
 

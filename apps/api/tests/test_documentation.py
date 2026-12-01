@@ -10,6 +10,8 @@ route porte un exemple complet dans les quatre langages.
 import inspect
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -225,3 +227,105 @@ def test_l_etape_zero_dit_qui_ouvre_le_compte_et_qui_cree_les_cles():
         and "creer_client(" in chemin.read_text(encoding="utf-8")
     }
     assert appelants == {"backoffice"}
+
+
+def test_le_vecteur_de_signature_publie_est_celui_de_la_plateforme():
+    from apps.api import webhooks
+
+    vecteur = documentation.VECTEUR_SIGNATURE
+    corps = vecteur["corps"].encode()
+    assert vecteur["entete"] == webhooks.signer(vecteur["secret"], corps, vecteur["t"])
+    assert webhooks.verifier_signature(
+        vecteur["secret"], corps, vecteur["entete"], maintenant=vecteur["t"]
+    )
+
+
+def _entetes_abimes(vecteur):
+    empreinte = vecteur["entete"].split("v1=", 1)[1]
+    return [
+        "",
+        "t=abc,v1=" + empreinte,
+        f"t={vecteur['t']}",
+        f"t={vecteur['t']},v1=" + "é" * len(empreinte),
+        f"t={vecteur['t']},v1=" + empreinte[:-1],
+    ]
+
+
+def test_l_exemple_python_de_verification_suit_le_vecteur_et_ne_leve_jamais(monkeypatch):
+    import time
+
+    vecteur = documentation.VECTEUR_SIGNATURE
+    publie = {}
+    exec(documentation.VERIFICATION_SIGNATURE["Python"], publie)
+    valide = publie["signature_valide"]
+    monkeypatch.setattr(time, "time", lambda: vecteur["t"] + 10)
+    corps = vecteur["corps"].encode()
+    assert valide(vecteur["secret"], corps, vecteur["entete"])
+    assert not valide(vecteur["secret"], corps + b"\n", vecteur["entete"])
+    for entete in _entetes_abimes(vecteur):
+        assert not valide(vecteur["secret"], corps, entete), entete
+    monkeypatch.setattr(time, "time", lambda: vecteur["t"] + 301)
+    assert not valide(vecteur["secret"], corps, vecteur["entete"])
+
+
+def test_l_exemple_javascript_de_verification_suit_le_vecteur_et_ne_leve_jamais(tmp_path):
+    node = shutil.which("node")
+    assert node, "node est requis pour exécuter l'exemple JavaScript publié"
+    vecteur = documentation.VECTEUR_SIGNATURE
+    harnais = (
+        documentation.VERIFICATION_SIGNATURE["JavaScript"]
+        + f"""
+Date.now = () => ({vecteur["t"]} + 10) * 1000;
+const v = JSON.parse(process.argv[2]);
+const corps = Buffer.from(v.corps, "utf8");
+const sorties = [signatureValide(v.secret, corps, v.entete)];
+sorties.push(signatureValide(v.secret, Buffer.concat([corps, Buffer.from("\\n")]), v.entete));
+for (const entete of v.abimes) sorties.push(signatureValide(v.secret, corps, entete));
+console.log(JSON.stringify(sorties));
+"""
+    )
+    script = tmp_path / "verification.mjs"
+    script.write_text(harnais, encoding="utf-8")
+    donnees = json.dumps({**vecteur, "abimes": _entetes_abimes(vecteur)}, ensure_ascii=False)
+    sortie = subprocess.run(
+        [node, str(script), donnees], capture_output=True, text=True, encoding="utf-8", check=True
+    )
+    resultats = json.loads(sortie.stdout)
+    assert resultats[0] is True
+    assert resultats[1:] == [False] * (len(resultats) - 1)
+
+
+def test_la_prose_nomme_le_corps_brut_dans_chaque_exemple():
+    assert "octets du corps tels que reçus" in documentation.WEBHOOKS
+    attendus = {
+        "Python": "request.body",
+        "PHP": "php://input",
+        "JavaScript": "express.raw",
+        "cURL": "octets reçus",
+    }
+    for langage, indice in attendus.items():
+        assert indice in documentation.VERIFICATION_SIGNATURE[langage], langage
+
+
+def test_l_accuse_simule_part_de_la_reception_comme_le_texte_le_dit():
+    from apps.api import essais
+
+    assert "quatre secondes après la réception" in documentation.BAC_A_SABLE
+    assert int(essais.DELAI_ACCUSE.total_seconds()) == 4
+    assert "message.date_reception + delai" in inspect.getsource(essais._etape_suivante)
+
+
+@pytest.mark.django_db
+def test_une_adresse_inconnue_sous_v1_rend_l_enveloppe_d_erreur(client):
+    for adresse in ("/v1/messagez", "/v1/messages/pas-un-uuid", "/v1/"):
+        reponse = client.get(adresse)
+        assert reponse.status_code == 404, adresse
+        erreur = reponse.json()["erreur"]
+        assert erreur["code"] == "ROUTE_INCONNUE" and erreur.keys() == {
+            "code",
+            "message",
+            "requete_id",
+        }
+    assert "ROUTE_INCONNUE" not in documentation.routes_publiques()
+    journal = (RACINE / "docs" / "api" / "journal-des-modifications.md").read_text(encoding="utf-8")
+    assert "ROUTE_INCONNUE" in journal

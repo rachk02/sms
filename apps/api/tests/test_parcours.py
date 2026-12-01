@@ -15,11 +15,23 @@ développement est neutralisé. Leurs valeurs sont des données de test.
 
 Ce test ne remplace pas le critère humain de T-110 : un premier envoi réussi
 par une personne qui ne connaît pas le projet, sans poser de question.
+
+Ce que ces tests ne couvrent pas, dit honnêtement :
+- la livraison du webhook par le vrai ordonnanceur et le worker des webhooks :
+  le test appelle `repartir` et `livrer` lui-même ;
+- l'avancée du bac à sable par l'ordonnanceur : le test appelle
+  `essais.avancer` à chaque seconde simulée ;
+- les exemples PHP et cURL de vérification de signature : seuls les exemples
+  Python et JavaScript sont exécutés (contre le vecteur de test) ;
+- parmi les exemples de référence, seul celui de POST /v1/messages est rejoué ;
+  ceux des lectures (journal, solde, expéditeurs) ne le sont pas ;
+- un tunnel réel vers un poste de développement, et le https du point.
 """
 
 import json
 import re
 from datetime import datetime, timedelta
+from html.parser import HTMLParser
 
 import pytest
 from django.db import transaction
@@ -30,13 +42,16 @@ from apps.api import documentation, essais, webhooks
 from apps.api.models import PointReception
 from apps.api.tests.test_webhooks import Recepteur
 from apps.comptes.models import CleApi, Client, Utilisateur
-from apps.comptes.services import creer_client, creer_utilisateur
+from apps.comptes.services import MOTIF_BAC_A_SABLE, creer_client, creer_utilisateur
 from apps.core.models import EvenementSortant
 from apps.credits import services as credits
 from apps.credits.models import VersionGrille
 from apps.expediteurs.models import Expediteur
+from apps.journal.models import Message
 from apps.journal.services import WEBHOOK_SORTS
 from apps.telecom import prefixes
+from apps.telecom.models import Connecteur
+from workers.envoi import WorkerEnvoi
 
 pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker", "backoffice"])
 
@@ -57,7 +72,6 @@ def compte_neuf(espaces, settings):
     # Côté plateforme : la table des préfixes et une grille publique en vigueur,
     # posées par leurs services. Aucun prix de secours.
     settings.SMS_PRIX_SEGMENT_PROVISOIRE = None
-    settings.SMS_NUMERO_COURT = "36000"
     # Le récepteur de test écoute sur 127.0.0.1, en http.
     settings.WEBHOOKS_ADRESSES_PRIVEES = True
     prefixes.charger(PREFIXES_DE_TEST, pays="BF")
@@ -135,6 +149,26 @@ def _sauf(objet: dict, *cles) -> dict:
     return {cle: valeur for cle, valeur in objet.items() if cle not in cles}
 
 
+class _Cases(HTMLParser):
+    def __init__(self, nom: str):
+        super().__init__()
+        self.nom, self.cases = nom, []
+
+    def handle_starttag(self, balise, attributs):
+        attributs = dict(attributs)
+        if balise == "input" and attributs.get("type") == "checkbox":
+            if attributs.get("name") == self.nom:
+                self.cases.append((attributs.get("value"), "checked" in attributs))
+
+
+def _cases_a_cocher(page: str, nom: str) -> list[tuple[str, bool]]:
+    """Valeur et état coché de chaque case du formulaire, quel que soit l'ordre
+    de ses attributs dans le gabarit."""
+    lecteur = _Cases(nom)
+    lecteur.feed(page)
+    return lecteur.cases
+
+
 def _declarer_point(client, admin, url: str) -> str:
     """Étape 2, à l'écran, comme le guide la décrit : l'adresse, les événements
     cochés par défaut. Rend le secret affiché."""
@@ -144,8 +178,7 @@ def _declarer_point(client, admin, url: str) -> str:
     assert "tous le sont par défaut" in etape.texte
     client.force_login(admin)
     page = client.get(documentation.ECRAN_WEBHOOKS).content.decode()
-    motif = r'<input type="checkbox" name="evenements" value="([\w.]+)"( checked)?'
-    cases = re.findall(motif, page)
+    cases = _cases_a_cocher(page, "evenements")
     assert cases and all(cochee for _, cochee in cases)
     evenements = [valeur for valeur, _ in cases]
     assert PointReception.Evenement.LIVRE in evenements
@@ -308,14 +341,14 @@ def test_les_autres_issues_annoncees_a_l_etape_six(client, compte_neuf, espaces)
     assert not EvenementSortant.objects.filter(objet_id=ids["9"]).exists()
 
 
-def test_les_constats_sans_code_du_tableau_de_depannage(client, compte_neuf, espaces):
+def test_les_constats_du_tableau_de_depannage(client, compte_neuf, espaces):
     compte, admin = compte_neuf
     cle = _creer_cle_d_essai(client, admin)
     entetes = {"Authorization": f"Bearer {cle}"}
-    # Une adresse qui n'existe pas : 404 en HTML, sans enveloppe erreur.
+    # Une adresse qui n'existe pas sous /v1/ : ROUTE_INCONNUE, dans l'enveloppe.
     absente = client.get("/v1/messagez", headers=entetes)
     assert absente.status_code == 404
-    assert not absente["Content-Type"].startswith("application/json")
+    assert absente.json()["erreur"]["code"] == "ROUTE_INCONNUE"
     # Un compte suspendu : ENVOI_REFUSE, dans l'enveloppe commune, requete_id compris.
     espaces("worker")
     Client.objects.filter(id=compte.id).update(etat=Client.Etat.SUSPENDU)
@@ -385,3 +418,69 @@ def test_sans_prefixes_ni_grille_le_premier_envoi_est_refuse(client, compte_neuf
     prefixes.charger("", pays="BF")
     sans_prefixes = _executer(client, envoi, cle, **{envoi.idempotence: "sans-prefixes"})
     assert sans_prefixes.json()["messages"][0]["erreur"]["code"] == "RESEAU_INCONNU"
+
+
+def test_une_cle_de_production_sur_un_compte_neuf_fait_ce_que_dit_l_etape_sept(
+    client, compte_neuf, espaces
+):
+    """Étape 7 : sur un compte neuf, au palier Découverte, un envoi avec une clé
+    de production est refusé sans crédit, puis, crédité, accepté et rejeté avant
+    le réseau par le worker d'envoi réel, sans rien coûter, annoncé en webhook."""
+    compte, admin = compte_neuf
+    texte = ETAPES["7"].texte
+    assert compte.palier == Client.Palier.DECOUVERTE
+    assert f"« {Client.Palier.DECOUVERTE.label} »" in texte and MOTIF_BAC_A_SABLE in texte
+    client.force_login(admin)
+    page = client.get(documentation.ECRAN_CLES).content.decode()
+    options = dict(
+        (libelle, valeur)
+        for valeur, libelle in re.findall(r'<option value="(\w+)">([^<]+)</option>', page)
+    )
+    reponse = client.post(
+        documentation.ECRAN_CLES,
+        {"nom": "Production", "environnement": options[CleApi.Environnement.LIVE.label]},
+    )
+    cle = re.search(r"sk_live_[0-9a-f]{10}_[A-Za-z0-9_-]+", reponse.content.decode())[0]
+    client.logout()
+    envoi = ETAPES["3"].fiche
+    entetes = {"Authorization": f"Bearer {cle}"}
+
+    # Sans crédit : SOLDE_INSUFFISANT, comme l'étape le dit.
+    refus = _executer(client, envoi, cle, **{envoi.idempotence: "production-sans-credit"})
+    assert refus.status_code == 422
+    assert refus.json()["messages"][0]["erreur"]["code"] == "SOLDE_INSUFFISANT"
+    assert "SOLDE_INSUFFISANT" in texte
+
+    # Crédité, avec une liaison : accepté, puis rejeté avant le réseau.
+    espaces("worker")
+    credits.acheter(compte.id, 1_000, reference="essai-etape-7")
+    Connecteur.objects.create(
+        nom="simule-etape-7",
+        operateur="ORANGE",
+        type=Connecteur.Type.SIMULE,
+        etat_liaison=Connecteur.EtatLiaison.CONNECTE,
+        debit_max=100,
+        parametres={"taux_echec": 0, "graine": 7},
+    )
+    espaces("client")
+    accepte = _executer(client, envoi, cle, **{envoi.idempotence: "production-1"})
+    assert accepte.status_code == 202, accepte.content
+    assert "accepté (202)" in texte
+    message_id = accepte.json()["messages"][0]["id"]
+    espaces("worker")
+    message = Message.objects.get(id=message_id)
+    WorkerEnvoi(files=[])._soumettre(
+        {"message_id": str(message.id), "date_reception": message.date_reception.isoformat()}
+    )
+    message.refresh_from_db()
+    assert (message.etat, message.motif_echec) == ("REJETE", MOTIF_BAC_A_SABLE)
+    assert message.date_soumission is None  # jamais parti vers le réseau
+    # Sans rien coûter : rien de réservé, rien de consommé.
+    assert credits.solde(compte.id).disponible == 1_000
+    assert EvenementSortant.objects.filter(
+        nom=PointReception.Evenement.ECHEC, objet_id=message.id
+    ).exists()
+    assert PointReception.Evenement.ECHEC.value in texte
+    espaces("client")
+    fiche = client.get(f"/v1/messages/{message_id}", headers=entetes).json()
+    assert (fiche["etat"], fiche["motif_echec"]) == ("REJETE", MOTIF_BAC_A_SABLE)
