@@ -439,6 +439,7 @@ def _php(valeur) -> str:
 
 ECRAN_CLES = "/compte/cles-api"
 ECRAN_WEBHOOKS = "/compte/webhooks"
+ECRAN_NUMEROS_TEST = "/compte/numeros-test"
 # Finit par 1 : accusé simulé « livré ». Le réseau affiché (ORANGE) n'est
 # qu'un exemple : le réseau d'un préfixe vient du fichier de l'ARCEP chargé par
 # l'exploitation (`charger_prefixes`), jamais du code.
@@ -602,7 +603,10 @@ PARCOURS = (
         f"« {CleApi.Environnement.LIVE.label} » (sk_live_...) : mêmes routes, mêmes "
         "réponses. Pour qu'un message parte vraiment, trois conditions. Le compte a "
         f"quitté le palier « {Client.Palier.DECOUVERTE.label} », celui de tout compte "
-        "neuf, par l'approbation de son dossier d'ouverture par EL-IMMEKA : avant, "
+        "neuf, par l'approbation de son dossier d'ouverture par EL-IMMEKA, ou bien "
+        "le numéro est l'un de ses numéros de test vérifiés (rubrique Numéros de test, "
+        f"{ECRAN_NUMEROS_TEST}, réservée aux administrateurs : chaque numéro y reçoit "
+        "un code gratuit par SMS, à saisir). Sinon, "
         "l'envoi est accepté (202) puis rejeté avant le réseau, état REJETE, "
         f"motif_echec {MOTIF_BAC_A_SABLE}, sans rien coûter, annoncé par le webhook "
         f"{PointReception.Evenement.ECHEC.value}. Le disponible du compte couvre le coût "
@@ -751,9 +755,11 @@ DEPANNAGE = (
         None,
         "Clé de production sur un compte encore au palier "
         f"« {Client.Palier.DECOUVERTE.label} » : son dossier d'ouverture n'est pas "
-        "encore approuvé. Le message n'a rien coûté.",
-        "Faites approuver le dossier d'ouverture par EL-IMMEKA ; d'ici là, essayez avec "
-        "une clé d'essai.",
+        "encore approuvé, et le numéro n'est pas un numéro de test vérifié. Le message "
+        "n'a rien coûté.",
+        "Faites approuver le dossier d'ouverture par EL-IMMEKA ; d'ici là, envoyez vers "
+        f"un numéro de test vérifié ({ECRAN_NUMEROS_TEST}) ou essayez avec une clé "
+        "d'essai.",
         constat=f"202, puis le message passe REJETE, motif_echec {MOTIF_BAC_A_SABLE}.",
     ),
 )

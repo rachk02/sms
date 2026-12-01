@@ -430,6 +430,8 @@ def test_une_cle_de_production_sur_un_compte_neuf_fait_ce_que_dit_l_etape_sept(
     texte = ETAPES["7"].texte
     assert compte.palier == Client.Palier.DECOUVERTE
     assert f"« {Client.Palier.DECOUVERTE.label} »" in texte and MOTIF_BAC_A_SABLE in texte
+    assert reverse("numeros-test") == documentation.ECRAN_NUMEROS_TEST
+    assert documentation.ECRAN_NUMEROS_TEST in texte
     client.force_login(admin)
     page = client.get(documentation.ECRAN_CLES).content.decode()
     options = dict(
