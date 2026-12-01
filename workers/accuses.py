@@ -124,6 +124,25 @@ def _confirmer_desinscription(message) -> None:
     )
 
 
+def _rembourser(message) -> None:
+    """Un message que le réseau n'a jamais accepté : ce qu'il a consommé est
+    rendu au client. Traité au plus une fois, et idempotent de lui-même."""
+    from apps.core.evenements import traiter_une_fois
+    from apps.credits.services import rembourser_message
+
+    evenement = json.loads(message.body)
+    donnees = evenement["donnees"]
+    traiter_une_fois(
+        "credits.remboursements",
+        message.message_id or evenement["cle_idempotence"],
+        lambda: rembourser_message(
+            client_id=evenement["client_id"],
+            message_id=donnees["message_id"],
+            motif=f"Message jamais accepté par le réseau : {donnees.get('motif', '')}".strip(),
+        ),
+    )
+
+
 class WorkerAccuses(Worker):
     nom = "accuses"
     files = (
@@ -133,6 +152,7 @@ class WorkerAccuses(Worker):
         "journal.desinscriptions",
         "contacts.desinscriptions",
         "journal.confirmations",
+        "credits.remboursements",
     )
     prefetch = 20
 
@@ -154,6 +174,8 @@ class WorkerAccuses(Worker):
                 await sync_to_async(_desinscrire)(message)
             elif file_origine == self.topologie.nom("journal.confirmations"):
                 await sync_to_async(_confirmer_desinscription)(message)
+            elif file_origine == self.topologie.nom("credits.remboursements"):
+                await sync_to_async(_rembourser)(message)
             else:
                 await sync_to_async(_enregistrer_entrant)(message.body)
         except Exception as erreur:

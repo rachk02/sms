@@ -24,7 +24,7 @@ from apps.core.etats import ETATS_TERMINAUX, Etat
 from apps.journal.models import Message
 from apps.journal.services import appliquer_accuse, enregistrer_message, soumettre
 from apps.telecom import correlation
-from apps.telecom.jasmin import ACQUITTEMENT_RAPPEL, REFUS_RESOUMIS, Jasmin
+from apps.telecom.jasmin import ACQUITTEMENT_RAPPEL, REFUS_TEMPORAIRES, Jasmin
 from apps.telecom.models import Connecteur, Operateur
 from apps.telecom.passerelles import (
     PasserelleIndisponible,
@@ -169,19 +169,30 @@ def test_un_refus_final_du_smsc_au_niveau_1_rejette_le_message(statut):
     assert accuse.connecteur_id == passerelle.connecteur.id
 
 
-@pytest.mark.parametrize("statut", sorted(REFUS_RESOUMIS))
-def test_un_refus_que_jasmin_resoumet_n_est_pas_un_accuse(statut):
+@pytest.mark.parametrize("statut", sorted(REFUS_TEMPORAIRES))
+def test_un_refus_temporaire_du_smsc_devient_un_accuse_temporaire(statut):
+    """La plateforme le resoumet elle-même ; s'il ne passe jamais, il finit
+    rejeté, d'où l'état porté."""
     passerelle = _jasmin("http://inutile")
-    assert (
-        passerelle.interpreter_rappel({"id": "ref-1", "level": "1", "message_status": statut})
-        is None
+    accuse = passerelle.interpreter_rappel({"id": "ref-1", "level": "1", "message_status": statut})
+    assert (accuse.reference_smsc, accuse.etat, accuse.temporaire) == ("ref-1", Etat.REJETE, True)
+
+
+def test_un_refus_final_n_est_pas_temporaire():
+    passerelle = _jasmin("http://inutile")
+    accuse = passerelle.interpreter_rappel(
+        {"id": "ref-1", "level": "1", "message_status": "ESME_RINVDSTADR"}
     )
+    assert accuse.temporaire is False
 
 
-def test_les_refus_resoumis_sont_ceux_que_jasmin_recoit_au_demarrage():
+def test_jasmin_ne_resoumet_rien_de_lui_meme():
+    """Une resoumission de Jasmin partirait sans demande d'accusé : la valeur
+    passée au démarrage doit être un dictionnaire vide, que Jasmin 0.11.0 lit
+    par ast.literal_eval et consulte par `code in submit_error_retrial`."""
     script = (settings.BASE_DIR / "docker" / "jasmin" / "demarrer.sh").read_text(encoding="utf-8")
-    valeur = re.search(r'regler sm-listener submit_error_retrial "(.+)"', script).group(1)
-    assert set(ast.literal_eval(valeur)) == REFUS_RESOUMIS
+    valeurs = re.findall(r'regler sm-listener submit_error_retrial "(.+)"', script)
+    assert [ast.literal_eval(valeur) for valeur in valeurs] == [{}]
 
 
 @pytest.mark.parametrize(

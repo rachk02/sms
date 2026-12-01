@@ -379,6 +379,17 @@ date de soumission, et qu'une clé de partitionnement ne peut pas être nulle.
 `date_soumission` vide signalent une soumission interrompue : au rejeu, le
 worker interroge la passerelle au lieu de resoumettre.
 
+Un refus du SMSC pour un temps (débit dépassé, file pleine, erreur passagère)
+ramène un message SOUMIS à EN_FILE : les deux marqueurs et `reference_smsc`
+sont effacés, `motif_echec` vaut REFUS_TEMPORAIRE_DU_SMSC, et le message
+attend une minute dans la file différée de sa file d'envoi avant d'être soumis
+à nouveau, comme un message neuf. Au-delà de dix refus, il finit REJETE, motif
+REFUS_REPETES_DU_SMSC. Jasmin ne resoumet rien de lui-même : chaque soumission
+garde sa demande d'accusé, et le règlement à la livraison facture le sort réel.
+Un accusé portant un autre identifiant que la soumission en cours (celui d'une
+soumission antérieure du même message) est rangé parmi les orphelins, sans
+effet sur le message.
+
 Index par partition : `(client_id, date_reception desc)`,
 `(client_id, numero_normalise, date_reception desc)`, `(campagne_id, etat)`,
 et `(numero_normalise, date_reception desc)`. Ce dernier sert au rapprochement
@@ -424,7 +435,10 @@ pause, une reprise ou une annulation : un rejeu, refusé par la table des
 transitions, ne compte donc jamais deux fois. Passage à SOUMIS : `emis` et
 `cout` ; LIVRE : `livres` ; NON_LIVRE, EXPIRE, ou REJETE après soumission :
 `echecs` ; REJETE avant soumission (liste noire, expéditeur, passerelle) :
-`refuses` ; SANS_ACCUSE : `sans_accuse` ; ANNULE : `annules`. Un passage à
+`refuses` ; SANS_ACCUSE : `sans_accuse` ; ANNULE : `annules`. Un retour de
+SOUMIS à EN_FILE (refus temporaire du SMSC) retire un à `emis` et le coût à
+`cout`, sur l'heure de la soumission refusée : un message resoumis n'est émis
+qu'une fois. Un passage à
 LIVRE ajoute aussi le délai depuis la soumission, en millisecondes, à
 `latence_cumulee_ms` et un à `latences` ; un délai négatif compte pour zéro.
 L'heure d'une ligne est celle de la transition. Les envois du client hors
@@ -473,6 +487,20 @@ message:<id>` sont uniques (index partiel). Jusqu'au lot 7, le worker d'envoi
 solde chaque message après sa soumission (`credits.services.solder_message`) :
 consommation sur la réservation de la campagne ou sur celle du message, rien
 pour un refus avant le réseau ; une relivraison ne consomme pas deux fois.
+
+Un message que le réseau n'a jamais accepté ne coûte rien, quel que soit le
+mode de règlement (décision du 1er décembre 2026) : rejeté par le SMSC à sa
+soumission (motifs REFUS_DU_SMSC et REFUS_REPETES_DU_SMSC), ou rejeté ou annulé
+pendant qu'il attendait sa resoumission. Le worker d'envoi relit le message
+sous verrou avant de consommer et ne consomme pas un message déjà refusé ; la
+clôture d'une campagne ne le consomme pas non plus. Consommé avant son refus,
+en règlement à la soumission, il est remboursé : le journal publie
+`journal.message.non_accepte` dans la transaction du changement d'état, et
+`credits.services.rembourser_message` écrit un RECREDIT du montant consommé,
+de référence `remboursement:message:<id>`, unique par un index partiel. À la
+clôture du compte, ce remboursement se retranche du consommé et ne compte pas
+parmi les crédits offerts. Le coût réel affiché d'une campagne, lu sur sa
+réservation, inclut encore les messages remboursés.
 
 **`credits_reservation`** porte soit une campagne entière, soit un envoi
 unitaire. Une campagne réserve en une seule fois, à son lancement, son coût

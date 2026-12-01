@@ -12,6 +12,11 @@ par défaut : la clé de routage d'origine les ramène dans leur file. Après le
 dernier palier, un nouvel échec envoie le message dans `rebut`, que personne ne
 consomme et qu'un humain inspecte. Une fois la cause réparée, `rejouer_rebut`
 (commande du même nom) renvoie ces messages dans leur file d'origine.
+
+Chaque file d'envoi a sa file différée, `differe.<file>` : un message refusé
+pour un temps par le SMSC (débit dépassé, file pleine) y attend la durée de
+vie de la file, puis repart dans sa file d'envoi. C'est la plateforme, et non
+Jasmin, qui resoumet : elle garde ainsi le compte exact de ce qui est parti.
 """
 
 from dataclasses import dataclass, field
@@ -43,10 +48,15 @@ ABONNEMENTS = {
     "webhooks.evenements": "client.#",
     # Les alertes portées par courriel aux agents d'exploitation (décision C4).
     "backoffice.alertes": ("conformite.fraude.alerte", "credits.rapprochement.ecart"),
+    # Un message que le réseau n'a jamais accepté est remboursé s'il a consommé.
+    "credits.remboursements": "journal.message.non_accepte",
 }
 
 # Une minute, cinq, trente, deux heures, six heures, en millisecondes.
 PALIERS_MS = (60_000, 300_000, 1_800_000, 7_200_000, 21_600_000)
+
+# Attente d'un message refusé pour un temps par le SMSC avant sa resoumission.
+DELAI_RESOUMISSION_MS = 60_000
 
 # Sans le préfixe x- : RabbitMQ 4 traite les en-têtes x- comme ses propres
 # annotations, et un message renvoyé par un palier revenait avec les valeurs de
@@ -66,6 +76,7 @@ class Topologie:
     prefixe: str = ""
     paliers_ms: tuple[int, ...] = PALIERS_MS
     files: tuple[str, ...] = field(default=FILES)
+    delai_resoumission_ms: int = DELAI_RESOUMISSION_MS
 
     def nom(self, base: str) -> str:
         return f"{self.prefixe}{base}"
@@ -84,6 +95,11 @@ class Topologie:
 
     def file_palier(self, palier: int) -> str:
         return self.nom(f"reessai.{palier}")
+
+    def file_differee(self, base: str) -> str:
+        """La file où un message de la file d'envoi `base` attend sa
+        resoumission ; `base` sans le préfixe."""
+        return self.nom(f"differe.{base}")
 
 
 TOPOLOGIE = Topologie()
@@ -115,6 +131,21 @@ async def declarer(canal, topologie: Topologie = TOPOLOGIE) -> None:
             arguments={"x-message-ttl": duree_ms, "x-dead-letter-exchange": ""},
         )
         await file.bind(echange_reessai, arguments={"x-match": "all", ENTETE_PALIER: palier})
+    for base in topologie.files:
+        if not base.startswith("envoi."):
+            continue
+        # La clé de routage d'un message expiré est celle de sa publication,
+        # le nom de la file différée : la clé de renvoi le ramène dans sa file.
+        differee = await canal.declare_queue(
+            topologie.file_differee(base),
+            durable=True,
+            arguments={
+                "x-message-ttl": topologie.delai_resoumission_ms,
+                "x-dead-letter-exchange": "",
+                "x-dead-letter-routing-key": topologie.nom(base),
+            },
+        )
+        await differee.bind(echange, routing_key=topologie.file_differee(base))
 
 
 async def echouer(

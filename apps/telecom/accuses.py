@@ -24,6 +24,8 @@ def vers_json(accuse: Accuse) -> bytes:
             "libelle_operateur": accuse.libelle_operateur,
             "etat": str(accuse.etat),
             "horodatage": accuse.horodatage.isoformat(),
+            "refus_de_soumission": accuse.refus_de_soumission,
+            "temporaire": accuse.temporaire,
         }
     ).encode()
 
@@ -43,6 +45,8 @@ def depuis_json(corps: bytes) -> Accuse:
         libelle_operateur=donnees["libelle_operateur"],
         etat=donnees["etat"],
         horodatage=datetime.fromisoformat(donnees["horodatage"]),
+        refus_de_soumission=bool(donnees.get("refus_de_soumission", False)),
+        temporaire=bool(donnees.get("temporaire", False)),
     )
 
 

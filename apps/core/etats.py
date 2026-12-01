@@ -29,13 +29,15 @@ ETATS_TERMINAUX = frozenset(
 ETATS_D_ACCUSE = frozenset({Etat.LIVRE, Etat.NON_LIVRE, Etat.EXPIRE, Etat.REJETE})
 
 # Transitions permises. Un état terminal n'a aucune sortie. SOUMIS peut finir en
-# REJETE : un opérateur peut refuser un message après l'avoir accepté.
+# REJETE : un opérateur peut refuser un message après l'avoir accepté. SOUMIS
+# revient EN_FILE quand le SMSC le refuse pour un temps : la plateforme le
+# resoumet elle-même (journal.services, RESOUMISSIONS_MAX).
 TRANSITIONS: dict[str, frozenset[str]] = {
     Etat.RECU: frozenset({Etat.EN_ATTENTE, Etat.EN_FILE, Etat.SOUMIS, Etat.REJETE, Etat.ANNULE}),
     Etat.EN_ATTENTE: frozenset({Etat.EN_FILE, Etat.REJETE, Etat.ANNULE}),
     Etat.EN_FILE: frozenset({Etat.SOUMIS, Etat.EN_ATTENTE, Etat.REJETE, Etat.ANNULE}),
     Etat.SOUMIS: frozenset(
-        {Etat.LIVRE, Etat.NON_LIVRE, Etat.EXPIRE, Etat.SANS_ACCUSE, Etat.REJETE}
+        {Etat.LIVRE, Etat.NON_LIVRE, Etat.EXPIRE, Etat.SANS_ACCUSE, Etat.REJETE, Etat.EN_FILE}
     ),
     **{etat: frozenset() for etat in ETATS_TERMINAUX},
 }

@@ -123,6 +123,8 @@ def orphelins_depuis(connecteur_id, reference_smsc: str, depuis: datetime) -> li
             libelle_operateur=ligne.charge_utile["libelle_operateur"],
             etat=ligne.charge_utile["etat"],
             horodatage=parse_datetime(ligne.charge_utile["horodatage"]),
+            refus_de_soumission=bool(ligne.charge_utile.get("refus_de_soumission", False)),
+            temporaire=bool(ligne.charge_utile.get("temporaire", False)),
         )
         for ligne in lignes
     ]
