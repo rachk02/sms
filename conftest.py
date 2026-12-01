@@ -29,6 +29,15 @@ def django_db_setup(request, django_test_environment, django_db_blocker):
             if alias in connections:
                 connections[alias].close()
                 connections[alias].settings_dict["NAME"] = nom
+        # Toutes les connexions mènent à la même base : elles sont déclarées
+        # miroirs de `default`. Django ne vide alors la base qu'une fois à la
+        # fin d'un test transactionnel, au lieu d'une fois par connexion
+        # déclarée (environ 3 s chacune). Chaque connexion garde son rôle, et
+        # les transactions des tests simples les couvrent toutes, miroirs
+        # compris.
+        for alias in (*RACCROCHEES, "proprietaire"):
+            if alias != "default" and alias in connections:
+                connections[alias].settings_dict["TEST"]["MIRROR"] = "default"
     yield
     with django_db_blocker.unblock():
         for alias in RACCROCHEES:
