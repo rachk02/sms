@@ -43,6 +43,7 @@ ATTENDUS = {
     "webhook-desactiver": ("post", {ANONYME: CONNEXION, UTILISATEUR: 403, ADMIN: 404}),
     "webhook-reactiver": ("post", {ANONYME: CONNEXION, UTILISATEUR: 403, ADMIN: 404}),
     "alerte-solde": ("post", {ANONYME: CONNEXION, UTILISATEUR: 403, ADMIN: 302}),
+    "numeros-test": ("get", {ANONYME: CONNEXION, UTILISATEUR: 403, ADMIN: 200}),
     "second-facteur-activer": ("get", {ANONYME: CONNEXION, UTILISATEUR: 200, ADMIN: 200}),
     "second-facteur-codes": ("get", {ANONYME: CONNEXION, UTILISATEUR: 302, ADMIN: 302}),
     "second-facteur-verifier": ("get", {ANONYME: CONNEXION, UTILISATEUR: 200, ADMIN: 200}),

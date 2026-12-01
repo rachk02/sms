@@ -1222,14 +1222,16 @@ def envoyer_code_numero_test(client, numero: str):
         raise CodeRefuse(
             "Réseau du numéro inconnu : la table des préfixes de la plateforme ne le connaît pas."
         )
-    maintenant = timezone.now()
     with transaction.atomic():
         # Deux déclarations simultanées du même compte ne passent pas ensemble
-        # sous le plafond du jour.
+        # sous le plafond du jour. L'heure se lit après le verrou : lue avant,
+        # elle précéderait le code que la demande concurrente vient d'écrire,
+        # et le compte du jour le manquerait.
         with connection.cursor() as curseur:
             curseur.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"codes:{client.id}"]
             )
+        maintenant = timezone.now()
         debut_du_jour = timezone.localtime(maintenant).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
@@ -1237,7 +1239,7 @@ def envoyer_code_numero_test(client, numero: str):
             client_id=client.id,
             nature=Message.Nature.CODE,
             date_reception__gte=debut_du_jour,
-            date_reception__lte=maintenant,
+            date_reception__lt=debut_du_jour + timedelta(days=1),
         ).count()
         if envoyes >= CODES_PAR_JOUR:
             raise CodeRefuse(f"{CODES_PAR_JOUR} codes par jour au plus : réessayez demain.")
