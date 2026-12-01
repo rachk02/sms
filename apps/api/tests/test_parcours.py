@@ -33,6 +33,7 @@ from apps.comptes.models import CleApi, Client, Utilisateur
 from apps.comptes.services import creer_client, creer_utilisateur
 from apps.core.models import EvenementSortant
 from apps.credits import services as credits
+from apps.credits.models import VersionGrille
 from apps.expediteurs.models import Expediteur
 from apps.journal.services import WEBHOOK_SORTS
 from apps.telecom import prefixes
@@ -366,3 +367,21 @@ def test_l_exemple_de_reference_de_l_envoi_rend_ce_que_la_page_montre(client, co
     annonce_accepte, annonce_refuse = fiche.reponse["messages"]
     assert _sauf(accepte, "id", "recu_le") == _sauf(annonce_accepte, "id", "recu_le")
     assert refuse == annonce_refuse
+
+
+def test_sans_prefixes_ni_grille_le_premier_envoi_est_refuse(client, compte_neuf, espaces):
+    """Ce que dit docs/exploitation/avant-deploiement.md : sans table des
+    préfixes, RESEAU_INCONNU ; sans grille publique, TARIF_ABSENT ; bac à
+    sable compris."""
+    _, admin = compte_neuf
+    cle = _creer_cle_d_essai(client, admin)
+    envoi = ETAPES["3"].fiche
+    espaces("worker")
+    # La grille publiée prend fin : plus aucun tarif en vigueur.
+    VersionGrille.objects.filter(publiee=True).update(fin=timezone.now())
+    espaces("client")
+    sans_grille = _executer(client, envoi, cle, **{envoi.idempotence: "sans-grille"})
+    assert sans_grille.json()["messages"][0]["erreur"]["code"] == "TARIF_ABSENT"
+    prefixes.charger("", pays="BF")
+    sans_prefixes = _executer(client, envoi, cle, **{envoi.idempotence: "sans-prefixes"})
+    assert sans_prefixes.json()["messages"][0]["erreur"]["code"] == "RESEAU_INCONNU"
