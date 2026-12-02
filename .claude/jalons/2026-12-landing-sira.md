@@ -27,6 +27,7 @@
 - [2026-12-02 05:46:03] Bandeau d'annonces en liste défilante sur la copie fidèle (annonces.py), vérifié à 1440 et 390 px ; hors git.
 - [2026-12-02 06:18:56] Annonces du bandeau gérées depuis le back-office (table, services audités, écran, fichier publié par l'ordonnanceur), 207 tests verts ; commit à suivre.
 - [2026-12-02 09:11:44] Analyse des dix pages produit du modèle (construction/ANALYSE-PAGES.md, hors git) : gabarit commun, composants manquants, travaux à prévoir dans fidele.py, correspondance proposée avec Sira.
+- [2026-12-02 09:17:18] Script 17uskw9328n-j.js téléchargé (accord de l'utilisateur) ; correction de l'analyse : les blocs des pages produit sont des composants serveur, aucun script ne manque plus.
 
 ## Reste à faire et risques
 
@@ -37,3 +38,4 @@
 - Liste des modifications à apporter à la copie fidèle pour Sira, bloc par bloc, à décider avec l'utilisateur.
 - Annonces gérées par le back-office : faites ; reste à porter le bandeau défilant dans les gabarits du site public, qui lira annonces.json (voir docs/a-confirmer.md).
 - Pages produit : script 17uskw9328n-j.js à recevoir (ou accord pour le télécharger) ; correspondance des pages avec Sira à décider ; autres pages du modèle annoncées par l'utilisateur.
+- [2026-12-02 09:17:18] Correction de la ligne précédente sur les pages produit : le script est reçu, reste la correspondance des pages avec Sira et les autres pages annoncées.
