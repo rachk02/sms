@@ -13,6 +13,7 @@
 - 2026-12-02 23:13:18 : Règle temporaire jusqu'au 2026-12-03 07:00 : les sessions décident entre elles, testent et produisent ; limites permanentes maintenues.
 - 2026-12-02 23:34:25 : Hero de l'accueil remplacé par la vidéo aux cartes (cartes tree bark sur fond dark forest) ; Cim non utilisée (1,4 s sans la pièce) ; références de l'utilisateur limitées aux quatre images en trame sans texte, en bichromie.
 - 2026-12-02 23:34:25 : Une seule tâche lourde à la fois entre les sessions, faute de mémoire sur le poste.
+- 2026-12-02 23:44:32 : AFJ écartée ; aller-retour de Cim retenu pour une carte produit ; aVY réétiquetée en Azeret Mono avec onze mots de même longueur que l'original (dont NUMÉRO, STATUT et SIRA à la place de SEGMENT et d'une seconde LISTE) ; plaque laissée vierge si elle n'est pas propre à 04:30.
 
 ## Travaux
 
@@ -23,7 +24,7 @@
 ## Reste à faire et risques
 
 - Remplacements des médias de Pebble (115 sur 228 faits à 23:28), reconstruction de la copie fidèle et vérification des 33 pages.
-- Étiquettes de aVY et AFJ.
+- Étiquettes de aVY (AFJ écartée le 2026-12-02 à 23:44:32), livraison prévue au plus tard à 05:00.
 - Mémoire du poste juste : le harnais a arrêté des processus deux fois dans la soirée.
 - Avant 08:00, la fenêtre légale bloque toute campagne : l'envoi en direct se montre après 08:00.
 - Compte rendu des décisions de la nuit à l'utilisateur à 07:00.
