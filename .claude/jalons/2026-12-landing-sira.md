@@ -15,6 +15,7 @@
 - [2026-12-02 05:46:03] Bandeau d'annonces : alimenté à terme par le back-office, plusieurs annonces qui défilent (demande de l'utilisateur) ; partie Django suspendue aux réponses sur le cloisonnement, les droits de publication, l'affichage et le clic.
 - [2026-12-02 06:18:56] Annonces : fichier publié lu par le site (table réservée), publication par le super-administrateur et les rôles Support et Exploitation, défilement continu, un lien par annonce (réponses de l'utilisateur, journal du 2026-12-02).
 - [2026-12-02 10:18:07] Correspondance des pages du modèle avec Sira : toutes les propositions retenues par l'utilisateur (journal du même horodatage).
+- [2026-12-02 11:09:43] Estimateur de campagne pour /buy, raison sociale EL-IMMEKA, champ Ville, assistant et fenêtre des visites gardés et traduits, secteurs par étude de marché ; textes publics sans technique, en énoncés fermes (journal du même horodatage).
 
 ## Travaux
 
@@ -33,6 +34,7 @@
 - [2026-12-02 09:51:47] Copie fidèle étendue aux 25 pages du modèle (fidele.py, serveur.py, hors git), vérifiée dans Chrome à 1440 et 390 px ; socle complété.
 - [2026-12-02 10:38:51] Textes de Sira posés sur la copie fidèle : moteur textes.py et tables par page (hors git), éléments communs aux 25 pages et accueil, vérifiés dans Chrome à 1440 et 390 px.
 - [2026-12-02 10:42:03] Page « Accusés de réception » (fonction phare) sur la copie fidèle, textes tirés de la charte, vérifiée à 1440 et 390 px ; hors git.
+- [2026-12-02 11:29:59] Décisions appliquées, textes publics réécrits en énoncés fermes, assistant et fenêtre des visites traduits, étude des secteurs (ETUDE-SECTEURS.md) ; hors git.
 
 ## Reste à faire et risques
 
@@ -47,3 +49,4 @@
 - [2026-12-02 09:30:48] Toutes les pages du modèle sont reçues ; reste à étendre fidele.py aux 25 pages (flux en morceaux, médias communs, liens locaux, paiement Stripe neutralisé) et à décider la correspondance des pages avec Sira.
 - [2026-12-02 09:51:47] Copie fidèle des 25 pages faite ; reste la correspondance des pages avec Sira, à décider avec l'utilisateur, puis les modifications page par page.
 - [2026-12-02 10:38:51] Transformation commencée (éléments communs, accueil) ; restent la page produit suivante, puis les questions à l'utilisateur : estimateur ou achat de crédits, raison sociale, coordonnées, secteurs, validation des sections 2 et 3, champ Ville, fenêtre des visites et assistant du modèle.
+- [2026-12-02 11:29:59] Restent : page des usages par secteur (forme à décider), coordonnées de contact, lieux et offres de démonstration, validation des sections 2 et 3, pages produit suivantes.
