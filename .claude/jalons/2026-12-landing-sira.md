@@ -39,6 +39,7 @@
 - [2026-12-02 12:07:40] Pied de page fidèle au modèle : retraits annulés, contenu traduit sur place, zone « pied » dans textes.py, liens de Pebble neutralisés ; vérifié à 1440 et 390 px ; hors git.
 - [2026-12-02 12:27:28] Logo du modèle remplacé partout (pied, mascotte, bulle de l'assistant, favicon du kit), bouton de discussion de la capture retiré, lien Connexion vers la route de Sira ; vérifié dans Chrome ; hors git.
 - [2026-12-02 12:36:59] Animations du modèle vérifiées ; vidéos des pages produit rétablies (attributs data-expected vidés) ; hors git.
+- [2026-12-02 12:48:03] Référencement commencé : seo.py et seo.json (titres « Page | Sira », descriptions réelles ou marqueur, robots.txt et sitemap.xml selon l'adresse de base), vérifié sur les 25 pages ; hors git.
 
 ## Reste à faire et risques
 
@@ -55,3 +56,4 @@
 - [2026-12-02 10:38:51] Transformation commencée (éléments communs, accueil) ; restent la page produit suivante, puis les questions à l'utilisateur : estimateur ou achat de crédits, raison sociale, coordonnées, secteurs, validation des sections 2 et 3, champ Ville, fenêtre des visites et assistant du modèle.
 - [2026-12-02 11:29:59] Restent : page des usages par secteur (forme à décider), coordonnées de contact, lieux et offres de démonstration, validation des sections 2 et 3, pages produit suivantes.
 - [2026-12-02 12:07:40] Pied de page fait ; restent les logos du modèle, les règles de référencement, la vérification des animations, et les réponses sur la lettre d'information, les comptes de réseaux sociaux et la note du bas.
+- [2026-12-02 12:48:03] Pied, logos, animations et premières règles de référencement faits ; restent les réponses de l'utilisateur : domaine, image de partage, règle des h1, lettre d'information, comptes de réseaux sociaux, note du bas, forme de la page des secteurs, démonstrations et lieux, coordonnées.
