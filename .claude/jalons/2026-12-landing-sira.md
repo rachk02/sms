@@ -17,9 +17,11 @@
 - [2026-12-01 23:14:37] Section 1 validée par l'utilisateur (journal 2026-12-01 23:04:53).
 - [2026-12-01 23:14:37] Sections 2 (cartes de fonctions) et 3 (usages, carte produit) construites, banc CSP vert, hauteurs égales au modèle à 1440 px ; hors git.
 - [2026-12-01 23:14:37] Trois propositions du symbole dans la couleur du logo du modèle (dark forest), hors git ; dossier de dépôt des vidéos créé.
+- [2026-12-02 00:14:08] Direction artistique : six propositions complètes (couleurs, polices, logo, motif animé, images, mouvement, états) appliquées aux sections 1 à 3, banc CSP vert et contrastes AA ; hors git (docs_of_interest/identite/direction-artistique).
 
 ## Reste à faire et risques
 
 - Réponses de l'utilisateur aux questions E1 à E10 de construction/ECARTS.md.
 - Sections 4 à 8 (témoignages, grille, questions, pied de page), puis interactions (sira.js) et portage en gabarits Django.
 - Risque de droits sur une reprise aussi proche d'un site tiers (E9) ; proximité du logo de Pebble avec le symbole Giratoire (E8).
+- Choix de l'utilisateur parmi les six directions (ou leur combinaison), qui fixe palette, polices, logo et motif ; droits des médias déposés avant toute publication.
