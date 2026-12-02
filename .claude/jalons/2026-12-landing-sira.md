@@ -36,6 +36,7 @@
 - [2026-12-02 10:42:03] Page « Accusés de réception » (fonction phare) sur la copie fidèle, textes tirés de la charte, vérifiée à 1440 et 390 px ; hors git.
 - [2026-12-02 11:29:59] Décisions appliquées, textes publics réécrits en énoncés fermes, assistant et fenêtre des visites traduits, étude des secteurs (ETUDE-SECTEURS.md) ; hors git.
 - [2026-12-02 12:07:40] Pied de page fidèle au modèle : retraits annulés, contenu traduit sur place, zone « pied » dans textes.py, liens de Pebble neutralisés ; vérifié à 1440 et 390 px ; hors git.
+- [2026-12-02 12:27:28] Logo du modèle remplacé partout (pied, mascotte, bulle de l'assistant, favicon du kit), bouton de discussion de la capture retiré, lien Connexion vers la route de Sira ; vérifié dans Chrome ; hors git.
 
 ## Reste à faire et risques
 
