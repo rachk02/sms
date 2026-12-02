@@ -49,6 +49,7 @@
 - [2026-12-02 13:50:48] Neuf pages par secteur construites sur le gabarit work-remotely (route réécrite, textes par secteur, têtes et sitemap), vérifiées dans Chrome ; hors git.
 - [2026-12-02 13:58:10] Correction des textes par secteur : nom d'expéditeur affirmé seulement une fois validé (repli sur le numéro court sinon) ; reconstruit et vérifié ; hors git.
 - [2026-12-02 15:26:16] Page d'entrée des secteurs (neuf cartes liées), favicon, 33 pages à leurs adresses de Sira, liens vers Pebble retirés ; vérifié dans Chrome ; hors git.
+- [2026-12-02 15:58:36] Identifiants internes du modèle renommés et contrôle de construction sur « pebble » (restes admis listés) ; vérifié dans Chrome ; hors git.
 
 ## Reste à faire et risques
 
