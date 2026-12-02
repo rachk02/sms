@@ -52,6 +52,8 @@
 - [2026-12-02 15:58:36] Identifiants internes du modèle renommés et contrôle de construction sur « pebble » (restes admis listés) ; vérifié dans Chrome ; hors git.
 - [2026-12-02 18:01:58] Reproductions fidèles, lot 1 : deux images en trame de points et vidéo aux courbes de points, mesurées et comparées côte à côte ; hors git.
 - [2026-12-02 18:13:47] Correction de la ligne précédente : les écarts de ton annoncés étaient acquis d'avance ; épreuve à l'aveugle des deux trames ajoutée (aucun pixel de la référence), vidéo retouchée, écarts mesurés notés dans sorties/comparaison.html ; hors git.
+- [2026-12-02 19:18:28] Reproductions fidèles, lot 2 : affiche à fond lumineux reproduite, avec épreuve à l'aveugle et écarts notés ; hors git.
+- [2026-12-02 20:33:02] Reproductions fidèles, lot 2 : vidéo aux feuilles de particules reproduite au même format, réactions au survol mesurées et comparées carte par carte, vidéo côte à côte et planche fixe ; hors git.
 
 ## Reste à faire et risques
 
@@ -73,3 +75,4 @@
 - [2026-12-02 13:50:48] Neuf pages par secteur faites. Restent : liens internes vers les quatre nouvelles pages (proposition : /experience comme page d'entrée des secteurs), libellés des boutons du carrousel de l'accueil, lien « En savoir plus » vers la page de l'application, photos où se lit Pebble ; coordonnées d'EL-IMMEKA, démonstrations, usage des six pages écartées ou gardées pour plus tard, image de partage, images et vidéos, disponibilité de sira.com.
 - [2026-12-02 13:58:10] À ajouter aux points à trancher : le lien « Usages » de l'en-tête mène à /experience, encore en anglais ; formulation des codes à usage unique sur l'accueil (vraie pour un envoi unitaire seulement).
 - [2026-12-02 15:26:16] Page d'entrée des secteurs, favicon et adresses faits. Restent : image de partage (pointe encore sur pebblelife.com), trois vidéos de /estimer hébergées chez Pebble, coordonnées et courriels d'EL-IMMEKA, agendas de démonstration, libellés des boutons du carrousel de l'accueil, photos où se lit Pebble, disponibilité de sira.com.
+- [2026-12-02 20:33:02] Reproductions fidèles : lots 1 et 2 livrés, en attente du verdict de l'utilisateur avant toute proposition pour Sira ; possible version à l'aveugle de la vidéo aux feuilles ; restent les affiches Drory et Wayfinder (mise en page seulement) et la vidéo à étiquettes (étiquettes seulement).
