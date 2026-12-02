@@ -31,6 +31,7 @@
 - [2026-12-02 09:17:18] Script 17uskw9328n-j.js téléchargé (accord de l'utilisateur) ; correction de l'analyse : les blocs des pages produit sont des composants serveur, aucun script ne manque plus.
 - [2026-12-02 09:30:48] Analyse des quatorze autres pages du modèle et téléchargement des quatre derniers scripts : les 25 pages ont tout leur code ; correspondance proposée avec Sira.
 - [2026-12-02 09:51:47] Copie fidèle étendue aux 25 pages du modèle (fidele.py, serveur.py, hors git), vérifiée dans Chrome à 1440 et 390 px ; socle complété.
+- [2026-12-02 10:38:51] Textes de Sira posés sur la copie fidèle : moteur textes.py et tables par page (hors git), éléments communs aux 25 pages et accueil, vérifiés dans Chrome à 1440 et 390 px.
 
 ## Reste à faire et risques
 
@@ -44,3 +45,4 @@
 - [2026-12-02 09:17:18] Correction de la ligne précédente sur les pages produit : le script est reçu, reste la correspondance des pages avec Sira et les autres pages annoncées.
 - [2026-12-02 09:30:48] Toutes les pages du modèle sont reçues ; reste à étendre fidele.py aux 25 pages (flux en morceaux, médias communs, liens locaux, paiement Stripe neutralisé) et à décider la correspondance des pages avec Sira.
 - [2026-12-02 09:51:47] Copie fidèle des 25 pages faite ; reste la correspondance des pages avec Sira, à décider avec l'utilisateur, puis les modifications page par page.
+- [2026-12-02 10:38:51] Transformation commencée (éléments communs, accueil) ; restent la page produit suivante, puis les questions à l'utilisateur : estimateur ou achat de crédits, raison sociale, coordonnées, secteurs, validation des sections 2 et 3, champ Ville, fenêtre des visites et assistant du modèle.
