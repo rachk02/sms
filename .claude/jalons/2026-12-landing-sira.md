@@ -20,6 +20,7 @@
 - [2026-12-02 13:13:54] Assistant de discussion retiré (demande de l'utilisateur), qui corrige la décision de le garder et le traduire (2026-12-02 11:09:43) ; structure des h1 du modèle gardée ; note du bas sans FCFA.
 - [2026-12-02 13:22:00] Domaine sira.com (à confirmer) ; une page par secteur, neuf secteurs tirés de l'étude et des plateformes comparables.
 - [2026-12-02 13:50:48] Cinq secteurs sur les adresses de cas d'usage du modèle, quatre sur des adresses nouvelles ; un seul nom par secteur partout ; source ETUDE ajoutée aux tables de textes.
+- [2026-12-02 15:26:16] /experience devient la page d'entrée des secteurs (/secteurs) ; favicon tiré du symbole affiché, couleur #3C4235 ; adresses de Sira pour toutes les pages (textes-sira/adresses.json), plus aucun lien vers Pebble (demandes de l'utilisateur).
 
 ## Travaux
 
@@ -47,6 +48,7 @@
 - [2026-12-02 13:22:00] Canonique absolu, robots.txt, sitemap.xml et llms.txt sur sira.com ; étude des secteurs complétée (neuf pages) ; hors git.
 - [2026-12-02 13:50:48] Neuf pages par secteur construites sur le gabarit work-remotely (route réécrite, textes par secteur, têtes et sitemap), vérifiées dans Chrome ; hors git.
 - [2026-12-02 13:58:10] Correction des textes par secteur : nom d'expéditeur affirmé seulement une fois validé (repli sur le numéro court sinon) ; reconstruit et vérifié ; hors git.
+- [2026-12-02 15:26:16] Page d'entrée des secteurs (neuf cartes liées), favicon, 33 pages à leurs adresses de Sira, liens vers Pebble retirés ; vérifié dans Chrome ; hors git.
 
 ## Reste à faire et risques
 
@@ -67,3 +69,4 @@
 - [2026-12-02 13:22:00] Restent : construire les neuf pages par secteur, coordonnées d'EL-IMMEKA, démonstrations, usage des six pages écartées ou gardées pour plus tard, image de partage après examen du kit, images et vidéos ; vérifier la disponibilité de sira.com.
 - [2026-12-02 13:50:48] Neuf pages par secteur faites. Restent : liens internes vers les quatre nouvelles pages (proposition : /experience comme page d'entrée des secteurs), libellés des boutons du carrousel de l'accueil, lien « En savoir plus » vers la page de l'application, photos où se lit Pebble ; coordonnées d'EL-IMMEKA, démonstrations, usage des six pages écartées ou gardées pour plus tard, image de partage, images et vidéos, disponibilité de sira.com.
 - [2026-12-02 13:58:10] À ajouter aux points à trancher : le lien « Usages » de l'en-tête mène à /experience, encore en anglais ; formulation des codes à usage unique sur l'accueil (vraie pour un envoi unitaire seulement).
+- [2026-12-02 15:26:16] Page d'entrée des secteurs, favicon et adresses faits. Restent : image de partage (pointe encore sur pebblelife.com), trois vidéos de /estimer hébergées chez Pebble, coordonnées et courriels d'EL-IMMEKA, agendas de démonstration, libellés des boutons du carrousel de l'accueil, photos où se lit Pebble, disponibilité de sira.com.
