@@ -19,6 +19,7 @@
 - [2026-12-02 12:36:59] Respecter les animations du modèle (instruction permanente de l'utilisateur, remarque du 2026-12-02 11:44:59).
 - [2026-12-02 13:13:54] Assistant de discussion retiré (demande de l'utilisateur), qui corrige la décision de le garder et le traduire (2026-12-02 11:09:43) ; structure des h1 du modèle gardée ; note du bas sans FCFA.
 - [2026-12-02 13:22:00] Domaine sira.com (à confirmer) ; une page par secteur, neuf secteurs tirés de l'étude et des plateformes comparables.
+- [2026-12-02 13:50:48] Cinq secteurs sur les adresses de cas d'usage du modèle, quatre sur des adresses nouvelles ; un seul nom par secteur partout ; source ETUDE ajoutée aux tables de textes.
 
 ## Travaux
 
@@ -44,6 +45,7 @@
 - [2026-12-02 12:48:03] Référencement commencé : seo.py et seo.json (titres « Page | Sira », descriptions réelles ou marqueur, robots.txt et sitemap.xml selon l'adresse de base), vérifié sur les 25 pages ; hors git.
 - [2026-12-02 13:13:54] Assistant retiré des 25 pages, note du bas raccourcie ; vérifié dans Chrome ; hors git.
 - [2026-12-02 13:22:00] Canonique absolu, robots.txt, sitemap.xml et llms.txt sur sira.com ; étude des secteurs complétée (neuf pages) ; hors git.
+- [2026-12-02 13:50:48] Neuf pages par secteur construites sur le gabarit work-remotely (route réécrite, textes par secteur, têtes et sitemap), vérifiées dans Chrome ; hors git.
 
 ## Reste à faire et risques
 
@@ -62,3 +64,4 @@
 - [2026-12-02 12:07:40] Pied de page fait ; restent les logos du modèle, les règles de référencement, la vérification des animations, et les réponses sur la lettre d'information, les comptes de réseaux sociaux et la note du bas.
 - [2026-12-02 12:48:03] Pied, logos, animations et premières règles de référencement faits ; restent les réponses de l'utilisateur : domaine, image de partage, règle des h1, lettre d'information, comptes de réseaux sociaux, note du bas, forme de la page des secteurs, démonstrations et lieux, coordonnées.
 - [2026-12-02 13:22:00] Restent : construire les neuf pages par secteur, coordonnées d'EL-IMMEKA, démonstrations, usage des six pages écartées ou gardées pour plus tard, image de partage après examen du kit, images et vidéos ; vérifier la disponibilité de sira.com.
+- [2026-12-02 13:50:48] Neuf pages par secteur faites. Restent : liens internes vers les quatre nouvelles pages (proposition : /experience comme page d'entrée des secteurs), libellés des boutons du carrousel de l'accueil, lien « En savoir plus » vers la page de l'application, photos où se lit Pebble ; coordonnées d'EL-IMMEKA, démonstrations, usage des six pages écartées ou gardées pour plus tard, image de partage, images et vidéos, disponibilité de sira.com.
