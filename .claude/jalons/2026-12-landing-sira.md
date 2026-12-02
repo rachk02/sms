@@ -17,6 +17,7 @@
 - [2026-12-02 10:18:07] Correspondance des pages du modèle avec Sira : toutes les propositions retenues par l'utilisateur (journal du même horodatage).
 - [2026-12-02 11:09:43] Estimateur de campagne pour /buy, raison sociale EL-IMMEKA, champ Ville, assistant et fenêtre des visites gardés et traduits, secteurs par étude de marché ; textes publics sans technique, en énoncés fermes (journal du même horodatage).
 - [2026-12-02 12:36:59] Respecter les animations du modèle (instruction permanente de l'utilisateur, remarque du 2026-12-02 11:44:59).
+- [2026-12-02 13:13:54] Assistant de discussion retiré (demande de l'utilisateur), qui corrige la décision de le garder et le traduire (2026-12-02 11:09:43) ; structure des h1 du modèle gardée ; note du bas sans FCFA.
 
 ## Travaux
 
@@ -40,6 +41,7 @@
 - [2026-12-02 12:27:28] Logo du modèle remplacé partout (pied, mascotte, bulle de l'assistant, favicon du kit), bouton de discussion de la capture retiré, lien Connexion vers la route de Sira ; vérifié dans Chrome ; hors git.
 - [2026-12-02 12:36:59] Animations du modèle vérifiées ; vidéos des pages produit rétablies (attributs data-expected vidés) ; hors git.
 - [2026-12-02 12:48:03] Référencement commencé : seo.py et seo.json (titres « Page | Sira », descriptions réelles ou marqueur, robots.txt et sitemap.xml selon l'adresse de base), vérifié sur les 25 pages ; hors git.
+- [2026-12-02 13:13:54] Assistant retiré des 25 pages, note du bas raccourcie ; vérifié dans Chrome ; hors git.
 
 ## Reste à faire et risques
 
