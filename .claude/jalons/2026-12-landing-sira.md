@@ -51,6 +51,7 @@
 - [2026-12-02 15:26:16] Page d'entrée des secteurs (neuf cartes liées), favicon, 33 pages à leurs adresses de Sira, liens vers Pebble retirés ; vérifié dans Chrome ; hors git.
 - [2026-12-02 15:58:36] Identifiants internes du modèle renommés et contrôle de construction sur « pebble » (restes admis listés) ; vérifié dans Chrome ; hors git.
 - [2026-12-02 18:01:58] Reproductions fidèles, lot 1 : deux images en trame de points et vidéo aux courbes de points, mesurées et comparées côte à côte ; hors git.
+- [2026-12-02 18:13:47] Correction de la ligne précédente : les écarts de ton annoncés étaient acquis d'avance ; épreuve à l'aveugle des deux trames ajoutée (aucun pixel de la référence), vidéo retouchée, écarts mesurés notés dans sorties/comparaison.html ; hors git.
 
 ## Reste à faire et risques
 
