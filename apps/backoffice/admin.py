@@ -46,12 +46,13 @@ from apps.paiements.models import Facture, Reglage, Transaction
 from apps.support import engagement as support_engagement
 from apps.support import selectors as support_selectors
 from apps.support import services as support
-from apps.support.models import Incident, Ticket
+from apps.support.models import Annonce, Incident, Ticket
 from apps.telecom import services as telecom
 from apps.telecom.models import Connecteur, IncidentLiaison, Route
 
 from . import selectors
 from .forms import (
+    AnnonceForm,
     AvoirForm,
     ClotureForm,
     ConfirmationForm,
@@ -1853,3 +1854,51 @@ class IncidentAdmin(admin.ModelAdmin):
                 for p in incident.publications.all()
             ],
         )
+
+
+@admin.register(Annonce)
+class AnnonceAdmin(admin.ModelAdmin):
+    """Annonces du bandeau du site public (décisions du 2 décembre 2026). Les
+    annonces en cours défilent dans le bandeau, par ordre croissant. Le site
+    les lit dans le fichier que l'ordonnanceur publie chaque minute. Une
+    annonce ne se supprime pas : elle se retire, et reste dans l'historique."""
+
+    form = AnnonceForm
+    list_display = ("texte", "ordre", "debut_le", "fin_le", "en_cours")
+    list_filter = (("fin_le", admin.EmptyFieldListFilter),)
+    date_hierarchy = "debut_le"
+    search_fields = ("texte",)
+    actions = ("retirer",)
+
+    @admin.display(description="En cours", boolean=True)
+    def en_cours(self, annonce):
+        maintenant = timezone.now()
+        return annonce.debut_le <= maintenant and (
+            annonce.fin_le is None or annonce.fin_le > maintenant
+        )
+
+    def get_changeform_initial_data(self, request):
+        return {"debut_le": timezone.localtime().replace(second=0, microsecond=0)}
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        support.enregistrer_annonce(obj, agent=request.user, adresse_ip=adresse_ip(request))
+
+    @admin.action(description="Retirer du site les annonces choisies", permissions=["change"])
+    def retirer(self, request, queryset):
+        retirees, refus = 0, []
+        for annonce in queryset:
+            try:
+                support.retirer_annonce(annonce, agent=request.user, adresse_ip=adresse_ip(request))
+            except support.AnnonceRefusee as erreur:
+                refus.append(f"{annonce.texte} : {erreur}")
+            else:
+                retirees += 1
+        if retirees:
+            messages.success(
+                request, f"{retirees} annonce(s) retirée(s). Le site se met à jour sous une minute."
+            )
+        for texte in refus:
+            messages.warning(request, texte)

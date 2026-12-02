@@ -749,6 +749,18 @@ Les deux tables d'incident sont réservées aux workers et au back-office
 porte aussi `modifie_le`. La page publique ne les lit pas : elle lit le
 fichier que l'ordonnanceur publie.
 
+**`support_annonce`** (décisions du 2 décembre 2026) : `id`, `texte` (160
+caractères, texte brut sur une ligne), `libelle_lien` (40) et `lien` (300),
+vides ensemble ou remplis ensemble, l'adresse commençant par `/`, `#` ou
+`https://`, `ordre` entier positif, `debut_le`, `fin_le` nulle pour une annonce
+sans fin, `cree_le`, `modifie_le`. Index sur `(debut_le, fin_le)`. Table de
+plateforme, sans `client_id`, réservée aux workers et au back-office (sécurité
+par ligne forcée sans politique, `core` 0049). Une annonce ne se supprime pas :
+`support.retirer_annonce` porte sa fin à l'instant du retrait. Le site public
+ne lit pas la table : chaque minute, l'ordonnanceur dépose les annonces en cours,
+par `ordre` puis `debut_le`, dans `annonces.json`, à côté de la page d'état.
+Écrites par le super-administrateur et les rôles Support et Exploitation.
+
 ## api
 
 **`api_idempotence`** conserve vingt-quatre heures la réponse produite pour un

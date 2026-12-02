@@ -79,6 +79,7 @@ RESERVEES_AUX_WORKERS = (
     "telecom_incident_liaison",
     "support_incident",
     "support_publication_incident",
+    "support_annonce",
     "telecom_route",
     "core_evenement_sortant",
     "core_courriel",

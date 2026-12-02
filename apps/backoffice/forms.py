@@ -3,7 +3,8 @@ from django import forms
 from apps.comptes.models import Client, Piece, pieces_attendues
 from apps.credits.models import Grille
 from apps.paiements.services import MANUELS
-from apps.support.models import Incident, Ticket
+from apps.support.models import Annonce, Incident, Ticket
+from apps.support.services import AnnonceRefusee, verifier_annonce
 from apps.telecom.models import Connecteur, Operateur
 from apps.telecom.services import ConfigurationRefusee, verifier_parametres
 
@@ -330,3 +331,44 @@ class PublicationIncidentForm(forms.Form):
         help_text="L'avancement, toutes les trente minutes même sans nouveauté ; au "
         "rétablissement, ce qui a été perdu et ce qui a été repris.",
     )
+
+
+class AnnonceForm(forms.ModelForm):
+    """Une annonce du bandeau du site public. Les règles vivent dans
+    support.services : le formulaire les appelle pour répondre avant
+    l'enregistrement."""
+
+    class Meta:
+        model = Annonce
+        fields = ("texte", "libelle_lien", "lien", "ordre", "debut_le", "fin_le")
+        labels = {
+            "texte": "Texte",
+            "libelle_lien": "Libellé du lien",
+            "lien": "Adresse du lien",
+            "ordre": "Ordre de défilement",
+            "debut_le": "Début",
+            "fin_le": "Fin",
+        }
+        help_texts = {
+            "texte": "Une ligne de texte brut, 160 caractères au plus. Publiée telle quelle.",
+            "libelle_lien": "Facultatif, avec l'adresse : par exemple « Lire la documentation ».",
+            "lien": "Une page du site (/...), une ancre (#...) ou une adresse https://.",
+            "ordre": "Les annonces en cours défilent par ordre croissant.",
+            "debut_le": "L'annonce paraît sur le site à la première publication qui suit.",
+            "fin_le": "Laissez vide pour une annonce sans fin ; elle se retire à tout moment.",
+        }
+
+    def clean(self):
+        donnees = super().clean()
+        if not self.errors:
+            try:
+                verifier_annonce(
+                    texte=donnees.get("texte"),
+                    libelle_lien=donnees.get("libelle_lien"),
+                    lien=donnees.get("lien"),
+                    debut_le=donnees.get("debut_le"),
+                    fin_le=donnees.get("fin_le"),
+                )
+            except AnnonceRefusee as refus:
+                raise forms.ValidationError(str(refus)) from refus
+        return donnees

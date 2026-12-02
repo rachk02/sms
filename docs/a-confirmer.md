@@ -1034,3 +1034,30 @@ de développement envoie quelque chose (`manage.py semer_developpement`).
   lot 2 y étant rattachés (clés PROTECT). Le connecteur a été désactivé par
   `telecom.enregistrer_connecteur`, audité ; l'ordonnanceur ne l'interroge
   plus. Le supprimer demande de décider d'abord du sort de ces lignes.
+
+## Annonces du bandeau du site public, 2 décembre 2026
+
+Décidé par l'utilisateur : table réservée au back-office, lue par le site au
+travers d'un fichier publié ; publication par le super-administrateur et les
+rôles Support et Exploitation ; défilement continu de toutes les annonces en
+cours ; un lien par annonce. Restent à confirmer :
+
+- **Dépôt du fichier** (choix fait, à confirmer) : `annonces.json` est déposé
+  dans le même dépôt public que la page d'état (`settings.PAGE_ETAT`), dont
+  l'hébergement n'est pas encore choisi. Le site public devra le lire depuis
+  ce dépôt.
+- **Lecture par la future page d'accueil** (à décider au portage) : la vue
+  `accueil` vit dans `comptes`, en première couche, et ne peut pas lire
+  `support`. La page d'accueil portée lira le fichier publié (navigateur ou
+  serveur), sans importer `support` ; sinon elle devra vivre en cinquième
+  couche ou au-dessus (`tests/test_couches.py`).
+- **Délai de parution** (choix fait, à confirmer) : une annonce créée, modifiée
+  ou retirée paraît sur le site sous une minute, au rythme de la page d'état.
+- **Nombre d'annonces simultanées** (non borné, à confirmer) : rien ne limite
+  aujourd'hui le nombre d'annonces en cours ; un bandeau trop long défile
+  lentement.
+- **Composant du bandeau** : la démonstration (copie fidèle de la page modèle,
+  hors dépôt) fait défiler la liste avec arrêt au survol et au focus, bouton
+  pause au clavier et au toucher, et affichage fixe en mouvement réduit ; il
+  reste à le porter dans les gabarits du site public.
+

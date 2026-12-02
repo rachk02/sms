@@ -169,6 +169,7 @@ class Ordonnanceur(Worker):
         from apps.journal.services import creer_partitions_a_venir, purger_partitions_anciennes
         from apps.paiements.services import facturer_en_attente
         from apps.paiements.services import relancer as relancer_paiements
+        from apps.support.annonces import publier as publier_annonces
         from apps.support.page_etat import publier as publier_page_etat
         from apps.support.services import traiter_echeances
         from apps.telecom.sante import surveiller
@@ -218,6 +219,8 @@ class Ordonnanceur(Worker):
                         await sync_to_async(traiter_echeances)()
                         # Page publique d'état, poussée chaque minute (T-103).
                         await sync_to_async(publier_page_etat)()
+                        # Annonces du bandeau du site public (décision du 2 décembre).
+                        await sync_to_async(publier_annonces)()
                         # Rapprochement du registre à 02 h 00, heure de
                         # Ouagadougou, une fois par jour, même après un
                         # redémarrage (décision C3).

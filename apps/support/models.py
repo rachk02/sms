@@ -192,3 +192,31 @@ class PublicationIncident(Identifiable):
         verbose_name = "publication d'incident"
         verbose_name_plural = "publications d'incident"
         ordering = ["publiee_le"]
+
+
+class Annonce(Identifiable):
+    """Annonce du bandeau du site public (décisions du 2 décembre 2026). Table de
+    la plateforme, sans client, réservée au back-office et aux workers : le site
+    public ne la lit pas, il lit le fichier que l'ordonnanceur publie chaque
+    minute (`annonces.publier`). Texte brut, sur une ligne : les annonces en
+    cours défilent les unes après les autres. Une annonce ne se supprime pas,
+    elle se retire (sa fin passe à l'instant du retrait)."""
+
+    texte = models.CharField(max_length=160)
+    libelle_lien = models.CharField(max_length=40, blank=True)
+    lien = models.CharField(max_length=300, blank=True)
+    ordre = models.PositiveSmallIntegerField(default=0)
+    debut_le = models.DateTimeField()
+    fin_le = models.DateTimeField(null=True, blank=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "support_annonce"
+        verbose_name = "annonce du site public"
+        verbose_name_plural = "annonces du site public"
+        ordering = ["ordre", "debut_le"]
+        indexes = [models.Index(fields=["debut_le", "fin_le"], name="annonce_fenetre")]
+
+    def __str__(self):
+        return self.texte

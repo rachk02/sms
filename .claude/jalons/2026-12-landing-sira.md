@@ -13,6 +13,7 @@
 - [2026-12-02 05:10:45] Base de travail : copie fidèle de la page modèle avec son code d'origine, ses animations, images et vidéos ; les modifications pour Sira se décideront ensuite sur cette base (demande de l'utilisateur).
 - [2026-12-02 05:18:59] Copie fidèle, hero : titre de Sira et symbole Giratoire aux bouts arrondis (B), avec l'effet de survol d'origine (demande de l'utilisateur).
 - [2026-12-02 05:46:03] Bandeau d'annonces : alimenté à terme par le back-office, plusieurs annonces qui défilent (demande de l'utilisateur) ; partie Django suspendue aux réponses sur le cloisonnement, les droits de publication, l'affichage et le clic.
+- [2026-12-02 06:18:56] Annonces : fichier publié lu par le site (table réservée), publication par le super-administrateur et les rôles Support et Exploitation, défilement continu, un lien par annonce (réponses de l'utilisateur, journal du 2026-12-02).
 
 ## Travaux
 
@@ -24,6 +25,7 @@
 - [2026-12-02 05:10:45] Copie fidèle (interface/landing/fidele) : flux React réparé, traceurs neutralisés, interactions vérifiées à 1440 et 390 px ; hors git.
 - [2026-12-02 05:18:59] Hero et logo de Sira posés sur la copie fidèle (modifs_sira.py), rotation au survol vérifiée ; hors git.
 - [2026-12-02 05:46:03] Bandeau d'annonces en liste défilante sur la copie fidèle (annonces.py), vérifié à 1440 et 390 px ; hors git.
+- [2026-12-02 06:18:56] Annonces du bandeau gérées depuis le back-office (table, services audités, écran, fichier publié par l'ordonnanceur), 207 tests verts ; commit à suivre.
 
 ## Reste à faire et risques
 
@@ -32,4 +34,4 @@
 - Risque de droits sur une reprise aussi proche d'un site tiers (E9) ; proximité du logo de Pebble avec le symbole Giratoire (E8).
 - Choix de l'utilisateur parmi les six directions (ou leur combinaison), qui fixe palette, polices, logo et motif ; droits des médias déposés avant toute publication.
 - Liste des modifications à apporter à la copie fidèle pour Sira, bloc par bloc, à décider avec l'utilisateur.
-- Annonces gérées par le back-office : table, service audité, écrans d'administration, sélecteur pour le site public, tests (dont cloisonnement), après les réponses de l'utilisateur.
+- Annonces gérées par le back-office : faites ; reste à porter le bandeau défilant dans les gabarits du site public, qui lira annonces.json (voir docs/a-confirmer.md).

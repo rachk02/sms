@@ -31,6 +31,8 @@ ROLES = {
         "backoffice.reinitialiser_second_facteur": None,
         "support.ticket": ("view", "add", "change"),
         "support.incident": _VOIR,
+        # Annonces du bandeau du site public (décision du 2 décembre 2026).
+        "support.annonce": ("view", "add", "change"),
     },
     EXPLOITATION: {
         "comptes.client": _VOIR,
@@ -49,6 +51,8 @@ ROLES = {
         "support.ticket": ("view", "change"),
         # Qui publie sur la page d'état, à confirmer (point ouvert du support).
         "support.incident": ("view", "add", "change"),
+        # Annonces du bandeau du site public (décision du 2 décembre 2026).
+        "support.annonce": ("view", "add", "change"),
     },
     FINANCE: {
         "comptes.client": _VOIR,

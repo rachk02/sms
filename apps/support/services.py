@@ -20,7 +20,7 @@ from apps.core.courriels import envoyer
 from apps.core.evenements import publier
 
 from . import engagement
-from .models import Incident, MessageTicket, PieceTicket, PublicationIncident, Ticket
+from .models import Annonce, Incident, MessageTicket, PieceTicket, PublicationIncident, Ticket
 
 E = Ticket.Etat
 
@@ -570,3 +570,104 @@ def publier_incident(incident: Incident, *, texte: str, etat: str, agent, adress
         adresse_ip=adresse_ip,
     )
     return incident
+
+
+# Annonces du bandeau du site public (décisions du 2 décembre 2026)
+
+
+class AnnonceRefusee(ValueError):
+    pass
+
+
+def _champs_annonce(annonce: Annonce) -> dict:
+    return {
+        "texte": annonce.texte,
+        "libelle_lien": annonce.libelle_lien,
+        "lien": annonce.lien,
+        "ordre": annonce.ordre,
+        "debut_le": annonce.debut_le.isoformat() if annonce.debut_le else None,
+        "fin_le": annonce.fin_le.isoformat() if annonce.fin_le else None,
+    }
+
+
+def verifier_annonce(*, texte: str, libelle_lien: str, lien: str, debut_le, fin_le) -> None:
+    """Les règles d'une annonce, appelées par le formulaire du back-office pour
+    répondre champ par champ, et de nouveau à l'enregistrement."""
+    texte = (texte or "").strip()
+    libelle_lien, lien = (libelle_lien or "").strip(), (lien or "").strip()
+    if not texte:
+        raise AnnonceRefusee("Le texte de l'annonce est vide.")
+    if any(c in texte + libelle_lien for c in "<>\r\n"):
+        raise AnnonceRefusee("Une annonce est un texte brut sur une ligne, sans balise.")
+    if bool(libelle_lien) != bool(lien):
+        raise AnnonceRefusee("Un lien demande à la fois son libellé et son adresse.")
+    # Une page du site (/...), une ancre de la page (#...) ou une adresse sécurisée.
+    if lien and not (
+        (lien.startswith("/") and not lien.startswith("//"))
+        or lien.startswith("#")
+        or lien.startswith("https://")
+    ):
+        raise AnnonceRefusee(
+            "L'adresse du lien commence par /, # ou https:// (pas de http:// ni de javascript:)."
+        )
+    if lien and any(c.isspace() for c in lien):
+        raise AnnonceRefusee("L'adresse du lien ne contient pas d'espace.")
+    if debut_le is None:
+        raise AnnonceRefusee("Indiquez le début de l'annonce.")
+    if fin_le is not None and fin_le <= debut_le:
+        raise AnnonceRefusee("La fin de l'annonce suit son début.")
+
+
+@transaction.atomic
+def enregistrer_annonce(annonce: Annonce, *, agent, adresse_ip=None) -> Annonce:
+    """Crée ou modifie une annonce. Elle paraît sur le site public à la
+    publication suivante du fichier des annonces, sous une minute."""
+    annonce.texte = (annonce.texte or "").strip()
+    annonce.libelle_lien = (annonce.libelle_lien or "").strip()
+    annonce.lien = (annonce.lien or "").strip()
+    verifier_annonce(
+        texte=annonce.texte,
+        libelle_lien=annonce.libelle_lien,
+        lien=annonce.lien,
+        debut_le=annonce.debut_le,
+        fin_le=annonce.fin_le,
+    )
+    creation = annonce._state.adding
+    avant = None
+    if not creation:
+        avant = _champs_annonce(Annonce.objects.select_for_update().get(id=annonce.id))
+    annonce.save()
+    auditer(
+        "support.annonce.creation" if creation else "support.annonce.modification",
+        annonce,
+        auteur=agent,
+        avant=avant,
+        apres=_champs_annonce(annonce),
+        adresse_ip=adresse_ip,
+    )
+    return annonce
+
+
+@transaction.atomic
+def retirer_annonce(annonce: Annonce, *, agent, adresse_ip=None) -> Annonce:
+    """Retire une annonce du site public : sa fin passe à maintenant. Une
+    annonce déjà terminée n'est pas modifiée."""
+    annonce = Annonce.objects.select_for_update().get(id=annonce.id)
+    maintenant = timezone.now()
+    if annonce.fin_le is not None and annonce.fin_le <= maintenant:
+        raise AnnonceRefusee("Cette annonce est déjà terminée.")
+    avant = _champs_annonce(annonce)
+    annonce.fin_le = maintenant
+    # Une annonce programmée retirée avant son début se termine à son début.
+    if annonce.debut_le > maintenant:
+        annonce.debut_le = maintenant
+    annonce.save()
+    auditer(
+        "support.annonce.retrait",
+        annonce,
+        auteur=agent,
+        avant=avant,
+        apres=_champs_annonce(annonce),
+        adresse_ip=adresse_ip,
+    )
+    return annonce
