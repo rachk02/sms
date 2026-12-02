@@ -46,6 +46,7 @@
 - [2026-12-02 13:13:54] Assistant retiré des 25 pages, note du bas raccourcie ; vérifié dans Chrome ; hors git.
 - [2026-12-02 13:22:00] Canonique absolu, robots.txt, sitemap.xml et llms.txt sur sira.com ; étude des secteurs complétée (neuf pages) ; hors git.
 - [2026-12-02 13:50:48] Neuf pages par secteur construites sur le gabarit work-remotely (route réécrite, textes par secteur, têtes et sitemap), vérifiées dans Chrome ; hors git.
+- [2026-12-02 13:58:10] Correction des textes par secteur : nom d'expéditeur affirmé seulement une fois validé (repli sur le numéro court sinon) ; reconstruit et vérifié ; hors git.
 
 ## Reste à faire et risques
 
@@ -65,3 +66,4 @@
 - [2026-12-02 12:48:03] Pied, logos, animations et premières règles de référencement faits ; restent les réponses de l'utilisateur : domaine, image de partage, règle des h1, lettre d'information, comptes de réseaux sociaux, note du bas, forme de la page des secteurs, démonstrations et lieux, coordonnées.
 - [2026-12-02 13:22:00] Restent : construire les neuf pages par secteur, coordonnées d'EL-IMMEKA, démonstrations, usage des six pages écartées ou gardées pour plus tard, image de partage après examen du kit, images et vidéos ; vérifier la disponibilité de sira.com.
 - [2026-12-02 13:50:48] Neuf pages par secteur faites. Restent : liens internes vers les quatre nouvelles pages (proposition : /experience comme page d'entrée des secteurs), libellés des boutons du carrousel de l'accueil, lien « En savoir plus » vers la page de l'application, photos où se lit Pebble ; coordonnées d'EL-IMMEKA, démonstrations, usage des six pages écartées ou gardées pour plus tard, image de partage, images et vidéos, disponibilité de sira.com.
+- [2026-12-02 13:58:10] À ajouter aux points à trancher : le lien « Usages » de l'en-tête mène à /experience, encore en anglais ; formulation des codes à usage unique sur l'accueil (vraie pour un envoi unitaire seulement).
