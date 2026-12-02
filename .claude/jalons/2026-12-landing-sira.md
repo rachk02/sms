@@ -14,6 +14,7 @@
 - [2026-12-02 05:18:59] Copie fidèle, hero : titre de Sira et symbole Giratoire aux bouts arrondis (B), avec l'effet de survol d'origine (demande de l'utilisateur).
 - [2026-12-02 05:46:03] Bandeau d'annonces : alimenté à terme par le back-office, plusieurs annonces qui défilent (demande de l'utilisateur) ; partie Django suspendue aux réponses sur le cloisonnement, les droits de publication, l'affichage et le clic.
 - [2026-12-02 06:18:56] Annonces : fichier publié lu par le site (table réservée), publication par le super-administrateur et les rôles Support et Exploitation, défilement continu, un lien par annonce (réponses de l'utilisateur, journal du 2026-12-02).
+- [2026-12-02 10:18:07] Correspondance des pages du modèle avec Sira : toutes les propositions retenues par l'utilisateur (journal du même horodatage).
 
 ## Travaux
 
