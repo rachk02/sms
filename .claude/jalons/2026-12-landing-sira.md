@@ -28,6 +28,7 @@
 - [2026-12-02 06:18:56] Annonces du bandeau gérées depuis le back-office (table, services audités, écran, fichier publié par l'ordonnanceur), 207 tests verts ; commit à suivre.
 - [2026-12-02 09:11:44] Analyse des dix pages produit du modèle (construction/ANALYSE-PAGES.md, hors git) : gabarit commun, composants manquants, travaux à prévoir dans fidele.py, correspondance proposée avec Sira.
 - [2026-12-02 09:17:18] Script 17uskw9328n-j.js téléchargé (accord de l'utilisateur) ; correction de l'analyse : les blocs des pages produit sont des composants serveur, aucun script ne manque plus.
+- [2026-12-02 09:30:48] Analyse des quatorze autres pages du modèle et téléchargement des quatre derniers scripts : les 25 pages ont tout leur code ; correspondance proposée avec Sira.
 
 ## Reste à faire et risques
 
@@ -39,3 +40,4 @@
 - Annonces gérées par le back-office : faites ; reste à porter le bandeau défilant dans les gabarits du site public, qui lira annonces.json (voir docs/a-confirmer.md).
 - Pages produit : script 17uskw9328n-j.js à recevoir (ou accord pour le télécharger) ; correspondance des pages avec Sira à décider ; autres pages du modèle annoncées par l'utilisateur.
 - [2026-12-02 09:17:18] Correction de la ligne précédente sur les pages produit : le script est reçu, reste la correspondance des pages avec Sira et les autres pages annoncées.
+- [2026-12-02 09:30:48] Toutes les pages du modèle sont reçues ; reste à étendre fidele.py aux 25 pages (flux en morceaux, médias communs, liens locaux, paiement Stripe neutralisé) et à décider la correspondance des pages avec Sira.
