@@ -12,6 +12,7 @@
 - [2026-12-01 22:59:40] Titre du hero proposé « Un SMS, une route » pour tenir sur une ligne comme le modèle ; texte soumis à l'utilisateur (ECARTS.md, E6).
 - [2026-12-02 05:10:45] Base de travail : copie fidèle de la page modèle avec son code d'origine, ses animations, images et vidéos ; les modifications pour Sira se décideront ensuite sur cette base (demande de l'utilisateur).
 - [2026-12-02 05:18:59] Copie fidèle, hero : titre de Sira et symbole Giratoire aux bouts arrondis (B), avec l'effet de survol d'origine (demande de l'utilisateur).
+- [2026-12-02 05:46:03] Bandeau d'annonces : alimenté à terme par le back-office, plusieurs annonces qui défilent (demande de l'utilisateur) ; partie Django suspendue aux réponses sur le cloisonnement, les droits de publication, l'affichage et le clic.
 
 ## Travaux
 
@@ -22,6 +23,7 @@
 - [2026-12-02 00:14:08] Direction artistique : six propositions complètes (couleurs, polices, logo, motif animé, images, mouvement, états) appliquées aux sections 1 à 3, banc CSP vert et contrastes AA ; hors git (docs_of_interest/identite/direction-artistique).
 - [2026-12-02 05:10:45] Copie fidèle (interface/landing/fidele) : flux React réparé, traceurs neutralisés, interactions vérifiées à 1440 et 390 px ; hors git.
 - [2026-12-02 05:18:59] Hero et logo de Sira posés sur la copie fidèle (modifs_sira.py), rotation au survol vérifiée ; hors git.
+- [2026-12-02 05:46:03] Bandeau d'annonces en liste défilante sur la copie fidèle (annonces.py), vérifié à 1440 et 390 px ; hors git.
 
 ## Reste à faire et risques
 
@@ -30,3 +32,4 @@
 - Risque de droits sur une reprise aussi proche d'un site tiers (E9) ; proximité du logo de Pebble avec le symbole Giratoire (E8).
 - Choix de l'utilisateur parmi les six directions (ou leur combinaison), qui fixe palette, polices, logo et motif ; droits des médias déposés avant toute publication.
 - Liste des modifications à apporter à la copie fidèle pour Sira, bloc par bloc, à décider avec l'utilisateur.
+- Annonces gérées par le back-office : table, service audité, écrans d'administration, sélecteur pour le site public, tests (dont cloisonnement), après les réponses de l'utilisateur.
