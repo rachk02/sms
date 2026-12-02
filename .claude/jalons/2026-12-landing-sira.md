@@ -32,6 +32,7 @@
 - [2026-12-02 09:30:48] Analyse des quatorze autres pages du modèle et téléchargement des quatre derniers scripts : les 25 pages ont tout leur code ; correspondance proposée avec Sira.
 - [2026-12-02 09:51:47] Copie fidèle étendue aux 25 pages du modèle (fidele.py, serveur.py, hors git), vérifiée dans Chrome à 1440 et 390 px ; socle complété.
 - [2026-12-02 10:38:51] Textes de Sira posés sur la copie fidèle : moteur textes.py et tables par page (hors git), éléments communs aux 25 pages et accueil, vérifiés dans Chrome à 1440 et 390 px.
+- [2026-12-02 10:42:03] Page « Accusés de réception » (fonction phare) sur la copie fidèle, textes tirés de la charte, vérifiée à 1440 et 390 px ; hors git.
 
 ## Reste à faire et risques
 
