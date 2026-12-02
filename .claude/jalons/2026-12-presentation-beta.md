@@ -1,0 +1,29 @@
+# Chantier : présentation de la phase bêta (3 décembre)
+
+- Objectif : pouvoir présenter le 3 décembre 2026 à la première heure la phase bêta du projet complet, plateforme et site public de Sira, sur le poste, sans aucun média de Pebble.
+- Périmètre : vérification de la plateforme de bout en bout, retouches d'interface utiles à la démonstration, médias originaux du site (vidéo aux cartes, trames, vidéos réétiquetées), remplacement de tous les médias de Pebble dans la copie fidèle, déroulé de la présentation. Hors périmètre : zones délicates (registre de crédits, corrélation des accusés, cloisonnement), mise en ligne, liaisons réelles.
+- Ouverture : 2026-12-02 23:12:31
+- Clôture :
+- Statut : en cours
+
+## Décisions
+
+- 2026-12-02 23:12:31 : L'utilisateur délègue les choix pour la nuit ; organisation à trois sessions (orchestratrice, sira-visuels, sira-site) décidée à 22:45:38.
+- 2026-12-02 23:12:31 : Planche des cartes en variante A, ombres à 0,6 ; mots de remplacement des étiquettes de aVY et AFJ validés ; pièce Bitcoin jamais montrée ; YMcVSVJdIrlXnPt3 exclue du site.
+- 2026-12-02 23:13:18 : Règle temporaire jusqu'au 2026-12-03 07:00 : les sessions décident entre elles, testent et produisent ; limites permanentes maintenues.
+- 2026-12-02 23:34:25 : Hero de l'accueil remplacé par la vidéo aux cartes (cartes tree bark sur fond dark forest) ; Cim non utilisée (1,4 s sans la pièce) ; références de l'utilisateur limitées aux quatre images en trame sans texte, en bichromie.
+- 2026-12-02 23:34:25 : Une seule tâche lourde à la fois entre les sessions, faute de mémoire sur le poste.
+
+## Travaux
+
+- 2026-12-02 23:34:25 : Plateforme vérifiée en navigateur (26 écrans, parcours liste, import, campagne, aperçu, confirmation) ; migrations support 0003 et core 0049 appliquées à la base locale ; barre de navigation de l'espace client (6840cc1), tests des comptes verts.
+- 2026-12-02 23:34:25 : Vidéo aux cartes variante A livrée par sira-visuels (format de la référence, hero bureau et mobile) ; MEDIAS.md écrit par sira-site ; hors git.
+- 2026-12-02 23:34:25 : Déroulé de la présentation et fichier de contacts d'exemple dans docs_of_interest/presentation-beta, hors git.
+
+## Reste à faire et risques
+
+- Remplacements des médias de Pebble (115 sur 228 faits à 23:28), reconstruction de la copie fidèle et vérification des 33 pages.
+- Étiquettes de aVY et AFJ.
+- Mémoire du poste juste : le harnais a arrêté des processus deux fois dans la soirée.
+- Avant 08:00, la fenêtre légale bloque toute campagne : l'envoi en direct se montre après 08:00.
+- Compte rendu des décisions de la nuit à l'utilisateur à 07:00.
