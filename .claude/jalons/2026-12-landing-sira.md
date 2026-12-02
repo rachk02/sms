@@ -10,6 +10,7 @@
 
 - [2026-12-01 22:43:15] Reprise fidèle avec l'aide des sessions Kadenz et OpenCode ; polices commerciales du modèle jamais servies, aucun média du modèle repris.
 - [2026-12-01 22:59:40] Titre du hero proposé « Un SMS, une route » pour tenir sur une ligne comme le modèle ; texte soumis à l'utilisateur (ECARTS.md, E6).
+- [2026-12-02 05:10:45] Base de travail : copie fidèle de la page modèle avec son code d'origine, ses animations, images et vidéos ; les modifications pour Sira se décideront ensuite sur cette base (demande de l'utilisateur).
 
 ## Travaux
 
@@ -18,6 +19,7 @@
 - [2026-12-01 23:14:37] Sections 2 (cartes de fonctions) et 3 (usages, carte produit) construites, banc CSP vert, hauteurs égales au modèle à 1440 px ; hors git.
 - [2026-12-01 23:14:37] Trois propositions du symbole dans la couleur du logo du modèle (dark forest), hors git ; dossier de dépôt des vidéos créé.
 - [2026-12-02 00:14:08] Direction artistique : six propositions complètes (couleurs, polices, logo, motif animé, images, mouvement, états) appliquées aux sections 1 à 3, banc CSP vert et contrastes AA ; hors git (docs_of_interest/identite/direction-artistique).
+- [2026-12-02 05:10:45] Copie fidèle (interface/landing/fidele) : flux React réparé, traceurs neutralisés, interactions vérifiées à 1440 et 390 px ; hors git.
 
 ## Reste à faire et risques
 
@@ -25,3 +27,4 @@
 - Sections 4 à 8 (témoignages, grille, questions, pied de page), puis interactions (sira.js) et portage en gabarits Django.
 - Risque de droits sur une reprise aussi proche d'un site tiers (E9) ; proximité du logo de Pebble avec le symbole Giratoire (E8).
 - Choix de l'utilisateur parmi les six directions (ou leur combinaison), qui fixe palette, polices, logo et motif ; droits des médias déposés avant toute publication.
+- Liste des modifications à apporter à la copie fidèle pour Sira, bloc par bloc, à décider avec l'utilisateur.
