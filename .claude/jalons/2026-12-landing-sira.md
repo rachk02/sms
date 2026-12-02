@@ -35,6 +35,7 @@
 - [2026-12-02 10:38:51] Textes de Sira posés sur la copie fidèle : moteur textes.py et tables par page (hors git), éléments communs aux 25 pages et accueil, vérifiés dans Chrome à 1440 et 390 px.
 - [2026-12-02 10:42:03] Page « Accusés de réception » (fonction phare) sur la copie fidèle, textes tirés de la charte, vérifiée à 1440 et 390 px ; hors git.
 - [2026-12-02 11:29:59] Décisions appliquées, textes publics réécrits en énoncés fermes, assistant et fenêtre des visites traduits, étude des secteurs (ETUDE-SECTEURS.md) ; hors git.
+- [2026-12-02 12:07:40] Pied de page fidèle au modèle : retraits annulés, contenu traduit sur place, zone « pied » dans textes.py, liens de Pebble neutralisés ; vérifié à 1440 et 390 px ; hors git.
 
 ## Reste à faire et risques
 
@@ -50,3 +51,4 @@
 - [2026-12-02 09:51:47] Copie fidèle des 25 pages faite ; reste la correspondance des pages avec Sira, à décider avec l'utilisateur, puis les modifications page par page.
 - [2026-12-02 10:38:51] Transformation commencée (éléments communs, accueil) ; restent la page produit suivante, puis les questions à l'utilisateur : estimateur ou achat de crédits, raison sociale, coordonnées, secteurs, validation des sections 2 et 3, champ Ville, fenêtre des visites et assistant du modèle.
 - [2026-12-02 11:29:59] Restent : page des usages par secteur (forme à décider), coordonnées de contact, lieux et offres de démonstration, validation des sections 2 et 3, pages produit suivantes.
+- [2026-12-02 12:07:40] Pied de page fait ; restent les logos du modèle, les règles de référencement, la vérification des animations, et les réponses sur la lettre d'information, les comptes de réseaux sociaux et la note du bas.
