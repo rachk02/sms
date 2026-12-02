@@ -16,6 +16,7 @@
 - [2026-12-02 06:18:56] Annonces : fichier publié lu par le site (table réservée), publication par le super-administrateur et les rôles Support et Exploitation, défilement continu, un lien par annonce (réponses de l'utilisateur, journal du 2026-12-02).
 - [2026-12-02 10:18:07] Correspondance des pages du modèle avec Sira : toutes les propositions retenues par l'utilisateur (journal du même horodatage).
 - [2026-12-02 11:09:43] Estimateur de campagne pour /buy, raison sociale EL-IMMEKA, champ Ville, assistant et fenêtre des visites gardés et traduits, secteurs par étude de marché ; textes publics sans technique, en énoncés fermes (journal du même horodatage).
+- [2026-12-02 12:36:59] Respecter les animations du modèle (instruction permanente de l'utilisateur, remarque du 2026-12-02 11:44:59).
 
 ## Travaux
 
@@ -37,6 +38,7 @@
 - [2026-12-02 11:29:59] Décisions appliquées, textes publics réécrits en énoncés fermes, assistant et fenêtre des visites traduits, étude des secteurs (ETUDE-SECTEURS.md) ; hors git.
 - [2026-12-02 12:07:40] Pied de page fidèle au modèle : retraits annulés, contenu traduit sur place, zone « pied » dans textes.py, liens de Pebble neutralisés ; vérifié à 1440 et 390 px ; hors git.
 - [2026-12-02 12:27:28] Logo du modèle remplacé partout (pied, mascotte, bulle de l'assistant, favicon du kit), bouton de discussion de la capture retiré, lien Connexion vers la route de Sira ; vérifié dans Chrome ; hors git.
+- [2026-12-02 12:36:59] Animations du modèle vérifiées ; vidéos des pages produit rétablies (attributs data-expected vidés) ; hors git.
 
 ## Reste à faire et risques
 
