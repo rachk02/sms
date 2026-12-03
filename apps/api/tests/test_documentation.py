@@ -752,6 +752,10 @@ def test_les_nombres_des_pages_suivent_leurs_constantes():
         documentation.boucle_de_pagination
     )
     assert set(documentation.ETATS_FINALS) == set(ETATS_TERMINAUX)
+    # La page des états écrit leur nombre en toutes lettres.
+    etats = next(page for page in documentation.PAGES if page.adresse == "etats")
+    assert len(Etat.values) == 10
+    assert etats.chapeau.startswith("Dix états") and etats.sections[0].titre == "Les dix états"
 
 
 @pytest.fixture
