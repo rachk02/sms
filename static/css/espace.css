@@ -268,3 +268,52 @@ progress.progression { -webkit-appearance: none; appearance: none; display: bloc
 progress.progression::-webkit-progress-bar { background: var(--calcaire); border-radius: 2px; }
 progress.progression::-webkit-progress-value { background: var(--foret); border-radius: 2px; }
 progress.progression::-moz-progress-bar { background: var(--foret); border-radius: 2px; }
+/* Écrans du compte liés à l'API (clés, webhooks, livraisons, numéros de test), maquettes validées le 2026-12-03. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bouton.petit { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.chapeau a { color: var(--foret); }
+
+/* Secret montré une seule fois : aplat sable sec, valeur sur fond blanc. */
+.secret { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; margin: 16px 0 0; }
+.secret code {
+  flex: 1 1 360px; min-width: 0; padding: 14px 16px; border-radius: var(--rayon-champ);
+  background: var(--blanc); font: 400 16px/1.4 "Geist Mono", ui-monospace, monospace; word-break: break-all;
+}
+.carte h2 + p { margin-top: -6px; }
+.carte > p { color: var(--ecorce); }
+.carte > p:last-child { margin-bottom: 0; }
+
+/* Formulaires en carte. */
+.formulaire-compte { display: grid; gap: 18px; max-width: 640px; }
+.formulaire-compte fieldset { border: 0; margin: 0; padding: 0; }
+.formulaire-compte legend { margin-bottom: 8px; font-size: 15px; font-weight: 500; color: var(--ecorce); }
+.choix.colonne { flex-direction: column; align-items: stretch; }
+.choix .valeur { margin-left: auto; font-family: "Geist Mono", ui-monospace, monospace; font-size: 13px; color: var(--sable-mouille-fonce); }
+.choix small { display: block; font-size: 14px; color: var(--ecorce); }
+.champ-ligne { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.champ-ligne .champ { flex: 1 1 220px; }
+.unite { align-self: flex-end; padding-bottom: 16px; font-size: 16px; color: var(--ecorce); }
+.aide { margin: 0; font-size: 14px; color: var(--sable-mouille-fonce); }
+
+/* Tableaux du compte. */
+.tableau .mono { font-size: 14px; }
+.tableau .action { text-align: right; white-space: nowrap; }
+.tableau form { margin: 0; }
+.tableau .url { word-break: break-all; }
+.code-saisie { display: flex; gap: 8px; }
+.code-saisie input {
+  width: 120px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--rayon-champ);
+  background: var(--blanc); font: 400 16px/1 "Geist Mono", ui-monospace, monospace; color: var(--foret);
+}
+.code-saisie input:focus { border-color: var(--ecorce); outline: none; }
+.lien-bouton { padding: 0; border: 0; background: none; font: 600 15px/1.4 "Manrope", system-ui, sans-serif; color: var(--foret); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+.pile > * + * { margin-top: 12px; }
+.formulaire-compte .message.erreur { margin: 0; }
+@media (max-width: 767px) {
+  .tableau .action { text-align: left; }
+  .secret code { font-size: 14px; }
+}
+.code-saisie input[aria-invalid="true"] { border-color: var(--pavot); }
+main > .message.erreur { margin: 0 0 16px; }
+main > .avis { margin: 0 0 16px; }

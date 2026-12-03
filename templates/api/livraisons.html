@@ -1,23 +1,31 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% block titre %}Journal des livraisons{% endblock %}
+{% block actif_compte %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "espace/_onglets_api.html" with onglet="livraisons" %}{% endblock %}
 {% block contenu %}
-<h1 class="mb-2 text-2xl font-semibold">Journal des livraisons</h1>
-<p class="mb-6 text-sm text-slate-600">Les {{ limite }} dernières livraisons de vos webhooks. <a class="underline" href="{% url 'webhooks' %}">Points de réception</a></p>
-<table class="w-full text-sm">
-  <thead>
-    <tr class="text-left text-slate-500"><th class="py-2">Créée le</th><th>Événement</th><th>Adresse</th><th>État</th><th>Tentatives</th><th>Dernière réponse</th></tr>
-  </thead>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Mon compte</p>
+    <h1>Journal des livraisons</h1>
+    <p class="chapeau">Les {{ limite }} dernières livraisons de vos webhooks, des plus récentes aux plus anciennes.</p>
+  </div>
+  <a class="bouton second" href="{% url 'webhooks' %}">Points de réception</a>
+</div>
+
+<table class="tableau">
+  <thead><tr><th>Créée le</th><th>Événement</th><th>Adresse</th><th>État</th><th class="nombre">Tentatives</th><th>Dernière réponse</th></tr></thead>
   <tbody>
   {% for livraison in livraisons %}
-    <tr class="border-t border-slate-200">
-      <td class="py-2">{{ livraison.cree_le|date:"d/m/Y H:i:s" }}</td>
-      <td class="font-mono">{{ livraison.evenement }}</td>
-      <td class="break-all font-mono">{{ livraison.point.url }}</td>
-      <td>{{ livraison.get_etat_display }}{% if livraison.livree_le %} le {{ livraison.livree_le|date:"d/m/Y H:i:s" }}{% endif %}</td>
-      <td>{{ livraison.tentatives }}</td>
-      <td>{% if livraison.dernier_statut_http %}HTTP {{ livraison.dernier_statut_http }}{% endif %} {{ livraison.derniere_erreur }}</td>
+    <tr>
+      <td>{{ livraison.cree_le|date:"d/m/Y H:i:s" }}</td>
+      <td class="mono" data-libelle="Événement">{{ livraison.evenement }}</td>
+      <td class="mono url" data-libelle="Adresse">{{ livraison.point.url }}</td>
+      <td data-libelle="État"><span class="pastille{% if livraison.livree_le %} foret{% elif livraison.etat == 'REBUT' %} vive{% endif %}">{{ livraison.get_etat_display }}{% if livraison.livree_le %} le {{ livraison.livree_le|date:"d/m/Y H:i:s" }}{% endif %}</span></td>
+      <td class="nombre" data-libelle="Tentatives">{{ livraison.tentatives }}</td>
+      <td data-libelle="Dernière réponse">{% if livraison.dernier_statut_http %}HTTP {{ livraison.dernier_statut_http }}{% endif %} {{ livraison.derniere_erreur }}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="6" class="py-2 text-slate-500">Aucune livraison pour l'instant.</td></tr>
+    <tr><td colspan="6">Aucune livraison pour l'instant.</td></tr>
   {% endfor %}
   </tbody>
 </table>

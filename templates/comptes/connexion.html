@@ -10,7 +10,11 @@
     après trente minutes sans activité.</p>
 {% endif %}
 {% for message in messages %}
-  <p class="message info" role="status">{{ message }}</p>
+  {% if message.level_tag == "error" %}
+    <p class="message erreur" role="alert">{{ message }}</p>
+  {% else %}
+    <p class="message info" role="status">{{ message }}</p>
+  {% endif %}
 {% endfor %}
 <form method="post">
   {% csrf_token %}

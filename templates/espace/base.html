@@ -27,7 +27,7 @@
     </nav>
     <div class="droite">
       <a class="texte" href="{% url 'support' %}">Support</a>
-      <a class="texte" href="{% url 'accueil' %}">Mon compte</a>
+      <a class="texte" href="{% url 'accueil' %}"{% block actif_compte %}{% endblock %}>Mon compte</a>
       <a class="double solde" href="{% url 'recharger' %}"><small>Crédits</small><span>Recharger</span></a>
       <a class="double pavot" href="{% url 'campagne-nouvelle' %}"><small>Campagne</small><span>Nouvelle campagne</span></a>
     </div>
@@ -37,7 +37,7 @@
   {% block bandeaux %}{% endblock %}
   <main>
     {% if messages %}
-      {% for message in messages %}<p class="avis" role="status">{{ message }}</p>{% endfor %}
+      {% for message in messages %}{% if message.level_tag == "error" %}<p class="message erreur" role="alert">{{ message }}</p>{% else %}<p class="avis" role="status">{{ message }}</p>{% endif %}{% endfor %}
     {% endif %}
     {% block contenu %}{% endblock %}
   </main>

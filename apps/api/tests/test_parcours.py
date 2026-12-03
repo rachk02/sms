@@ -195,7 +195,9 @@ def _creer_cle_d_essai(client, admin) -> str:
     assert documentation.ECRAN_CLES in etape.texte
     client.force_login(admin)
     page = client.get(documentation.ECRAN_CLES).content.decode()
-    options = re.findall(r'<option value="(\w+)">([^<]+)</option>', page)
+    options = re.findall(
+        r'<input type="radio" name="environnement" value="(\w+)"[^>]*><span>([^<]+)<small>', page
+    )
     # Le guide dit de garder le bac à sable, proposé par défaut : c'est la
     # première option de la liste, celle que le formulaire envoie sans choix.
     assert f"« {CleApi.Environnement.TEST.label} », proposé par défaut" in etape.texte
@@ -436,7 +438,10 @@ def test_une_cle_de_production_sur_un_compte_neuf_fait_ce_que_dit_l_etape_sept(
     page = client.get(documentation.ECRAN_CLES).content.decode()
     options = dict(
         (libelle, valeur)
-        for valeur, libelle in re.findall(r'<option value="(\w+)">([^<]+)</option>', page)
+        for valeur, libelle in re.findall(
+            r'<input type="radio" name="environnement" value="(\w+)"[^>]*><span>([^<]+)<small>',
+            page,
+        )
     )
     reponse = client.post(
         documentation.ECRAN_CLES,

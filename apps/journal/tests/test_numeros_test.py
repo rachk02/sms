@@ -257,7 +257,7 @@ def test_l_ecran_declare_puis_verifie_un_numero(compte, client):
     assert reponse.status_code == 302
     page = client.get(adresse)
     assert page["Cache-Control"] == "no-store"
-    assert "code envoyé, à saisir" in page.content.decode()
+    assert "Code envoyé, à saisir" in page.content.decode()
     code = _code_lu(_code_parti(compte))
     faux = f"{(int(code) + 1) % 1_000_000:06d}"
     refus = client.post(adresse, {"action": "verifier", "numero": NUMERO, "code": faux})

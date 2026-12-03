@@ -1,54 +1,65 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% block titre %}Numéros de test{% endblock %}
+{% block actif_compte %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "espace/_onglets_api.html" with onglet="numeros" %}{% endblock %}
 {% block contenu %}
-<h1 class="mb-2 text-2xl font-semibold">Numéros de test</h1>
-<p class="mb-6 max-w-2xl text-sm text-slate-600">
-  {% if bac_a_sable %}Votre compte est en bac à sable : vos envois ne partent que vers ces numéros, une fois vérifiés.{% else %}Votre compte n'est plus en bac à sable : vos envois partent vers tout numéro. Ces numéros restent déclarés.{% endif %}
-  Chaque numéro reçoit par SMS un code gratuit, valable 10 minutes, à saisir ci-dessous. {{ maximum }} numéros au plus ; un code par minute et par numéro.
-</p>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Mon compte</p>
+    <h1>Numéros de test</h1>
+    <p class="chapeau">{% if bac_a_sable %}Votre compte est en bac à sable : vos envois ne partent que vers ces numéros, une fois vérifiés.{% else %}Votre compte n'est plus en bac à sable : vos envois partent vers tout numéro. Ces numéros restent déclarés.{% endif %}</p>
+  </div>
+</div>
 
-{% if erreur %}<p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ erreur }}</p>{% endif %}
+<div class="pile">
+  {% if erreur %}<p class="message erreur" role="alert">{{ erreur }}</p>{% endif %}
 
-<table class="mb-8 w-full text-sm">
-  <thead>
-    <tr class="text-left text-slate-500"><th class="py-2">Numéro</th><th>État</th><th>Code reçu</th><th></th></tr>
-  </thead>
-  <tbody>
-  {% for numero in numeros %}
-    <tr class="border-t border-slate-200">
-      <td class="py-2 font-mono">{{ numero.numero_normalise }}</td>
-      <td>{% if numero.verifie_le %}vérifié le {{ numero.verifie_le|date:"d/m/Y H:i" }}{% elif numero.code_condensat %}code envoyé, à saisir{% else %}à vérifier : demandez un nouveau code{% endif %}</td>
-      <td>
-        {% if not numero.verifie_le and numero.code_condensat %}
-          <form method="post" class="flex gap-2">
+  <p>Chaque numéro reçoit par SMS un code gratuit, valable 10 minutes, à saisir ici. {{ maximum }} numéros au plus ; un code par minute et par numéro.</p>
+
+  <table class="tableau">
+    <thead><tr><th>Numéro</th><th>État</th><th>Code reçu</th><th><span class="sr">Action</span></th></tr></thead>
+    <tbody>
+    {% for numero in numeros %}
+      <tr>
+        <td class="mono">{{ numero.numero_normalise }}</td>
+        <td data-libelle="État">{% if numero.verifie_le %}<span class="pastille foret">Vérifié le {{ numero.verifie_le|date:"d/m/Y H:i" }}</span>{% elif numero.code_condensat %}<span class="pastille vive">Code envoyé, à saisir</span>{% else %}<span class="pastille">À vérifier : demandez un nouveau code</span>{% endif %}</td>
+        <td data-libelle="Code reçu">
+          {% if not numero.verifie_le and numero.code_condensat %}
+            <form method="post" class="code-saisie">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="verifier">
+              <input type="hidden" name="numero" value="{{ numero.numero_normalise }}">
+              <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres" autocomplete="one-time-code" aria-label="Code reçu au {{ numero.numero_normalise }}"{% if erreur %} aria-invalid="true"{% endif %}>
+              <button class="bouton petit" type="submit">Vérifier</button>
+            </form>
+          {% endif %}
+        </td>
+        <td class="action">
+          <form method="post">
             {% csrf_token %}
-            <input type="hidden" name="action" value="verifier">
+            <input type="hidden" name="action" value="code">
             <input type="hidden" name="numero" value="{{ numero.numero_normalise }}">
-            <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres" autocomplete="one-time-code" class="w-28 rounded border border-slate-300 px-2 py-1">
-            <button type="submit" class="rounded bg-slate-900 px-3 py-1 text-white">Vérifier</button>
+            <button class="lien-bouton" type="submit">Nouveau code</button>
           </form>
-        {% endif %}
-      </td>
-      <td class="text-right">
-        <form method="post">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="code">
-          <input type="hidden" name="numero" value="{{ numero.numero_normalise }}">
-          <button type="submit" class="underline">Nouveau code</button>
-        </form>
-      </td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="4" class="py-2 text-slate-500">Aucun numéro de test pour l'instant.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4">Aucun numéro de test pour l'instant.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 
-<h2 class="mb-3 text-lg font-semibold">Déclarer un numéro</h2>
-<form method="post" class="grid max-w-md gap-3">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="code">
-  <input name="numero" required maxlength="20" placeholder="Numéro, par exemple +226 70 12 34 56" class="rounded border border-slate-300 px-3 py-2">
-  <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-white">Envoyer le code</button>
-</form>
-<p class="mt-2 text-sm text-slate-600">Redemander un code pour un numéro déjà vérifié le remet à vérifier.</p>
+  <section class="carte" aria-labelledby="titre-declarer">
+    <h2 id="titre-declarer">Déclarer un numéro</h2>
+    <form class="formulaire-compte" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="code">
+      <div class="champ-ligne">
+        <label class="champ"><span class="sr">Numéro</span><input name="numero" maxlength="20" required placeholder="Numéro, par exemple +226 70 12 34 56"></label>
+        <button class="bouton" type="submit">Envoyer le code</button>
+      </div>
+      <p class="aide">Redemander un code pour un numéro déjà vérifié le remet à vérifier.</p>
+    </form>
+  </section>
+</div>
 {% endblock %}

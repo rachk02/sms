@@ -1,0 +1,6 @@
+<nav class="onglets" aria-label="API">
+  <a href="{% url 'cles-api' %}"{% if onglet == "cles" %} aria-current="page"{% endif %}>Clés d'API</a>
+  <a href="{% url 'webhooks' %}"{% if onglet == "webhooks" %} aria-current="page"{% endif %}>Webhooks</a>
+  <a href="{% url 'webhook-livraisons' %}"{% if onglet == "livraisons" %} aria-current="page"{% endif %}>Journal des livraisons</a>
+  <a href="{% url 'numeros-test' %}"{% if onglet == "numeros" %} aria-current="page"{% endif %}>Numéros de test</a>
+</nav>
