@@ -22,12 +22,14 @@
 - 2026-12-02 23:34:25 : Vidéo aux cartes variante A livrée par sira-visuels (format de la référence, hero bureau et mobile) ; MEDIAS.md écrit par sira-site ; hors git.
 - 2026-12-02 23:34:25 : Déroulé de la présentation et fichier de contacts d'exemple dans docs_of_interest/presentation-beta, hors git.
 - 2026-12-03 00:01:58 : Les 228 médias de Pebble remplacés dans la copie fidèle par sira-site ; 33 pages vérifiées à 1440 et 390 px, sans média cassé, adresse du modèle ni débordement ; hors git.
+- 2026-12-03 01:17:43 : Vidéo aVY réétiquetée avec les mots de Sira livrée par sira-visuels (carré et 16:9), contrôle à zéro ; hors git.
 
 ## Reste à faire et risques
 
 - Remplacements des médias de Pebble (115 sur 228 faits à 23:28), reconstruction de la copie fidèle et vérification des 33 pages : fait le 2026-12-03 à 00:01:58.
 - Textes anglais du modèle sur les pages /plateforme, puis nouvelle vérification Chrome après le rendu d'aVY.
-- Étiquettes de aVY (AFJ écartée le 2026-12-02 à 23:44:32), livraison prévue au plus tard à 05:00.
+- Étiquettes de aVY (AFJ écartée le 2026-12-02 à 23:44:32), livraison prévue au plus tard à 05:00 : livrée le 2026-12-03 à 01:16.
+- Copie fidèle non montrable entre l'essai de 01:10 et la reconstruction complète (24 pages renvoyées vers les médias de Pebble).
 - Mémoire du poste juste : le harnais a arrêté des processus deux fois dans la soirée.
 - Avant 08:00, la fenêtre légale bloque toute campagne : l'envoi en direct se montre après 08:00.
 - Compte rendu des décisions de la nuit à l'utilisateur à 07:00.
