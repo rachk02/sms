@@ -14,16 +14,19 @@
 - 2026-12-02 23:34:25 : Hero de l'accueil remplacé par la vidéo aux cartes (cartes tree bark sur fond dark forest) ; Cim non utilisée (1,4 s sans la pièce) ; références de l'utilisateur limitées aux quatre images en trame sans texte, en bichromie.
 - 2026-12-02 23:34:25 : Une seule tâche lourde à la fois entre les sessions, faute de mémoire sur le poste.
 - 2026-12-02 23:44:32 : AFJ écartée ; aller-retour de Cim retenu pour une carte produit ; aVY réétiquetée en Azeret Mono avec onze mots de même longueur que l'original (dont NUMÉRO, STATUT et SIRA à la place de SEGMENT et d'une seconde LISTE) ; plaque laissée vierge si elle n'est pas propre à 04:30.
+- 2026-12-03 00:01:58 : Textes anglais du modèle sur les pages /plateforme remplacés par des textes de Sira en français, fondés sur les capacités réelles ; aucun chiffre ni prix inventé.
 
 ## Travaux
 
 - 2026-12-02 23:34:25 : Plateforme vérifiée en navigateur (26 écrans, parcours liste, import, campagne, aperçu, confirmation) ; migrations support 0003 et core 0049 appliquées à la base locale ; barre de navigation de l'espace client (6840cc1), tests des comptes verts.
 - 2026-12-02 23:34:25 : Vidéo aux cartes variante A livrée par sira-visuels (format de la référence, hero bureau et mobile) ; MEDIAS.md écrit par sira-site ; hors git.
 - 2026-12-02 23:34:25 : Déroulé de la présentation et fichier de contacts d'exemple dans docs_of_interest/presentation-beta, hors git.
+- 2026-12-03 00:01:58 : Les 228 médias de Pebble remplacés dans la copie fidèle par sira-site ; 33 pages vérifiées à 1440 et 390 px, sans média cassé, adresse du modèle ni débordement ; hors git.
 
 ## Reste à faire et risques
 
-- Remplacements des médias de Pebble (115 sur 228 faits à 23:28), reconstruction de la copie fidèle et vérification des 33 pages.
+- Remplacements des médias de Pebble (115 sur 228 faits à 23:28), reconstruction de la copie fidèle et vérification des 33 pages : fait le 2026-12-03 à 00:01:58.
+- Textes anglais du modèle sur les pages /plateforme, puis nouvelle vérification Chrome après le rendu d'aVY.
 - Étiquettes de aVY (AFJ écartée le 2026-12-02 à 23:44:32), livraison prévue au plus tard à 05:00.
 - Mémoire du poste juste : le harnais a arrêté des processus deux fois dans la soirée.
 - Avant 08:00, la fenêtre légale bloque toute campagne : l'envoi en direct se montre après 08:00.
