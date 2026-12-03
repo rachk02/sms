@@ -7,6 +7,7 @@ passe par l'index de la colonne normalisée.
 import re
 import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from django.db import connection, connections, transaction
@@ -155,7 +156,7 @@ def test_la_page_cent_ne_lit_pas_plus_de_lignes_que_la_page_une(compte):
         selectors.requete_de_recherche(compte.id, filtres).values_list("date_reception", "id")
     )
     moment, identifiant = reperes[99 * taille - 1]
-    curseur = f"{moment.isoformat()}_{identifiant}"
+    curseur = selectors._curseur(SimpleNamespace(date_reception=moment, id=identifiant))
     page_cent = selectors.rechercher(compte.id, filtres, curseur)
     assert len(page_cent.messages) == taille
 

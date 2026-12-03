@@ -244,8 +244,8 @@ FICHES = (
         description=(
             "Des plus récents aux plus anciens, bornés par une plage de dates : `debut` "
             "et `fin` (AAAA-MM-JJ), 31 jours au plus ; sans aucune des deux, les sept "
-            "derniers jours. Pagination par curseur : `suivant` se repasse dans "
-            "`apres`, stable même si des messages arrivent pendant le parcours."
+            "derniers jours. Pagination par curseur : `suivant` se repasse tel quel "
+            "dans `apres`, stable même si des messages arrivent pendant le parcours."
         ),
         parametres=(
             Parametre("debut", "query", "Premier jour inclus, AAAA-MM-JJ."),
@@ -258,7 +258,10 @@ FICHES = (
         ),
         reponse={
             "messages": [LIGNE_JOURNAL],
-            "suivant": "MjAyNi0xMS0wOFQwOToxNTow",
+            "suivant": (
+                "MjAyNi0xMS0wOFQwOToxNTowMi40ODEwMDArMDA6MDBfMDE5YTVmM2UtN2MyYi03ZDQx"
+                "LTlhOGUtM2YyYjFjMGQ0ZTVh"
+            ),
             "a_suivre": True,
         },
         erreurs=("RECHERCHE_REFUSEE",),

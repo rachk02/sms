@@ -1,5 +1,7 @@
 """Lectures du journal des messages. Aucune écriture."""
 
+import base64
+import binascii
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
@@ -307,17 +309,22 @@ class Page:
 
 
 def _curseur(message) -> str:
-    return f"{message.date_reception.isoformat()}_{message.id}"
+    """Le curseur (date de réception, id) en base64url sans remplissage : il
+    se recopie tel quel dans une adresse. En clair, le « + » du fuseau
+    devenait une espace dans `?apres=` et la page suivante était refusée."""
+    brut = f"{message.date_reception.isoformat()}_{message.id}".encode()
+    return base64.urlsafe_b64encode(brut).decode().rstrip("=")
 
 
 def _lire_curseur(valeur: str):
     try:
-        date, identifiant = valeur.rsplit("_", 1)
+        brut = base64.urlsafe_b64decode(valeur + "=" * (-len(valeur) % 4)).decode()
+        date, identifiant = brut.rsplit("_", 1)
         moment = parse_datetime(date)
         if moment is None:
             raise ValueError
         return moment, uuid.UUID(identifiant)
-    except ValueError:
+    except ValueError, binascii.Error:
         raise RechercheRefusee("Page introuvable : reprenez la recherche au début.") from None
 
 

@@ -6,6 +6,7 @@ solde distingue acquis, réservé et disponible.
 """
 
 import json
+import re
 import uuid
 
 import pytest
@@ -114,6 +115,20 @@ def test_la_pagination_est_stable_malgre_les_insertions(client, compte):
     # Un curseur abîmé est refusé, pas ignoré.
     reponse = client.get("/v1/messages", {**parametres, "apres": "abime"}, **entetes)
     assert reponse.status_code == 400
+
+
+def test_le_curseur_se_recopie_tel_quel_dans_l_adresse(client, compte):
+    """Un intégrateur colle `suivant` dans l'adresse sans l'encoder : le
+    curseur ne contient que des caractères sûrs, la page suivante répond."""
+    _, entetes = compte
+    _envoyer(client, entetes, 3)
+    aujourd_hui = timezone.localdate().isoformat()
+    adresse = f"/v1/messages?debut={aujourd_hui}&fin={aujourd_hui}&limite=1"
+    page = client.get(adresse, **entetes).json()
+    assert re.fullmatch(r"[A-Za-z0-9_-]+", page["suivant"]), page["suivant"]
+    suite = client.get(f"{adresse}&apres={page['suivant']}", **entetes)
+    assert suite.status_code == 200, suite.json()
+    assert suite.json()["messages"][0]["id"] != page["messages"][0]["id"]
 
 
 def test_le_solde_distingue_acquis_reserve_et_disponible(client, compte):
