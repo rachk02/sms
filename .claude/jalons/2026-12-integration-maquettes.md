@@ -17,6 +17,8 @@
 ## Travaux
 
 - 2026-12-03 12:20:51 : Socle (espace/base.html, espace.css, polices OFL, symbole) et quatre pages des campagnes migrées ; 119 tests des campagnes et ruff verts. Commit 6a2d611.
+- 2026-12-03 12:37:48 : Documentation de l'API en données par sira-visuels : reports, test des routes citées, 19 pages avec leurs sources. Commit c4c28f6.
+- 2026-12-03 12:37:48 : Pages d'accès (connexion, mot de passe oublié, nouveau mot de passe, invitation, pages de lien) sur espace/acces.html ; 314 tests des comptes verts. Commit 4af9411.
 
 ## Reste à faire et risques
 
@@ -24,5 +26,8 @@
 - La bulle « Assistance » des pages d'accès ne peut viser ni /support (connexion requise) ni une adresse inventée.
 - Maquettes du lot 1 (tableau de bord, contacts) livrées par sira-site avec sept écarts à trancher par l'utilisateur, avant toute intégration.
 - Contrôle visuel des campagnes migrées sous Chrome (1440 et 390 px) encore à faire.
+- Documentation de l'API : rendu des 27 pages par gabarits ; ligne RETENU des maquettes à corriger (ce n'est pas un motif d'échec) ; exemples PHP et JavaScript de pagination non exécutés.
+- Maquettes des lots 2 à 4 (expéditeurs, journal, crédits, factures, support) livrées avec leurs écarts, à trancher par l'utilisateur ; lot 5 (compte) en cours.
+- Pages d'accès : le pied (Conditions, Confidentialité) et « Adresse oubliée ? Contactez-nous » des maquettes attendent des pages réelles.
 
 ## Bilan
