@@ -7,11 +7,15 @@ inventé ; le texte d'en-tête est celui de la politique de version. Chaque
 route porte un exemple complet dans les quatre langages.
 """
 
+import dataclasses
+import importlib
 import inspect
 import json
 import re
 import shutil
 import subprocess
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -20,7 +24,7 @@ from django.utils.html import escape
 from apps.api import auth, documentation, views
 from apps.api.models import PointReception
 from apps.campagnes import services as campagnes
-from apps.core.etats import Etat
+from apps.core.etats import ETATS_TERMINAUX, Etat
 
 RACINE = Path(__file__).resolve().parents[3]
 
@@ -261,10 +265,17 @@ def test_l_etape_zero_dit_qui_ouvre_le_compte_et_qui_cree_les_cles():
     assert appelants == {"backoffice"}
 
 
-def test_le_vecteur_de_signature_publie_est_celui_de_la_plateforme():
+VECTEURS = {
+    "ascii": documentation.VECTEUR_SIGNATURE,
+    "accents": documentation.VECTEUR_SIGNATURE_ACCENTS,
+}
+
+
+@pytest.mark.parametrize("nom", VECTEURS)
+def test_le_vecteur_de_signature_publie_est_celui_de_la_plateforme(nom):
     from apps.api import webhooks
 
-    vecteur = documentation.VECTEUR_SIGNATURE
+    vecteur = VECTEURS[nom]
     corps = vecteur["corps"].encode()
     assert vecteur["entete"] == webhooks.signer(vecteur["secret"], corps, vecteur["t"])
     assert webhooks.verifier_signature(
@@ -272,59 +283,84 @@ def test_le_vecteur_de_signature_publie_est_celui_de_la_plateforme():
     )
 
 
-def _entetes_abimes(vecteur):
-    empreinte = vecteur["entete"].split("v1=", 1)[1]
+def test_le_second_vecteur_porte_des_accents_en_utf8_comme_une_livraison():
+    """Sérialisé comme à la livraison (`webhooks`, ensure_ascii=False) : les
+    octets signés sont de l'UTF-8, jamais des échappements \\uXXXX."""
+    from apps.api import webhooks
+
+    corps = documentation.VECTEUR_SIGNATURE_ACCENTS["corps"]
+    assert "Prêt à" in corps and "\\u" not in corps
+    assert len(corps.encode()) > len(corps)
+    assert 'ensure_ascii=False, separators=(",", ":")' in inspect.getsource(webhooks)
+
+
+def _cas_de_verification(vecteur):
+    """En-têtes à éprouver et réponse attendue. Une seule v1 juste suffit, où
+    qu'elle soit (`webhooks.verifier_signature`) ; un t qui n'est pas fait de
+    chiffres 0 à 9 est refusé sans lever, « ² » compris."""
+    juste = vecteur["entete"].split("v1=", 1)[1]
+    faux = "0" * len(juste)
+    t = vecteur["t"]
     return [
-        "",
-        "t=abc,v1=" + empreinte,
-        f"t={vecteur['t']}",
-        f"t={vecteur['t']},v1=" + "é" * len(empreinte),
-        f"t={vecteur['t']},v1=" + empreinte[:-1],
+        (vecteur["entete"], True),
+        (f"t={t},v1={faux},v1={juste}", True),
+        (f"t={t},v1={juste},v1={faux}", True),
+        (f"t={t}, v1={juste}", True),
+        ("", False),
+        (f"t=abc,v1={juste}", False),
+        (f"t=²,v1={juste}", False),
+        (f"t={t}", False),
+        (f"v1={juste}", False),
+        (f"t={t},v1={faux}", False),
+        (f"t={t},v1=" + "é" * len(juste), False),
+        (f"t={t},v1=" + juste[:-1], False),
+        (f"t={t + 301},v1={juste}", False),
     ]
 
 
-def test_l_exemple_python_de_verification_suit_le_vecteur_et_ne_leve_jamais(monkeypatch):
+@pytest.mark.parametrize("nom", VECTEURS)
+def test_l_exemple_python_de_verification_suit_le_vecteur_et_ne_leve_jamais(nom, monkeypatch):
     import time
 
-    vecteur = documentation.VECTEUR_SIGNATURE
+    vecteur = VECTEURS[nom]
     publie = {}
     exec(documentation.VERIFICATION_SIGNATURE["Python"], publie)
     valide = publie["signature_valide"]
     monkeypatch.setattr(time, "time", lambda: vecteur["t"] + 10)
     corps = vecteur["corps"].encode()
-    assert valide(vecteur["secret"], corps, vecteur["entete"])
+    for entete, attendu in _cas_de_verification(vecteur):
+        assert valide(vecteur["secret"], corps, entete) is attendu, entete
     assert not valide(vecteur["secret"], corps + b"\n", vecteur["entete"])
-    for entete in _entetes_abimes(vecteur):
-        assert not valide(vecteur["secret"], corps, entete), entete
     monkeypatch.setattr(time, "time", lambda: vecteur["t"] + 301)
     assert not valide(vecteur["secret"], corps, vecteur["entete"])
 
 
-def test_l_exemple_javascript_de_verification_suit_le_vecteur_et_ne_leve_jamais(tmp_path):
+@pytest.mark.parametrize("nom", VECTEURS)
+def test_l_exemple_javascript_de_verification_suit_le_vecteur_et_ne_leve_jamais(nom, tmp_path):
     node = shutil.which("node")
     assert node, "node est requis pour exécuter l'exemple JavaScript publié"
-    vecteur = documentation.VECTEUR_SIGNATURE
+    vecteur = VECTEURS[nom]
+    cas = _cas_de_verification(vecteur)
     harnais = (
         documentation.VERIFICATION_SIGNATURE["JavaScript"]
         + f"""
 Date.now = () => ({vecteur["t"]} + 10) * 1000;
 const v = JSON.parse(process.argv[2]);
 const corps = Buffer.from(v.corps, "utf8");
-const sorties = [signatureValide(v.secret, corps, v.entete)];
+const sorties = v.entetes.map((entete) => signatureValide(v.secret, corps, entete));
 sorties.push(signatureValide(v.secret, Buffer.concat([corps, Buffer.from("\\n")]), v.entete));
-for (const entete of v.abimes) sorties.push(signatureValide(v.secret, corps, entete));
+Date.now = () => ({vecteur["t"]} + 301) * 1000;
+sorties.push(signatureValide(v.secret, corps, v.entete));
 console.log(JSON.stringify(sorties));
 """
     )
     script = tmp_path / "verification.mjs"
     script.write_text(harnais, encoding="utf-8")
-    donnees = json.dumps({**vecteur, "abimes": _entetes_abimes(vecteur)}, ensure_ascii=False)
+    donnees = json.dumps({**vecteur, "entetes": [e for e, _ in cas]}, ensure_ascii=False)
     sortie = subprocess.run(
         [node, str(script), donnees], capture_output=True, text=True, encoding="utf-8", check=True
     )
-    resultats = json.loads(sortie.stdout)
-    assert resultats[0] is True
-    assert resultats[1:] == [False] * (len(resultats) - 1)
+    assert json.loads(sortie.stdout) == [attendu for _, attendu in cas] + [False, False]
 
 
 def test_la_prose_nomme_le_corps_brut_dans_chaque_exemple():
@@ -333,10 +369,19 @@ def test_la_prose_nomme_le_corps_brut_dans_chaque_exemple():
         "Python": "request.body",
         "PHP": "php://input",
         "JavaScript": "express.raw",
-        "cURL": "octets reçus",
+        "Shell": "octets reçus",
     }
     for langage, indice in attendus.items():
         assert indice in documentation.VERIFICATION_SIGNATURE[langage], langage
+
+
+def test_les_exemples_de_verification_commencent_par_shell_et_nomment_le_secret_entier():
+    exemples = documentation.VERIFICATION_SIGNATURE
+    assert list(exemples) == ["Shell", "PHP", "Python", "JavaScript"]
+    for langage, code in exemples.items():
+        assert "préfixe whsec_ compris" in code, langage
+    # La commande openssl rend « ...= <empreinte> » : l'exemple dit quoi comparer.
+    assert "chaque valeur v1" in exemples["Shell"]
 
 
 def test_l_accuse_simule_part_de_la_reception_comme_le_texte_le_dit():
@@ -361,3 +406,435 @@ def test_une_adresse_inconnue_sous_v1_rend_l_enveloppe_d_erreur(client):
     assert "ROUTE_INCONNUE" not in documentation.routes_publiques()
     journal = (RACINE / "docs" / "api" / "journal-des-modifications.md").read_text(encoding="utf-8")
     assert "ROUTE_INCONNUE" in journal
+
+
+def _textes(valeur):
+    """Toutes les chaînes d'une valeur de la documentation : chaînes, clés et
+    valeurs de dictionnaires, listes, et champs des fiches, étapes, symptômes."""
+    if isinstance(valeur, str):
+        yield valeur
+    elif isinstance(valeur, dict):
+        for cle, sous in valeur.items():
+            yield from _textes(cle)
+            yield from _textes(sous)
+    elif isinstance(valeur, list | tuple | set | frozenset):
+        for sous in valeur:
+            yield from _textes(sous)
+    elif dataclasses.is_dataclass(valeur) and not isinstance(valeur, type):
+        for champ in dataclasses.fields(valeur):
+            yield from _textes(getattr(valeur, champ.name))
+
+
+ROUTE_CITEE = re.compile(r"\b(?:(GET|POST|PUT|PATCH|DELETE) )?(/v1/[A-Za-z0-9_{}./-]*)")
+ECRAN_CITE = re.compile(r"(?<![\w/.])(/(?:compte|documentation)/[A-Za-z0-9_/-]*)")
+
+
+def _routes_et_ecrans_inconnus(textes) -> list[str]:
+    """Les routes de l'API (avec ou sans méthode) et les écrans cités qui
+    n'existent pas, ou une méthode que la route ne prend pas."""
+    from django.urls import Resolver404, resolve
+
+    from apps.api import urls
+
+    methodes = {m.name: set(getattr(m.callback, "methodes", ("GET",))) for m in urls.urlpatterns}
+    routes = {**documentation.routes_publiques(), "api-openapi": "/v1/openapi.json"}
+    motifs = {
+        nom: re.compile(re.sub(r"\\\{\w+\\\}", "[^/]+", re.escape(c))) for nom, c in routes.items()
+    }
+    inconnus = []
+    for texte in textes:
+        for methode, adresse in ROUTE_CITEE.findall(texte):
+            adresse = adresse.rstrip(".")
+            if adresse == "/v1/":
+                continue  # le préfixe de l'API, nommé comme tel, pas une route
+            noms = [nom for nom, motif in motifs.items() if motif.fullmatch(adresse)]
+            if not noms or (methode and not any(methode in methodes[n] for n in noms)):
+                inconnus.append(f"{methode} {adresse}".strip())
+        for ecran in ECRAN_CITE.findall(texte):
+            try:
+                resolve(ecran.rstrip("/") or "/")
+            except Resolver404:
+                inconnus.append(ecran)
+    return inconnus
+
+
+def _citations(textes) -> int:
+    return sum(len(ROUTE_CITEE.findall(t)) + len(ECRAN_CITE.findall(t)) for t in textes)
+
+
+def test_toute_route_et_tout_ecran_cites_par_la_documentation_existent():
+    textes = [
+        texte
+        for nom, valeur in vars(documentation).items()
+        if not nom.startswith("__")
+        for texte in _textes(valeur)
+    ]
+    assert _routes_et_ecrans_inconnus(textes) == []
+    # Le test voit bien les citations : il en trouve, et il en refuserait une fausse.
+    assert _citations(textes) >= 10
+    assert _routes_et_ecrans_inconnus(
+        ["GET /v1/inexistant", "DELETE /v1/solde", "rubrique /compte/nulle-part"]
+    ) == ["GET /v1/inexistant", "DELETE /v1/solde", "/compte/nulle-part"]
+
+
+def _codes_avec_retry_after() -> set[str]:
+    sources = inspect.getsource(auth) + inspect.getsource(views)
+    return set(re.findall(r'erreur\(\s*\d{3},\s*"([A-Z_]+)",[^)]*?"Retry-After"', sources))
+
+
+def test_la_colonne_reessayer_suit_le_code():
+    assert set(documentation.REESSAYER) <= set(documentation.ERREURS) | set(documentation.REFUS)
+    # « après Retry-After » : exactement les codes rendus avec cet en-tête.
+    apres_retry_after = {c for c, v in documentation.REESSAYER.items() if "Retry-After" in v}
+    assert apres_retry_after == _codes_avec_retry_after() == {"QUOTA_CLE_DEPASSE", "SOLDE_OCCUPE"}
+    envoyer = inspect.getsource(views._envoyer)
+    # Le 503 SOLDE_OCCUPE rend la clé avant de répondre : la même clé repasse.
+    occupe = envoyer[envoyer.index("except SoldeOccupe") : envoyer.index('"SOLDE_OCCUPE"')]
+    assert "services.liberer(cle)" in occupe
+    assert "même Idempotency-Key" in documentation.REESSAYER["SOLDE_OCCUPE"]
+    # Toute autre réponse est gardée sous la clé : un refus rejoué reste un refus.
+    assert "services.garder(cle, statut, donnees)" in envoyer
+    for code, valeur in documentation.REESSAYER.items():
+        if code != "SOLDE_OCCUPE" and "Idempotency-Key" in valeur:
+            assert "nouvelle Idempotency-Key" in valeur, code
+    assert documentation.reessayer("NUMERO_INVALIDE") == documentation.NE_PAS_REESSAYER
+
+
+def test_le_depannage_dit_quelle_cle_reprendre_comme_la_colonne_reessayer():
+    remedes = {s.code: s.remede for s in documentation.DEPANNAGE if s.code}
+    for code, valeur in documentation.REESSAYER.items():
+        if "nouvelle Idempotency-Key" in valeur:
+            assert documentation.NOUVELLE_CLE in remedes[code], code
+    assert "même Idempotency-Key" in remedes["SOLDE_OCCUPE"]
+    assert documentation.NOUVELLE_CLE not in remedes["SOLDE_OCCUPE"]
+
+
+def test_en_attente_ne_concerne_que_les_messages_de_campagne():
+    """Un message n'entre en EN_ATTENTE que par une retenue
+    (`journal.services._appliquer_retenue`), et la seule retenue enregistrée
+    est celle des campagnes, qui ne retient jamais un message hors campagne."""
+    from apps.campagnes import diffusion
+    from apps.core import controles
+    from apps.journal import services as journal
+    from apps.journal.models import Message
+
+    assert [nom for nom, _ in controles._RETENUES] == ["campagne"]
+    assert diffusion.retenue(Message(campagne_id=None)) is None
+    source = inspect.getsource(journal)
+    assert source.count("Etat.EN_ATTENTE, source=") == 1
+    assert "Etat.EN_ATTENTE, source=" in inspect.getsource(journal._appliquer_retenue)
+    texte = documentation.ETATS["EN_ATTENTE"]
+    assert "campagne" in texte and "pause" in texte and "fenêtre légale" in texte
+
+
+@pytest.fixture
+def cle_quota(espaces):
+    from apps.comptes.models import Client
+    from apps.comptes.services import creer_cle, creer_client
+
+    espaces("worker")
+    compte = creer_client(
+        raison_sociale="Faso Riz SA", forme=Client.Forme.SOCIETE, palier=Client.Palier.VERIFIE
+    )
+    _, jeton = creer_cle(client=compte, nom="Site", auteur=None)
+    espaces("client")
+    return jeton
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "worker"])
+def test_les_entetes_de_quota_sont_ceux_que_le_texte_annonce(client, cle_quota, settings):
+    """QUOTAS : chaque réponse authentifiée porte les quatre paires, une 429
+    seulement celles de la clé, une 401 aucune."""
+    settings.ROOT_URLCONF = "apps.api.tests.urls_essai"
+    settings.API_QUOTAS = {"rafale_par_seconde": 1, "soutenu_par_minute": 100}
+
+    def quotas(reponse):
+        return {nom for nom, _ in reponse.items() if nom.startswith("Quota-")}
+
+    cle = [f"Quota-Cle-{n}-{s}" for n in ("Seconde", "Minute") for s in ("Limite", "Restant")]
+    compte = [f"Quota-Compte-{n}-{s}" for n in ("Heure", "Jour") for s in ("Limite", "Restant")]
+    anonyme = client.get("/v1/essai")
+    assert anonyme.status_code == 401 and quotas(anonyme) == set()
+    entetes = {"HTTP_AUTHORIZATION": f"Bearer {cle_quota}"}
+    acceptee = client.get("/v1/essai", **entetes)
+    assert acceptee.status_code == 200 and quotas(acceptee) == {*cle, *compte}
+    refusee = client.get("/v1/essai", **entetes)
+    assert refusee.status_code == 429 and quotas(refusee) == set(cle)
+    for nom in (*cle, *compte):
+        if nom.endswith("-Restant"):
+            assert nom in documentation.QUOTAS, nom
+    assert "chaque réponse authentifiée" in documentation.QUOTAS
+    assert "Une 429 ne porte que ceux de la clé, une 401 aucun." in documentation.QUOTAS
+
+
+# Pages de la documentation
+
+
+def _resout(source: str) -> bool:
+    """Un chemin pointé (module, puis attributs) ou un fichier du dépôt."""
+    if "/" in source:
+        return (RACINE / source).is_file()
+    parties = source.split(".")
+    for coupe in range(len(parties), 0, -1):
+        try:
+            objet = importlib.import_module(".".join(parties[:coupe]))
+        except ModuleNotFoundError:
+            continue
+        for nom in parties[coupe:]:
+            if not hasattr(objet, nom):
+                return False
+            objet = getattr(objet, nom)
+        return True
+    return False
+
+
+def _sections():
+    for page in documentation.PAGES:
+        for section in page.sections:
+            yield page, section
+
+
+def test_chaque_section_nomme_des_sources_qui_existent():
+    inconnues = [
+        f"{page.adresse}#{section.ancre} {source}"
+        for page, section in _sections()
+        for source in section.sources
+        if not _resout(source)
+    ]
+    assert inconnues == []
+    assert all(section.sources for _, section in _sections())
+    # Le test refuserait une source inventée.
+    assert not _resout("apps.api.documentation.INEXISTANT")
+    assert not _resout("apps.inexistant.module")
+    assert not _resout("docs/api/inexistant.md")
+
+
+def _ancres() -> dict[str, set[str]]:
+    ancres = {page: set(cibles) for page, (_, cibles) in documentation.PAGES_DE_BASE.items()}
+    for page in documentation.PAGES:
+        ancres[page.adresse] = {section.ancre for section in page.sections}
+    return ancres
+
+
+def test_chaque_renvoi_vise_une_page_et_une_ancre_qui_existent():
+    ancres = _ancres()
+    renvois = [r for _, s in _sections() for r in s.renvois]
+    renvois += [m.renvoi for m in documentation.MOTIFS_ECHEC if m.renvoi]
+    renvois += [r for _, _, points in documentation.CONTROLE_PRODUCTION for _, r in points]
+    assert len(renvois) >= 20
+    for renvoi in renvois:
+        assert renvoi.page in ancres, renvoi
+        assert not renvoi.ancre or renvoi.ancre in ancres[renvoi.page], renvoi
+
+
+def test_le_plan_range_chaque_page_une_fois_dans_sa_rubrique():
+    plan = [(rubrique, page) for rubrique, pages in documentation.PLAN for page in pages]
+    adresses = [page for _, page in plan]
+    assert len(adresses) == len(set(adresses)) == 27
+    assert set(adresses) == set(documentation.PAGES_DE_BASE) | {
+        p.adresse for p in documentation.PAGES
+    }
+    rubriques = dict((page, rubrique) for rubrique, page in plan)
+    for page in documentation.PAGES:
+        assert rubriques[page.adresse] == page.rubrique, page.adresse
+        assert len({s.ancre for s in page.sections}) == len(page.sections), page.adresse
+    # Une page de route porte la fiche de sa route, et son titre.
+    for page in documentation.PAGES:
+        if page.rubrique == documentation.ROUTES:
+            assert page.fiche and page.titre == page.fiche.resume, page.adresse
+
+
+def test_les_tableaux_et_les_exemples_nommes_existent():
+    for page, section in _sections():
+        for nom in (section.tableau, section.exemples):
+            assert not nom or hasattr(documentation, nom), f"{page.adresse} {nom}"
+
+
+MODULES_DES_MOTIFS = (
+    "apps.comptes.services",
+    "apps.conformite.fraude",
+    "apps.contacts.liste_noire",
+    "apps.expediteurs.controle",
+    "apps.journal.services",
+)
+
+
+def test_le_tableau_des_motifs_suit_les_codes_ecrits_par_le_code():
+    from apps.journal import services as journal
+
+    codes = {
+        valeur
+        for module in MODULES_DES_MOTIFS
+        for nom, valeur in vars(importlib.import_module(module)).items()
+        if nom.startswith("MOTIF_") and isinstance(valeur, str) and re.fullmatch("[A-Z_]+", valeur)
+    }
+    # RETENU_PAR_LE_CLIENT ne va que dans les détails de l'événement : aucun
+    # message ne le porte en motif_echec.
+    assert not re.search(r"motif_echec\s*=\s*MOTIF_RETENU", inspect.getsource(journal))
+    assert [m.code for m in documentation.MOTIFS_ECHEC] == list(
+        dict.fromkeys(m.code for m in documentation.MOTIFS_ECHEC)
+    )
+    assert {m.code for m in documentation.MOTIFS_ECHEC} == codes - {journal.MOTIF_RETENU}
+    assert all(m.etat in Etat.values for m in documentation.MOTIFS_ECHEC)
+
+
+def test_les_issues_du_bac_a_sable_suivent_les_essais():
+    from apps.api import essais
+    from apps.journal.services import WEBHOOK_SORTS
+
+    issues = {}
+    for chiffres, etat, delai, evenement in documentation.ISSUES_BAC_A_SABLE:
+        debut, _, fin = chiffres.partition(" à ")
+        for chiffre in range(int(debut), int(fin or debut) + 1):
+            issues[str(chiffre)] = etat
+        assert delai == (essais.DELAI_SANS_ACCUSE if etat == "SANS_ACCUSE" else essais.DELAI_ACCUSE)
+        assert evenement == WEBHOOK_SORTS.get(Etat(etat)), etat
+    assert issues == essais.ISSUES
+
+
+def test_les_en_tetes_de_quota_du_tableau_sont_ceux_du_texte():
+    for limite, restant, _, _ in documentation.EN_TETES_QUOTA:
+        assert restant in documentation.QUOTAS
+        assert limite == restant.replace("-Restant", "-Limite")
+
+
+def _feuilles(reponse) -> set[str]:
+    """Les champs feuilles d'une réponse : `a.b`, `liste[].c`."""
+    feuilles = set()
+
+    def parcourir(valeur, chemin):
+        if isinstance(valeur, dict) and valeur:
+            for cle, sous in valeur.items():
+                parcourir(sous, f"{chemin}.{cle}" if chemin else cle)
+        elif isinstance(valeur, list) and valeur:
+            for sous in valeur:
+                parcourir(sous, f"{chemin}[]")
+        else:
+            feuilles.add(chemin)
+
+    parcourir(reponse, "")
+    return feuilles
+
+
+def _couvre(nom: str, chemin: str) -> bool:
+    motif = re.escape(nom).replace(r"\*", r"[^.\[]+")
+    return re.fullmatch(motif + r"(\..+|\[\].*)?", chemin) is not None
+
+
+def test_les_champs_documentes_couvrent_chaque_reponse_sans_en_inventer():
+    fiches = {(f.methode, f.nom): f for f in documentation.FICHES}
+    assert set(documentation.CHAMPS_REPONSE) == {
+        (page.fiche.methode, page.fiche.nom) for page in documentation.PAGES if page.fiche
+    }
+    for route, lignes in documentation.CHAMPS_REPONSE.items():
+        feuilles = _feuilles(fiches[route].reponse)
+        noms = [nom for noms, _ in lignes for nom in noms]
+        for feuille in feuilles:
+            assert any(_couvre(nom, feuille) for nom in noms), f"{route} {feuille}"
+        for nom in noms:
+            assert any(_couvre(nom, feuille) for feuille in feuilles), f"{route} {nom}"
+    assert _couvre("expediteurs[].reseaux.*.etat", "expediteurs[].reseaux.MOOV.etat")
+    assert not _couvre("expediteurs[].reseaux.*.etat", "expediteurs[].reseaux.MOOV.expire_le")
+
+
+def test_les_nombres_des_pages_suivent_leurs_constantes():
+    from apps.comptes.services import RAFRAICHISSEMENT_USAGE
+    from apps.journal.selectors import RECHERCHE_JOURS_MAX
+
+    textes = "\n".join(t for valeur in (documentation.PAGES,) for t in _textes(valeur))
+    assert RAFRAICHISSEMENT_USAGE.total_seconds() == 60
+    assert "une fois par minute au plus" in textes
+    assert f"plage de {RECHERCHE_JOURS_MAX} jours au plus" in textes
+    assert (
+        f"`limite` va de 1 à {views.LIMITE_MAXIMUM}, {views.LIMITE_PAR_DEFAUT} par défaut" in textes
+    )
+    assert f"limite: int = {views.LIMITE_MAXIMUM}" in inspect.getsource(
+        documentation.boucle_de_pagination
+    )
+    assert set(documentation.ETATS_FINALS) == set(ETATS_TERMINAUX)
+
+
+@pytest.fixture
+def cle_essai(espaces, settings):
+    from apps.backoffice.tests.test_clients import _preparer
+    from apps.comptes.models import CleApi
+    from apps.comptes.services import creer_cle
+    from apps.telecom.models import Prefixe
+
+    settings.SMS_PRIX_SEGMENT_PROVISOIRE = 20
+    settings.SMS_NUMERO_COURT = "36000"
+    espaces("worker")
+    _, jeton = creer_cle(
+        client=_preparer(), nom="Essais", auteur=None, environnement=CleApi.Environnement.TEST
+    )
+    espaces("client")
+    yield jeton
+    espaces("worker")
+    Prefixe.objects.filter(pays="BF").delete()
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "worker"])
+def test_la_boucle_de_pagination_python_lit_toutes_les_pages(
+    client, cle_essai, monkeypatch, capsys
+):
+    """L'exemple Python publié, exécuté tel quel contre la vraie route, avec
+    un faux module requests branché sur le client de test."""
+    from django.utils import timezone
+
+    corps = {"messages": [{"numero": f"7000000{fin}", "texte": "Bonjour"} for fin in range(5)]}
+    entetes = {"HTTP_AUTHORIZATION": f"Bearer {cle_essai}"}
+    envoi = client.post(
+        "/v1/messages", json.dumps(corps), content_type="application/json", **entetes
+    )
+    assert envoi.status_code == 202
+    envoyes = {m["id"] for m in envoi.json()["messages"]}
+    assert len(envoyes) == 5
+
+    base = "https://api.exemple"
+    appels = []
+
+    class Reponse:
+        def __init__(self, reponse):
+            self.reponse = reponse
+
+        def raise_for_status(self):
+            assert self.reponse.status_code == 200, self.reponse.content
+
+        def json(self):
+            return self.reponse.json()
+
+    def get(adresse, params, headers, timeout):
+        assert adresse.startswith(base) and timeout
+        appels.append(dict(params))
+        jeton = headers["Authorization"].replace(documentation.CLE_EXEMPLE, cle_essai)
+        return Reponse(client.get(adresse[len(base) :], params, HTTP_AUTHORIZATION=jeton))
+
+    monkeypatch.setitem(sys.modules, "requests", types.SimpleNamespace(get=get))
+    jour = timezone.localdate().isoformat()
+    code = documentation.boucle_de_pagination(base, jour, jour, 2)["Python"]
+    exec(compile(code, "boucle", "exec"), {})
+    lus = [ligne.split()[0] for ligne in capsys.readouterr().out.splitlines()]
+    assert sorted(lus) == sorted(envoyes) and len(appels) == 3
+    assert "apres" not in appels[0] and appels[1]["apres"] != appels[2]["apres"]
+
+
+def test_les_exemples_d_encodage_couvrent_gsm_ucs2_et_l_extension():
+    analyses = dict(documentation.exemples_d_encodage())
+    assert {a.encodage for a in analyses.values()} == {"GSM7", "UCS2"}
+    # Le troisième texte reste en GSM, mais son euro compte double.
+    total = documentation.EXEMPLES_ENCODAGE[2]
+    assert analyses[total].encodage == "GSM7" and analyses[total].unites == len(total) + 1
+    assert "€" in documentation.EXTENSION_GSM and "\f" not in documentation.EXTENSION_GSM
+
+
+def test_le_journal_des_modifications_ne_publie_que_les_lignes_datees():
+    texte = (RACINE / "docs/api/journal-des-modifications.md").read_text(encoding="utf-8")
+    lignes = documentation.lignes_datees(texte)
+    assert len(lignes) >= 2
+    entete, *datees = lignes
+    assert entete[0].lower().startswith("date")
+    for ligne in datees:
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", ligne[0]), ligne
+        assert len(ligne) == len(entete)
+    essai = "| Date | Changement |\n|---|---|\n| à venir | x |\n| 2026-11-01 | y |\n"
+    assert documentation.lignes_datees(essai) == [["Date", "Changement"], ["2026-11-01", "y"]]
