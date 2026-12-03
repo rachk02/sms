@@ -259,6 +259,10 @@ def test_cinq_echecs_desactivent_le_point_et_previennent_son_proprietaire(
     assert courriel.to == [admin.courriel] and point.url in courriel.body
     statuts = [Livraison.objects.get(id=lv.id).dernier_statut_http for lv in livraisons[:5]]
     assert statuts == [500, 503, 302, 500, 404]
+    # Le statut n'est pas répété dans l'erreur : le journal affichait
+    # « HTTP 503 HTTP 503 ».
+    erreurs = {Livraison.objects.get(id=lv.id).derniere_erreur for lv in livraisons[:5]}
+    assert erreurs == {""}
     # Une livraison encore en attente vers ce point est abandonnée sans tentative.
     assert webhooks.livrer(livraisons[5].id).etat == Livraison.Etat.REBUT
     assert len(recepteur.recus) == 5

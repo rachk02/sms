@@ -451,7 +451,9 @@ def _poster(url: str, corps: bytes, entetes: dict) -> Reponse:
             reponse.read(1024)
             return Reponse(reponse.status)
     except urllib.error.HTTPError as refus:
-        return Reponse(refus.code, f"HTTP {refus.code}")
+        # Le statut est gardé à part (dernier_statut_http) : le répéter dans
+        # l'erreur le faisait afficher deux fois au journal des livraisons.
+        return Reponse(refus.code)
     except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as panne:
         return Reponse(None, repr(panne)[:TAILLE_ERREUR])
     finally:
