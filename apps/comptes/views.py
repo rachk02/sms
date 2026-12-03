@@ -88,8 +88,16 @@ def accueil(request):
 # Invitations et vérification d'adresse (T-32, T-36) ------------------------
 
 
-def _page_lien(request, titre, message, renvoi=True, statut=200):
-    contexte = {"titre": titre, "message": message, "renvoi": renvoi}
+def _page_lien(request, titre, message, renvoi=True, statut=200, nouveau_lien=False):
+    # nouveau_lien : le lien de réinitialisation, inutilisable, se redemande par
+    # la page du mot de passe oublié plutôt que par le renvoi.
+    contexte = {
+        "titre": titre,
+        "message": message,
+        "renvoi": renvoi,
+        "erreur": statut >= 400,
+        "nouveau_lien": nouveau_lien,
+    }
     return render(request, "comptes/lien.html", contexte, status=statut)
 
 
@@ -171,10 +179,10 @@ def mot_de_passe_reinitialiser(request, jeton):
         utilisateur = jetons.lire(jeton, jetons.REINITIALISATION)
     except jetons.LienExpire:
         texte = "Ce lien a dépassé son heure de validité : demandez-en un nouveau."
-        return _page_lien(request, EXPIRE, texte, renvoi=False, statut=410)
+        return _page_lien(request, EXPIRE, texte, renvoi=False, statut=410, nouveau_lien=True)
     except jetons.LienInvalide:
         texte = "Ce lien a déjà servi ou n'est pas valide."
-        return _page_lien(request, INUTILISABLE, texte, renvoi=False, statut=404)
+        return _page_lien(request, INUTILISABLE, texte, renvoi=False, statut=404, nouveau_lien=True)
     erreurs = []
     if request.method == "POST":
         mot_de_passe = request.POST.get("mot_de_passe", "")
@@ -185,7 +193,9 @@ def mot_de_passe_reinitialiser(request, jeton):
                 services.reinitialiser_mot_de_passe(jeton, mot_de_passe)
             except jetons.LienInvalide:
                 texte = "Ce lien a déjà servi ou n'est pas valide."
-                return _page_lien(request, INUTILISABLE, texte, renvoi=False, statut=404)
+                return _page_lien(
+                    request, INUTILISABLE, texte, renvoi=False, statut=404, nouveau_lien=True
+                )
             except ValidationError as refus:
                 erreurs = list(refus.messages)
             else:

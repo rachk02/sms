@@ -1,22 +1,19 @@
-{% extends "base.html" %}
+{% extends "espace/acces.html" %}
+{% block titre %}Créer votre accès{% endblock %}
 {% block contenu %}
-<div class="mx-auto max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-  <h1 class="mb-2 text-xl font-semibold">Créer votre accès</h1>
-  <p class="mb-4 text-sm text-slate-600">{{ membre.nom }}, compte {{ membre.client }} ({{ membre.courriel }}).</p>
-  {% for erreur in erreurs %}
-    <p class="mb-2 rounded bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ erreur }}</p>
-  {% endfor %}
-  <form method="post" class="space-y-4">
-    {% csrf_token %}
-    <label class="block text-sm">Mot de passe
-      <input type="password" name="mot_de_passe" required autocomplete="new-password"
-             class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
-    </label>
-    <label class="block text-sm">Confirmation
-      <input type="password" name="confirmation" required autocomplete="new-password"
-             class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
-    </label>
-    <button type="submit" class="w-full rounded bg-slate-900 px-4 py-2 text-white">Créer mon accès</button>
-  </form>
-</div>
+<h1>Créer votre accès</h1>
+<p class="sous-titre">{{ membre.nom }}, compte {{ membre.client }} ({{ membre.courriel }}).</p>
+{% for erreur in erreurs %}
+  <p class="message erreur" role="alert">{{ erreur }}</p>
+{% endfor %}
+<form method="post">
+  {% csrf_token %}
+  <label class="champ"><span>Mot de passe</span>
+    <input type="password" name="mot_de_passe" placeholder="Mot de passe" required autocomplete="new-password"{% if erreurs %} aria-invalid="true"{% endif %}>
+  </label>
+  <label class="champ"><span>Confirmation</span>
+    <input type="password" name="confirmation" placeholder="Confirmation" required autocomplete="new-password"{% if erreurs %} aria-invalid="true"{% endif %}>
+  </label>
+  <button class="bouton" type="submit">Créer mon accès</button>
+</form>
 {% endblock %}

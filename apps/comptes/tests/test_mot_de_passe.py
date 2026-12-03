@@ -101,7 +101,11 @@ def test_un_lien_de_plus_d_une_heure_est_expire(client, utilisateur, monkeypatch
     livrer_courriels()
     lien = _lien(mail.outbox[0])
     monkeypatch.setattr(jetons, "REINITIALISATION", (jetons.REINITIALISATION[0], timedelta(0)))
-    assert client.get(lien).status_code == 410
+    page = client.get(lien)
+    assert page.status_code == 410
+    # Le lien périmé se redemande par la page du mot de passe oublié, pas par un renvoi.
+    assert 'href="/mot-de-passe/oubli"' in page.content.decode()
+    assert "Renvoyer le lien" not in page.content.decode()
 
 
 def test_les_saisies_discordantes_ou_faibles_sont_refusees(client, utilisateur, livrer_courriels):

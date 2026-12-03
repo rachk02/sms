@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block titre %}Connexion{% endblock %} | Sira</title>
+  <link rel="icon" href="{% static 'img/sira-symbole.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/acces.css' %}">
+</head>
+<body>
+  {# Pages d'accès anonymes (connexion, mot de passe, liens signés), reprises des maquettes validées. #}
+  <main class="acces">
+    <div class="visuel">
+      <span class="tuile" role="img" aria-label="Sira">{% include "espace/_symbole.html" %}</span>
+      <video src="{% static 'medias/acces-cartes.mp4' %}" poster="{% static 'medias/acces-cartes-affiche.webp' %}" autoplay muted loop playsinline aria-hidden="true"></video>
+    </div>
+    <div class="formulaire">
+      <div>
+        {% block contenu %}{% endblock %}
+      </div>
+    </div>
+  </main>
+</body>
+</html>
