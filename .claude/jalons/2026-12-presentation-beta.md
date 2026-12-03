@@ -34,5 +34,7 @@
 - Copie fidèle non montrable entre l'essai de 01:10 et la reconstruction complète (24 pages renvoyées vers les médias de Pebble) : réparé par la reconstruction de 02:11.
 - Avant toute mise en ligne : retirer du code source les textes du modèle masqués par la feuille de style, purger le sitemap des pages écartées, écrire les textes juridiques.
 - Mémoire du poste juste : le harnais a arrêté des processus deux fois dans la soirée.
+- Correction du 2026-12-03 03:32:12 : le harnais a arrêté des processus à plusieurs reprises dans la nuit, pas seulement deux fois.
+- Avant toute mise en ligne : remplacer les polices du modèle (Aeonik, dont une coupe d'essai), encore servies par le site.
 - Avant 08:00, la fenêtre légale bloque toute campagne : l'envoi en direct se montre après 08:00.
 - Compte rendu des décisions de la nuit à l'utilisateur à 07:00 : écrit le 2026-12-03 03:29:34, dans docs_of_interest/presentation-beta/compte-rendu-nuit.md.
