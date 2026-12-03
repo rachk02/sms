@@ -98,6 +98,32 @@ def test_un_rejeu_rend_la_meme_reponse_sans_envoyer_une_seconde_fois(client, com
     assert Message.objects.using("worker").count() == 3
 
 
+def test_apres_un_solde_occupe_la_meme_cle_est_traitee(client, compte, monkeypatch):
+    """Un 503 SOLDE_OCCUPE ne garde rien sous la clé : le nouvel essai avec la
+    même Idempotency-Key est traité comme une première demande."""
+    from apps.api import views
+
+    _, jeton = compte
+    vraie_porte = views.accepter_unitaires
+
+    def occupee(*args, **kwargs):
+        raise credits.SoldeOccupe()
+
+    monkeypatch.setattr(views, "accepter_unitaires", occupee)
+    corps = _lot(2)
+    refus = _poster(client, jeton, corps, cle="commande-occupee")
+    assert refus.status_code == 503
+    assert refus.json()["erreur"]["code"] == "SOLDE_OCCUPE"
+    assert Message.objects.using("worker").count() == 0
+
+    monkeypatch.setattr(views, "accepter_unitaires", vraie_porte)
+    reprise = _poster(client, jeton, corps, cle="commande-occupee")
+    assert reprise.status_code == 202
+    assert reprise.json()["acceptes"] == 2
+    assert "Idempotent-Rejoue" not in reprise
+    assert Message.objects.using("worker").count() == 2
+
+
 def test_un_message_invalide_n_annule_pas_les_autres(client, compte):
     _, jeton = compte
     corps = {

@@ -71,6 +71,14 @@ def garder(cle: str, statut_http: int, reponse: dict) -> None:
     )
 
 
+def liberer(cle: str) -> None:
+    """Rend la clé réservée par cette requête quand rien n'a été fait et que
+    rien ne doit être gardé (solde occupé) : le nouvel essai avec la même clé
+    est traité comme une première demande. Une requête concurrente qui attend
+    sur l'index unique insère alors sa propre réservation."""
+    Idempotence.objects.filter(client_id=client_pose(), cle=cle).delete()
+
+
 def purger(maintenant=None) -> int:
     """Efface les clés expirées. Appelée par l'ordonnanceur, sous le rôle
     worker, une fois par jour."""

@@ -101,7 +101,11 @@ def _envoyer(request):
         porte = essais.accepter if essai else accepter_unitaires
         sorts = porte(request.cle_api.client, demandes, cle_api=request.cle_api.prefixe)
     except SoldeOccupe:
-        # Rien n'est gardé : un nouvel essai avec la même clé sera traité.
+        # Rien n'est gardé : la clé est rendue, si bien qu'un nouvel essai
+        # avec la même clé sera traité (sans cela, la réservation restait
+        # validée sans réponse et le nouvel essai tombait en erreur 500).
+        if cle:
+            services.liberer(cle)
         return erreur(
             503,
             "SOLDE_OCCUPE",
