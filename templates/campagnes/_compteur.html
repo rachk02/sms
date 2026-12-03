@@ -1,6 +1,8 @@
-{# À inclure dans un bloc x-data="compositeur(...)" : compteur, caractères coûteux, conversion.
-   Inclus aussi par les modèles, encore sur l'ancien gabarit : chaque élément porte les classes des
-   deux feuilles (Tailwind pour base.html, espace.css pour espace/base.html), seule celle chargée agit. #}
+{% comment %}
+À inclure dans un bloc x-data="compositeur(...)" : compteur, caractères coûteux, conversion.
+Inclus aussi par les modèles, encore sur l'ancien gabarit : chaque élément porte les classes des
+deux feuilles (Tailwind pour base.html, espace.css pour espace/base.html), seule celle chargée agit.
+{% endcomment %}
 <p class="note balises text-xs text-slate-500">Balises : <code>{prenom|cher client}</code>, <code>{nom|client}</code>, <code>{ville|votre ville}</code>{% for nom in replis %}, <code>{{ "{" }}{{ nom }}{{ "}" }}</code>{% endfor %}.
   La valeur après la barre remplace un champ vide.</p>
 <p class="compteur text-sm" aria-live="polite">
