@@ -459,6 +459,9 @@ def test_le_client_gere_ses_points_et_lit_son_journal_de_livraison(
     page = client.post("/compte/webhooks", {"url": recepteur.url, "evenements": [LIVRE, ECHEC]})
     assert page.status_code == 200 and page["Cache-Control"] == "no-store"
     assert b"whsec_" in page.content
+    # Les règles de l'adresse viennent du service, pas du gabarit.
+    assert page.context["points_maximum"] == webhooks.POINTS_MAXIMUM == 10
+    assert page.context["ports"] == webhooks.ports_autorises()
     espaces("worker")
     point = PointReception.objects.get(client=compte_client)
     _repartir(_evenement(compte_client))
@@ -560,6 +563,13 @@ def test_en_production_tout_autre_port_ou_port_illisible_est_refuse(compte, prod
     with pytest.raises(webhooks.PointRefuse):
         _point(compte, url)
     assert not PointReception.objects.exists()
+
+
+def test_en_production_l_ecran_recoit_les_ports_permis(client, compte, production, espaces):
+    _, admin = compte
+    espaces("client")
+    client.force_login(admin)
+    assert client.get("/compte/webhooks").context["ports"] == (443, 8443)
 
 
 def test_le_message_de_refus_nomme_les_ports_permis(compte, production):

@@ -289,6 +289,9 @@ def webhooks(request):
         "seuil": Client.objects.values_list("seuil_alerte_solde", flat=True).get(
             id=request.user.client_id
         ),
+        # Les règles de l'adresse, tirées du service : vide, aucun port imposé.
+        "points_maximum": webhooks_services.POINTS_MAXIMUM,
+        "ports": webhooks_services.ports_autorises(),
     }
     page = render(request, "api/webhooks.html", contexte)
     page["Cache-Control"] = "no-store"

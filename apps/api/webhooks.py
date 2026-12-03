@@ -114,7 +114,7 @@ def _hote_public(hote: str) -> bool:
     return _toutes_publiques(_adresses(hote))
 
 
-def _ports_autorises() -> tuple[int, ...]:
+def ports_autorises() -> tuple[int, ...]:
     """Les ports permis sur l'adresse d'un point. Vide : aucune restriction
     (développement et test). En production : 443 et 8443."""
     return tuple(getattr(settings, "WEBHOOKS_PORTS_AUTORISES", ()))
@@ -123,7 +123,7 @@ def _ports_autorises() -> tuple[int, ...]:
 def _port_refuse(morceaux) -> bool:
     """Vrai si l'adresse vise un port hors de la liste. Un port absent est le
     443 de https. Un port illisible (texte, hors de 0 à 65535) est refusé."""
-    ports = _ports_autorises()
+    ports = ports_autorises()
     if not ports:
         return False
     try:
@@ -134,7 +134,7 @@ def _port_refuse(morceaux) -> bool:
 
 
 def _message_port() -> str:
-    ports = " et ".join(str(port) for port in _ports_autorises())
+    ports = " et ".join(str(port) for port in ports_autorises())
     return f"Le port de l'adresse doit être {ports}."
 
 
