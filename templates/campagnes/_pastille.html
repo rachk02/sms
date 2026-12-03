@@ -1,0 +1,2 @@
+{# Pastille d'état d'une campagne : en attente en pavot, en cours en forêt, les autres sur voile. #}
+<span class="pastille{% if campagne.etat == 'EN_ATTENTE' %} vive{% elif campagne.etat == 'EN_COURS' %} foret{% endif %}">{{ campagne.get_etat_display }}</span>

@@ -1,28 +1,31 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% block titre %}Campagnes{% endblock %}
+{% block actif_campagnes %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "campagnes/_onglets.html" with onglet="campagnes" %}{% endblock %}
 {% block contenu %}
-<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-semibold">Campagnes</h1>
-  <a class="rounded bg-slate-900 px-4 py-2 text-sm text-white" href="{% url 'campagne-nouvelle' %}">Nouvelle campagne</a>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Espace client</p>
+    <h1>Campagnes</h1>
+  </div>
+  <a class="bouton" href="{% url 'campagne-nouvelle' %}">Nouvelle campagne</a>
 </div>
 {% if campagnes %}
-  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-    <table class="w-full text-left text-sm">
-      <thead class="bg-slate-50 text-slate-600">
-        <tr><th class="px-3 py-2">Campagne</th><th class="px-3 py-2">État</th><th class="px-3 py-2">Destinataires</th><th class="px-3 py-2">Créée le</th></tr>
-      </thead>
-      <tbody>
-        {% for campagne in campagnes %}
-          <tr class="border-t border-slate-200">
-            <td class="px-3 py-2"><a class="underline" href="{% url 'campagne' campagne.id %}">{{ campagne.nom }}</a></td>
-            <td class="px-3 py-2">{{ campagne.get_etat_display }}</td>
-            <td class="px-3 py-2">{% if campagne.destinataires_prevus %}{{ campagne.destinataires_prevus }}{% endif %}</td>
-            <td class="px-3 py-2">{{ campagne.cree_le|date:"d/m/Y H:i" }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <table class="tableau">
+    <thead><tr><th>Campagne</th><th>État</th><th>Nature</th><th class="nombre">Destinataires</th><th>Créée le</th></tr></thead>
+    <tbody>
+      {% for campagne in campagnes %}
+        <tr>
+          <td><a href="{% url 'campagne' campagne.id %}">{{ campagne.nom }}</a></td>
+          <td data-libelle="État">{% include "campagnes/_pastille.html" %}</td>
+          <td data-libelle="Nature">{{ campagne.get_type_display }}</td>
+          <td class="nombre" data-libelle="Destinataires">{% if campagne.destinataires_prevus %}{{ campagne.destinataires_prevus }}{% endif %}</td>
+          <td data-libelle="Créée le">{{ campagne.cree_le|date:"d/m/Y H:i" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 {% else %}
-  <p class="text-sm text-slate-600">Aucune campagne pour l'instant.</p>
+  <p class="note">Aucune campagne pour l'instant.</p>
 {% endif %}
 {% endblock %}

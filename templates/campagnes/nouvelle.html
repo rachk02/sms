@@ -1,119 +1,129 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
 {% load static %}
+{% block titre %}Nouvelle campagne{% endblock %}
+{% block actif_campagnes %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "campagnes/_onglets.html" with onglet="campagnes" %}{% endblock %}
 {% block scripts %}
   <script src="{% static 'js/encodage.js' %}" defer></script>
   <script src="{% static 'js/compositeur.js' %}" defer></script>
 {% endblock %}
 {% block contenu %}
-<p class="mb-2 text-sm"><a class="underline" href="{% url 'campagnes' %}">Campagnes</a></p>
-<h1 class="mb-4 text-2xl font-semibold">Nouvelle campagne</h1>
-{% if erreur %}<p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ erreur }}</p>{% endif %}
+<p class="surtitre"><a href="{% url 'campagnes' %}">Campagnes</a></p>
+<div class="titre-ligne"><h1>Nouvelle campagne</h1></div>
+{% if erreur %}<p class="message erreur" role="alert">{{ erreur }}</p>{% endif %}
 {{ table_encodage|json_script:"table-encodage" }}
 {{ replis|json_script:"replis-declares" }}
 {{ saisie.texte|json_script:"texte-initial" }}
-<form method="post" class="space-y-6">
+<form method="post">
   {% csrf_token %}
-  <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-    <label class="flex flex-col">Nom de la campagne
-      <input name="nom" value="{{ saisie.nom }}" required maxlength="150" class="rounded border border-slate-300 px-2 py-1">
-    </label>
-    <label class="flex flex-col">Nature
-      <select name="type" class="rounded border border-slate-300 px-2 py-1">
-        {% for valeur, libelle in types %}<option value="{{ valeur }}"{% if saisie.type == valeur %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
-      </select>
-    </label>
+  <div class="carte">
+    <div class="grille g2">
+      <label class="champ">Nom de la campagne
+        <input name="nom" value="{{ saisie.nom }}" required maxlength="150">
+      </label>
+      <label class="champ">Nature
+        <select name="type">
+          {% for valeur, libelle in types %}<option value="{{ valeur }}"{% if saisie.type == valeur %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
   </div>
 
-  <fieldset x-data="compositeur('table-encodage', 'replis-declares', 'texte-initial')" class="space-y-2">
-    <legend class="mb-1 text-lg font-semibold">Message</legend>
+  <fieldset class="carte" x-data="compositeur('table-encodage', 'replis-declares', 'texte-initial')">
+    <legend class="h2">Message</legend>
     {% if modeles %}
-      <label class="flex flex-col text-sm">Partir d'un modèle
-        <select @change="if ($event.target.value) texte = $event.target.selectedOptions[0].dataset.texte" class="rounded border border-slate-300 px-2 py-1">
+      <label class="champ">Partir d'un modèle
+        <select @change="if ($event.target.value) texte = $event.target.selectedOptions[0].dataset.texte">
           <option value="">Aucun</option>
           {% for modele in modeles %}<option value="{{ modele.id }}" data-texte="{{ modele.texte }}">{{ modele.nom }}</option>{% endfor %}
         </select>
       </label>
     {% endif %}
-    <label class="flex flex-col text-sm">Texte
-      <textarea name="texte" rows="6" required x-model="texte" class="rounded border border-slate-300 px-2 py-1 font-mono">{{ saisie.texte }}</textarea>
+    <label class="champ espace-haut">Texte
+      <textarea name="texte" rows="6" required x-model="texte">{{ saisie.texte }}</textarea>
     </label>
     {% include "campagnes/_compteur.html" %}
   </fieldset>
 
-  <fieldset class="space-y-2 text-sm">
-    <legend class="mb-1 text-lg font-semibold">Destinataires</legend>
+  <fieldset class="carte">
+    <legend class="h2">Destinataires</legend>
     {% if listes %}
-      <p>Listes :</p>
-      <div class="grid grid-cols-1 gap-1 sm:grid-cols-3">
+      <p class="sous-titre">Listes :</p>
+      <div class="choix">
         {% for liste in listes %}
-          <label class="flex items-center gap-2"><input type="checkbox" name="listes" value="{{ liste.id }}"{% if liste.id|stringformat:"s" in saisie.listes %} checked{% endif %}> {{ liste.nom }} ({{ liste.nombre_contacts }})</label>
+          <label><input type="checkbox" name="listes" value="{{ liste.id }}"{% if liste.id|stringformat:"s" in saisie.listes %} checked{% endif %}> {{ liste.nom }} ({{ liste.nombre_contacts }})</label>
         {% endfor %}
       </div>
     {% endif %}
     {% if segments %}
-      <label class="flex flex-col sm:w-1/2">Segment
-        <select name="segment" class="rounded border border-slate-300 px-2 py-1">
+      <label class="champ espace-haut demi">Segment
+        <select name="segment">
           <option value="">Aucun</option>
           {% for segment in segments %}<option value="{{ segment.id }}"{% if saisie.segment == segment.id|stringformat:"s" %} selected{% endif %}>{{ segment.nom }} (environ {{ segment.nombre_estime }})</option>{% endfor %}
         </select>
       </label>
     {% endif %}
     {% if not listes and not segments %}
-      <p>Aucune liste ni segment : <a class="underline" href="{% url 'contacts-listes' %}">créez d'abord une liste</a>.</p>
+      <p>Aucune liste ni segment : <a href="{% url 'contacts-listes' %}">créez d'abord une liste</a>.</p>
     {% endif %}
-    <p class="text-xs text-slate-500">Un numéro présent dans plusieurs listes ne reçoit qu'un message. La liste noire est exclue d'office.</p>
+    <p class="note">Un numéro présent dans plusieurs listes ne reçoit qu'un message. La liste noire est exclue d'office.</p>
   </fieldset>
 
-  <fieldset class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-    <legend class="mb-1 text-lg font-semibold">Expéditeur</legend>
-    <label class="flex flex-col">Identifiant
-      <select name="expediteur" class="rounded border border-slate-300 px-2 py-1">
-        <option value="">Numéro court de la plateforme</option>
-        {% for expediteur in expediteurs %}<option value="{{ expediteur.id }}"{% if saisie.expediteur == expediteur.id|stringformat:"s" %} selected{% endif %}>{{ expediteur.libelle }}</option>{% endfor %}
-      </select>
-    </label>
-    <label class="flex flex-col">Sur un réseau qui n'a pas approuvé l'identifiant
-      <select name="politique" class="rounded border border-slate-300 px-2 py-1">
-        {% for valeur, libelle in politiques %}<option value="{{ valeur }}"{% if saisie.politique == valeur or not saisie.politique and valeur == "REPLI" %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
-      </select>
-    </label>
-  </fieldset>
-
-  <fieldset x-data="{ envoi: '{{ saisie.envoi|escapejs }}' }" class="space-y-2 text-sm">
-    <legend class="mb-1 text-lg font-semibold">Envoi</legend>
-    <div class="flex flex-wrap gap-4">
-      <label class="flex items-center gap-2"><input type="radio" name="envoi" value="immediat" x-model="envoi"> Dès la confirmation</label>
-      <label class="flex items-center gap-2"><input type="radio" name="envoi" value="programme" x-model="envoi"> À une heure choisie</label>
-      <label class="flex items-center gap-2"><input type="radio" name="envoi" value="recurrent" x-model="envoi"> De façon récurrente</label>
-    </div>
-    <div x-show="envoi !== 'immediat'" x-cloak class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <label class="flex flex-col"><span x-text="envoi === 'recurrent' ? 'Premier envoi (heure de Ouagadougou)' : 'Heure d\'envoi (heure de Ouagadougou)'"></span>
-        <input type="datetime-local" name="planifiee_pour" value="{{ saisie.planifiee_pour }}" class="rounded border border-slate-300 px-2 py-1">
+  <fieldset class="carte">
+    <legend class="h2">Expéditeur</legend>
+    <div class="grille g2">
+      <label class="champ">Identifiant
+        <select name="expediteur">
+          <option value="">Numéro court de la plateforme</option>
+          {% for expediteur in expediteurs %}<option value="{{ expediteur.id }}"{% if saisie.expediteur == expediteur.id|stringformat:"s" %} selected{% endif %}>{{ expediteur.libelle }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="champ">Sur un réseau qui n'a pas approuvé l'identifiant
+        <select name="politique">
+          {% for valeur, libelle in politiques %}<option value="{{ valeur }}"{% if saisie.politique == valeur or not saisie.politique and valeur == "REPLI" %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+        </select>
       </label>
     </div>
-    <div x-show="envoi === 'recurrent'" x-cloak class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-      <label class="flex flex-col">Fréquence
-        <select name="recurrence_jours" class="rounded border border-slate-300 px-2 py-1">
+  </fieldset>
+
+  <fieldset class="carte" x-data="{ envoi: '{{ saisie.envoi|escapejs }}' }">
+    <legend class="h2">Envoi</legend>
+    <div class="choix">
+      <label><input type="radio" name="envoi" value="immediat" x-model="envoi"> Dès la confirmation</label>
+      <label><input type="radio" name="envoi" value="programme" x-model="envoi"> À une heure choisie</label>
+      <label><input type="radio" name="envoi" value="recurrent" x-model="envoi"> De façon récurrente</label>
+    </div>
+    <div x-show="envoi !== 'immediat'" x-cloak class="grille g2 espace-haut">
+      <label class="champ"><span x-text="envoi === 'recurrent' ? 'Premier envoi (heure de Ouagadougou)' : 'Heure d\'envoi (heure de Ouagadougou)'"></span>
+        <input type="datetime-local" name="planifiee_pour" value="{{ saisie.planifiee_pour }}">
+      </label>
+    </div>
+    <div x-show="envoi === 'recurrent'" x-cloak class="grille g3 espace-haut">
+      <label class="champ">Fréquence
+        <select name="recurrence_jours">
           {% for jours, libelle in recurrences %}<option value="{{ jours }}"{% if saisie.recurrence_jours == jours|stringformat:"s" %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
         </select>
       </label>
-      <label class="flex flex-col">Dernier envoi au plus tard (facultatif)
-        <input type="datetime-local" name="recurrence_fin" value="{{ saisie.recurrence_fin }}" class="rounded border border-slate-300 px-2 py-1">
+      <label class="champ">Dernier envoi au plus tard (facultatif)
+        <input type="datetime-local" name="recurrence_fin" value="{{ saisie.recurrence_fin }}">
       </label>
-      <label class="flex flex-col">Plafond par envoi, en FCFA
-        <input type="number" name="plafond" min="1" step="1" value="{{ saisie.plafond }}" class="rounded border border-slate-300 px-2 py-1">
+      <label class="champ">Plafond par envoi, en FCFA
+        <input type="number" name="plafond" min="1" step="1" value="{{ saisie.plafond }}">
       </label>
     </div>
-    <p x-show="envoi === 'recurrent'" x-cloak class="text-xs text-slate-500">À chaque envoi, les destinataires sont recalculés. L'envoi part seul si son coût reste sous le plafond ; au-delà, il attend votre confirmation.</p>
-    <label class="flex flex-col sm:w-1/2">Étaler l'envoi
-      <select name="lissage" class="rounded border border-slate-300 px-2 py-1">
+    <p x-show="envoi === 'recurrent'" x-cloak class="note">À chaque envoi, les destinataires sont recalculés. L'envoi part seul si son coût reste sous le plafond ; au-delà, il attend votre confirmation.</p>
+    <label class="champ espace-haut demi">Étaler l'envoi
+      <select name="lissage">
         <option value="">Non, tout d'un coup</option>
         {% for heures in lissages %}<option value="{{ heures }}"{% if saisie.lissage == heures|stringformat:"s" %} selected{% endif %}>Sur {{ heures }} heure{{ heures|pluralize }}</option>{% endfor %}
       </select>
     </label>
-    <p class="text-xs text-slate-500">Étalé, l'envoi part par paliers réguliers chaque minute, pour ne pas saturer votre standard de rappels.</p>
+    <p class="note">Étalé, l'envoi part par paliers réguliers chaque minute, pour ne pas saturer votre standard de rappels.</p>
   </fieldset>
 
-  <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-white">Enregistrer et voir l'aperçu</button>
+  <div class="actions espace-haut">
+    <button type="submit" class="bouton">Enregistrer et voir l'aperçu</button>
+    <a class="bouton second" href="{% url 'campagnes' %}">Revenir aux campagnes</a>
+  </div>
 </form>
 {% endblock %}

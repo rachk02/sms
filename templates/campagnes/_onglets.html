@@ -1,0 +1,4 @@
+<nav class="onglets" aria-label="Campagnes">
+  <a href="{% url 'campagnes' %}"{% if onglet == "campagnes" %} aria-current="page"{% endif %}>Toutes les campagnes</a>
+  <a href="{% url 'campagnes-modeles' %}"{% if onglet == "modeles" %} aria-current="page"{% endif %}>Modèles</a>
+</nav>

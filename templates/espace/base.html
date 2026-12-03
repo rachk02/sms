@@ -1,0 +1,46 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block titre %}Espace client{% endblock %} | Sira</title>
+  <link rel="icon" href="{% static 'img/sira-symbole.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/espace.css' %}">
+  <script src="{% static 'vendor/htmx-2.0.11.min.js' %}" defer></script>
+  {# Scripts propres à une page, avant Alpine : leurs composants s'enregistrent d'abord. #}
+  {% block scripts %}{% endblock %}
+  <script src="{% static 'vendor/alpine-3.17.4.min.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {# Gabarit des écrans repris des maquettes validées. Les droits restent contrôlés par chaque vue. #}
+  {% if user.is_authenticated and user.client_id %}
+  <header class="entete">
+    <a class="logo" href="{% url 'tableau-de-bord' %}" aria-label="Sira, tableau de bord">{% include "espace/_symbole.html" %}</a>
+    <nav aria-label="Navigation principale">
+      <a href="{% url 'tableau-de-bord' %}"{% block actif_tableau %}{% endblock %}>Tableau de bord</a>
+      <a href="{% url 'campagnes' %}"{% block actif_campagnes %}{% endblock %}>Campagnes</a>
+      <a href="{% url 'contacts-repertoire' %}"{% block actif_contacts %}{% endblock %}>Contacts</a>
+      <a href="{% url 'expediteurs' %}"{% block actif_expediteurs %}{% endblock %}>Expéditeurs</a>
+      <a href="{% url 'journal' %}"{% block actif_journal %}{% endblock %}>Journal</a>
+      <a href="{% url 'factures' %}"{% block actif_factures %}{% endblock %}>Factures</a>
+    </nav>
+    <div class="droite">
+      <a class="texte" href="{% url 'support' %}">Support</a>
+      <a class="texte" href="{% url 'accueil' %}">Mon compte</a>
+      <a class="double solde" href="{% url 'recharger' %}"><small>Crédits</small><span>Recharger</span></a>
+      <a class="double pavot" href="{% url 'campagne-nouvelle' %}"><small>Campagne</small><span>Nouvelle campagne</span></a>
+    </div>
+  </header>
+  {% endif %}
+  {% block onglets %}{% endblock %}
+  {% block bandeaux %}{% endblock %}
+  <main>
+    {% if messages %}
+      {% for message in messages %}<p class="avis" role="status">{{ message }}</p>{% endfor %}
+    {% endif %}
+    {% block contenu %}{% endblock %}
+  </main>
+  <footer class="pied"><a href="{% url 'api-documentation' %}">Documentation de l'API</a></footer>
+</body>
+</html>
