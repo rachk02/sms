@@ -82,6 +82,38 @@ def test_les_etats_et_les_evenements_suivent_le_code():
     assert set(documentation.EVENEMENTS) == set(PointReception.Evenement.values)
 
 
+def test_les_valeurs_des_reponses_d_exemple_suivent_les_modeles():
+    """Un exemple ne montre que des valeurs que l'API peut rendre : encodage,
+    état d'un expéditeur et état d'un expéditeur sur un réseau."""
+    from apps.expediteurs.models import Expediteur, ExpediteurReseau
+    from apps.journal.models import Encodage
+
+    fiches = [f for f in vars(documentation).values() if isinstance(f, documentation.Fiche)]
+    fiches += list(documentation.FICHES)
+    vues = []
+
+    def parcourir(valeur, cle=None, parent=None):
+        if isinstance(valeur, dict):
+            for nom, sous in valeur.items():
+                parcourir(sous, nom, cle)
+        elif isinstance(valeur, list):
+            for sous in valeur:
+                parcourir(sous, cle, parent)
+        elif cle == "encodage":
+            vues.append(cle)
+            assert valeur in Encodage.values, valeur
+        elif cle == "etat" and parent in ("ORANGE", "MOOV", "TELECEL"):
+            vues.append(parent)
+            assert valeur in ExpediteurReseau.Etat.values, valeur
+        elif cle == "etat" and parent == "expediteurs":
+            vues.append(parent)
+            assert valeur in Expediteur.Etat.values, valeur
+
+    for fiche in fiches:
+        parcourir(fiche.reponse)
+    assert {"encodage", "MOOV", "expediteurs"} <= set(vues)
+
+
 def test_le_texte_d_en_tete_est_celui_de_la_politique_de_version():
     politique = (RACINE / "docs" / "api" / "politique-de-version.md").read_text(encoding="utf-8")
     citation = " ".join(

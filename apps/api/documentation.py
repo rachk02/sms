@@ -275,7 +275,7 @@ FICHES = (
         reponse={
             **LIGNE_JOURNAL,
             "segments": 1,
-            "encodage": "GSM",
+            "encodage": "GSM7",
             "soumis_le": "2026-11-08T09:15:03.120+00:00",
             "accuse_le": "2026-11-08T09:15:07.954+00:00",
             "diagnostic": None,
@@ -311,7 +311,7 @@ FICHES = (
                     "par_defaut": True,
                     "reseaux": {
                         "ORANGE": {"etat": "APPROUVE", "expire_le": None},
-                        "MOOV": {"etat": "EN_EXAMEN", "expire_le": None},
+                        "MOOV": {"etat": "EN_INSTRUCTION", "expire_le": None},
                         "TELECEL": None,
                     },
                 }
@@ -502,7 +502,7 @@ STATUT_PARCOURS = Fiche(
         "campagne_id": None,
         "recu_le": "2026-11-08T09:15:02.481+00:00",
         "segments": 1,
-        "encodage": "GSM",
+        "encodage": "GSM7",
         "soumis_le": "2026-11-08T09:15:03.502+00:00",
         "accuse_le": "2026-11-08T09:15:06.517+00:00",
         "diagnostic": None,
