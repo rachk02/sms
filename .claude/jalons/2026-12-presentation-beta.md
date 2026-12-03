@@ -25,6 +25,7 @@
 - 2026-12-03 01:17:43 : Vidéo aVY réétiquetée avec les mots de Sira livrée par sira-visuels (carré et 16:9), contrôle à zéro ; hors git.
 - 2026-12-03 02:26:59 : Site reconstruit et vérifié par sira-site (33 pages à 1440 et 390 px, aucun média de Pebble ni texte anglais visible) ; 25 pages montrables, 6 écartées (estimer, communauté, nouveautés, deux pages d'atterrissage, questions) ; hors git.
 - 2026-12-03 03:28:45 : Vérification finale par l'orchestratrice : 27 pages du site montrables à 1440 et 390 px (page /entreprise corrigée à 03:19) ; plateforme recontrôlée (migrations, vérification Django, campagnes en attente) ; déroulé mis à jour ; hors git.
+- 2026-12-03 06:43:41 : Pages /connexion et /mot-de-passe-oublie dans la copie fidèle par sira-site, fidèles au modèle à 1440 px ; trois écarts et /reset-password soumis à l'utilisateur ; hors git.
 
 ## Reste à faire et risques
 
