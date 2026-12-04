@@ -185,7 +185,7 @@ def _soumis(campagne_id) -> int:
 def _suivi(navigateur, campagne_id) -> dict:
     """Les compteurs lus dans le fragment, tels que les voit le client."""
     page = navigateur.get(f"/campagnes/{campagne_id}/fragments/suivi").content.decode()
-    valeurs = re.findall(r'<dt class="text-slate-500">([^<]+)</dt><dd class="text-lg">(\d+)', page)
+    valeurs = re.findall(r'<div class="chiffre"><dt>([^<]+)</dt><dd>(\d+)', page)
     return {libelle: int(n) for libelle, n in valeurs} | {"en_direct": "hx-get" in page}
 
 
