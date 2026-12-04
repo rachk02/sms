@@ -57,5 +57,6 @@
 - 2026-12-04 12:50:49 : Liste noire paginée par curseur sur (ajoute_le, id) sans index dédié : la lecture passe par l'index du client puis trie ; un index (client, ajoute_le, id) serait à ajouter si une liste noire dépasse quelques dizaines de milliers d'entrées. L'écran de mappage n'a pas été revu sous Chrome (il faut déposer un fichier dans la démo) ; ses tests passent.
 - 2026-12-04 13:57:08 : le test des droits par route avait échappé aux lots 1 à 3, poussés sur des tests ciblés ; suite complète à repasser en parties avant de clore le jalon.
 - 2026-12-04 14:39:09 : test de durée de la vérification d'une clé d'API (10 ms) sensible à la charge du poste ; à surveiller si l'échec se répète.
+- 2026-12-04 15:31:27 : fait, fiche d'un message, mappage et liens « Afficher la suite » relus sous Chrome sur une démo peuplée.
 
 ## Bilan

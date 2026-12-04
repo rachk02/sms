@@ -530,3 +530,6 @@ label.champ > .erreur-texte { font-size: 15px; }
 /* Modèles de message, sur le gabarit de l'espace client. */
 .marge-40 { margin-top: 40px; }
 .tableau td.texte-modele { font-weight: 400; color: var(--ecorce); }
+
+/* Mappage : chaque liste de choix remplit sa colonne, quel que soit le nombre de colonnes du fichier. */
+.tableau.large th select { width: 100%; }
