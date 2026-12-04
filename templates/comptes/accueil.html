@@ -1,33 +1,33 @@
-{% extends "base.html" %}
-{% block bandeaux %}
-  {% if second_facteur_avant %}
-    <div class="border-b border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900" role="status">
-      Votre rôle d'administrateur exige un second facteur : réglez-le avant le {{ second_facteur_avant|date:"d/m/Y" }},
-      date après laquelle la connexion l'imposera. <a class="underline" href="{% url 'second-facteur-activer' %}">L'activer maintenant</a>
-    </div>
-  {% endif %}
-  {% if bac_a_sable %}
-    <div class="border-b border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
-      Compte en bac à sable : vos envois ne partent que vers vos numéros de test vérifiés.
-      {% if user.role == "ADMIN" %}<a class="underline" href="{% url 'numeros-test' %}">Déclarer un numéro de test</a>.{% endif %}
-      {% if dossier %}Dossier d'ouverture : {{ dossier.get_etat_display|lower }}{% if dossier.etat == "REJETE" %}, motif : {{ dossier.get_motif_rejet_display }}{% if dossier.motif_detail %} ({{ dossier.motif_detail }}){% endif %}{% endif %}.{% else %}Aucun dossier déposé.{% endif %}
-    </div>
-  {% endif %}
-{% endblock %}
+{% extends "espace/base.html" %}
+{% load droits %}
+{% block titre %}Mon compte{% endblock %}
+{% block actif_compte %} aria-current="page"{% endblock %}
 {% block contenu %}
-<div class="flex items-center justify-between">
-  <h1 class="text-2xl font-semibold">{{ client.raison_sociale }}</h1>
-  <form method="post" action="{% url 'deconnexion' %}">
-    {% csrf_token %}
-    <button type="submit" class="text-sm text-slate-600 underline">Se déconnecter</button>
-  </form>
+{% if second_facteur_avant or bac_a_sable %}
+  <div class="bandeaux">
+    {% if second_facteur_avant %}<div class="avis" role="status">Votre rôle d'administrateur exige un second facteur&nbsp;: réglez-le avant le {{ second_facteur_avant|date:"d/m/Y" }}, date après laquelle la connexion l'imposera. <a href="{% url 'second-facteur-activer' %}">L'activer maintenant</a></div>{% endif %}
+    {% if bac_a_sable %}<div class="avis" role="status">Compte en bac à sable&nbsp;: vos envois ne partent que vers vos numéros de test vérifiés.{% if user.role == "ADMIN" %} <a href="{% url 'numeros-test' %}">Déclarer un numéro de test</a>.{% endif %} {% if dossier %}Dossier d'ouverture&nbsp;: {{ dossier.get_etat_display|lower }}{% if dossier.etat == "REJETE" %}, motif&nbsp;: {{ dossier.get_motif_rejet_display }}{% if dossier.motif_detail %} ({{ dossier.motif_detail }}){% endif %}{% endif %}.{% else %}Aucun dossier déposé.{% endif %}</div>{% endif %}
+  </div>
+{% endif %}
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Mon compte</p>
+    <h1>{{ client.raison_sociale }}</h1>
+    <p class="explication">Connecté en tant que {{ user.nom }} ({{ user.get_role_display|lower }}).</p>
+  </div>
+  <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}<button class="bouton second" type="submit">Se déconnecter</button></form>
 </div>
-<p class="mt-2 text-sm text-slate-600">Connecté en tant que {{ user.nom }} ({{ user.get_role_display|lower }}).</p>
-<p class="mt-4"><a class="underline" href="{% url 'tableau-de-bord' %}">Tableau de bord des envois</a></p>
-<p class="mt-2"><a class="underline" href="{% url 'journal' %}">Journal des messages</a></p>
-<p class="mt-2"><a class="underline" href="{% url 'support' %}">Support</a></p>
-<p class="mt-2"><a class="underline" href="{% url 'mot-de-passe-changer' %}">Changer de mot de passe</a></p>
-{% if user.role == "ADMIN" %}<p class="mt-2"><a class="underline" href="{% url 'cles-api' %}">Clés d'API</a></p>{% endif %}
-{% if user.role == "ADMIN" %}<p class="mt-2"><a class="underline" href="{% url 'webhooks' %}">Webhooks</a></p>{% endif %}
-{% if user.role == "ADMIN" %}<p class="mt-2"><a class="underline" href="{% url 'numeros-test' %}">Numéros de test</a></p>{% endif %}
+<div class="grille g3">
+  <a class="carte claire lien-carte" href="{% url 'tableau-de-bord' %}">Tableau de bord des envois</a>
+  <a class="carte claire lien-carte" href="{% url 'journal' %}">Journal des messages</a>
+  <a class="carte claire lien-carte" href="{% url 'support' %}">Support</a>
+  <a class="carte claire lien-carte" href="{% url 'mot-de-passe-changer' %}">Changer de mot de passe</a>
+  <a class="carte claire lien-carte" href="{% url 'donnees' %}">Mes données</a>
+  {% if user|peut:"membres.gerer" %}<a class="carte claire lien-carte" href="{% url 'membres' %}">Membres du compte</a>{% endif %}
+  {% if user.role == "ADMIN" %}
+    <a class="carte claire lien-carte" href="{% url 'cles-api' %}">Clés d'API</a>
+    <a class="carte claire lien-carte" href="{% url 'webhooks' %}">Webhooks</a>
+    <a class="carte claire lien-carte" href="{% url 'numeros-test' %}">Numéros de test</a>
+  {% endif %}
+</div>
 {% endblock %}

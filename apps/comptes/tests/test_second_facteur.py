@@ -38,7 +38,7 @@ def _utilisateur(role=Utilisateur.Role.ADMIN, anciennete=timedelta(0)):
 
 
 def _secret_de_la_page(page: str) -> str:
-    trouve = re.search(r'tracking-wider">([A-Z2-7 ]+)</p>', page)
+    trouve = re.search(r'class="cle-secrete">([A-Z2-7 ]+)</p>', page)
     return trouve.group(1).replace(" ", "")
 
 

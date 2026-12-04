@@ -312,7 +312,12 @@ ROLES_DE_LANCEMENT = (Utilisateur.Role.ADMIN, Utilisateur.Role.UTILISATEUR)
 
 
 class MembreRefuse(ValueError):
-    pass
+    """Refus d'une opération sur les membres ; `champ` nomme la saisie en
+    cause, pour que l'écran la marque."""
+
+    def __init__(self, message: str, champ: str = ""):
+        super().__init__(message)
+        self.champ = champ
 
 
 def _lien(chemin: str, jeton: str) -> str:
@@ -357,12 +362,12 @@ def inviter(*, client, courriel: str, nom: str, role: str, auteur, adresse_ip=No
 
     courriel = GestionnaireUtilisateur.normaliser_courriel(courriel)
     if role not in ROLES_DE_LANCEMENT:
-        raise MembreRefuse("Rôle non ouvert au lancement.")
+        raise MembreRefuse("Rôle non ouvert au lancement.", champ="role")
     existant = Utilisateur.objects.filter(courriel=courriel).first()
     if existant is not None:
         if existant.client_id == client.id:
-            raise MembreRefuse(f"{courriel} est déjà membre de ce compte.")
-        raise MembreRefuse(f"{courriel} ne peut pas être invitée.")
+            raise MembreRefuse(f"{courriel} est déjà membre de ce compte.", champ="courriel")
+        raise MembreRefuse(f"{courriel} ne peut pas être invitée.", champ="courriel")
     membre = Utilisateur.objects.create_user(
         courriel, None, nom=nom.strip(), client=client, role=role
     )

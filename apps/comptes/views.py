@@ -213,26 +213,29 @@ def mot_de_passe_reinitialiser(request, jeton):
 
 @login_required
 def mot_de_passe_changer(request):
-    erreurs = []
+    # fautif : la saisie en cause, « ancien » ou « nouveau » (les deux champs
+    # du nouveau mot de passe), pour que l'écran la marque.
+    erreurs, fautif = [], ""
     if request.method == "POST":
         nouveau = request.POST.get("mot_de_passe", "")
         if nouveau != request.POST.get("confirmation", ""):
-            erreurs = ["Les deux saisies ne concordent pas."]
+            erreurs, fautif = ["Les deux saisies ne concordent pas."], "nouveau"
         else:
             try:
                 services.changer_mot_de_passe(request.user, request.POST.get("ancien", ""), nouveau)
             except CompteVerrouille:
                 erreurs = [MESSAGE_VERROUILLE]
             except services.MotDePasseRefuse as refus:
-                erreurs = [str(refus)]
+                erreurs, fautif = [str(refus)], "ancien"
             except ValidationError as refus:
-                erreurs = list(refus.messages)
+                erreurs, fautif = list(refus.messages), "nouveau"
             else:
                 # La session courante garde son empreinte ; les autres tombent.
                 update_session_auth_hash(request, request.user)
                 messages.success(request, "Votre mot de passe est modifié.")
                 return redirect("accueil")
-    return render(request, "comptes/mot_de_passe_changer.html", {"erreurs": erreurs})
+    contexte = {"erreurs": erreurs, "fautif": fautif}
+    return render(request, "comptes/mot_de_passe_changer.html", contexte)
 
 
 # Membres du compte (T-36) ---------------------------------------------------
@@ -245,7 +248,7 @@ def _membre(request, pk) -> Utilisateur:
 
 @permission_requise("membres.gerer")
 def membres(request):
-    erreur = ""
+    erreur, fautif, saisie = "", "", {}
     if request.method == "POST":
         try:
             services.inviter(
@@ -257,12 +260,20 @@ def membres(request):
                 adresse_ip=_ip(request),
             )
         except services.MembreRefuse as refus:
-            erreur = str(refus)
+            erreur, fautif = str(refus), refus.champ
+            # La saisie refusée reste dans le formulaire, à corriger.
+            saisie = {cle: request.POST.get(cle, "") for cle in ("nom", "courriel", "role")}
         else:
             messages.success(request, f"Invitation envoyée à {request.POST.get('courriel')}.")
             return redirect("membres")
     liste = Utilisateur.objects.filter(client=request.user.client, is_active=True).order_by("nom")
-    contexte = {"membres": liste, "roles": services.ROLES_DE_LANCEMENT, "erreur": erreur}
+    contexte = {
+        "membres": liste,
+        "roles": services.ROLES_DE_LANCEMENT,
+        "erreur": erreur,
+        "fautif": fautif,
+        "saisie": saisie,
+    }
     return render(request, "comptes/membres.html", contexte)
 
 

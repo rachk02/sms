@@ -76,7 +76,10 @@ def adresse(utilisateur: Utilisateur, secret: str) -> str:
 
 
 def qr_svg(uri: str) -> str:
-    return segno.make(uri, error="m").svg_inline(scale=5, dark="#0f172a")
+    # Sans taille fixe : la page le dimensionne (viewBox gardée).
+    return segno.make(uri, error="m").svg_inline(
+        scale=5, dark="#3C4235", light="#fff", omitsize=True
+    )
 
 
 def _pas_valide(secret: str, code: str, dernier_pas: int | None) -> int | None:

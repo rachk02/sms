@@ -201,6 +201,33 @@ def test_la_page_des_membres_invite_et_liste(client, admin):
     assert "moussa@exemple.bf" in page and "invitation en attente" in page
 
 
+def test_une_invitation_refusee_garde_la_saisie_et_marque_le_courriel(client, admin):
+    client.force_login(admin)
+    page = client.post(
+        "/membres", {"nom": "Awa bis", "courriel": admin.courriel, "role": "UTILISATEUR"}
+    ).content.decode()
+    assert "déjà membre de ce compte" in page
+    assert 'value="Awa bis"' in page
+    assert re.findall(r'name="(\w+)"[^>]*aria-invalid="true"', page) == ["courriel"]
+    assert '<option value="UTILISATEUR" selected>' in page.split('class="carte invitation"')[1]
+
+
+def test_l_accueil_mene_aux_membres_et_aux_donnees(client, admin):
+    client.force_login(admin)
+    page = client.get("/").content.decode()
+    assert 'href="/membres"' in page and 'href="/compte/donnees"' in page
+    simple = creer_utilisateur(
+        courriel="ali@exemple.bf",
+        mot_de_passe=MOT_DE_PASSE,
+        nom="Ali",
+        client=admin.client,
+        courriel_verifie_le=timezone.now(),
+    )
+    client.force_login(simple)
+    page = client.get("/").content.decode()
+    assert 'href="/membres"' not in page and 'href="/compte/donnees"' in page
+
+
 def test_le_jeton_ne_contient_pas_le_mot_de_passe(admin):
     jeton = jetons.creer(admin)
     contenu = signing.loads(jeton, salt=jetons.INVITATION[0])

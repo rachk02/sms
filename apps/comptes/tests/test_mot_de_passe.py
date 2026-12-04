@@ -162,8 +162,21 @@ def test_le_changement_exige_l_ancien_mot_de_passe(client, utilisateur):
         {"ancien": "pas-le-bon", "mot_de_passe": NOUVEAU, "confirmation": NOUVEAU},
     )
     assert page.status_code == 200 and "Mot de passe actuel incorrect" in page.content.decode()
+    # Seul le champ en cause est marqué : le mot de passe actuel.
+    marques = re.findall(r'name="(\w+)"[^>]*aria-invalid="true"', page.content.decode())
+    assert marques == ["ancien"]
     utilisateur.refresh_from_db()
     assert utilisateur.check_password(ANCIEN)
+
+
+def test_des_saisies_discordantes_marquent_le_nouveau_mot_de_passe(client, utilisateur):
+    client.force_login(utilisateur)
+    page = client.post(
+        "/compte/mot-de-passe",
+        {"ancien": ANCIEN, "mot_de_passe": NOUVEAU, "confirmation": NOUVEAU + "x"},
+    ).content.decode()
+    marques = re.findall(r'name="(\w+)"[^>]*aria-invalid="true"', page)
+    assert marques == ["mot_de_passe", "confirmation"]
 
 
 def test_le_changement_garde_la_session_courante_et_ferme_les_autres(

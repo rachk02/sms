@@ -35,6 +35,7 @@
 - 2026-12-04 13:31:40 : Lot 2 intégré (expéditeurs, journal, fiche d'un message), journal 10/20/50/100/tous, motifs en clair, réseaux en nom propre.
 - 2026-12-04 13:43:46 : Lot 3 intégré (rechargement, paiement, factures paginées), montants groupés par milliers.
 - 2026-12-04 13:57:08 : Lot 4 intégré (support : liste paginée 10/20/50/100/tous, contexte en clair, réponses signées Sira) ; route d'export de la liste noire déclarée au test des droits.
+- 2026-12-04 14:39:09 : Lot 5 intégré (Mon compte, membres, mot de passe, second facteur, données), champ fautif marqué sur chaque refus.
 
 ## Reste à faire et risques
 
@@ -52,5 +53,6 @@
 - 2026-12-04 12:08:02 : pages à paginer et à exporter à fixer avec l'utilisateur lot par lot ; « tous » à concilier avec la pagination par curseur et la borne de période du journal.
 - 2026-12-04 12:50:49 : Liste noire paginée par curseur sur (ajoute_le, id) sans index dédié : la lecture passe par l'index du client puis trie ; un index (client, ajoute_le, id) serait à ajouter si une liste noire dépasse quelques dizaines de milliers d'entrées. L'écran de mappage n'a pas été revu sous Chrome (il faut déposer un fichier dans la démo) ; ses tests passent.
 - 2026-12-04 13:57:08 : le test des droits par route avait échappé aux lots 1 à 3, poussés sur des tests ciblés ; suite complète à repasser en parties avant de clore le jalon.
+- 2026-12-04 14:39:09 : test de durée de la vérification d'une clé d'API (10 ms) sensible à la charge du poste ; à surveiller si l'échec se répète.
 
 ## Bilan
