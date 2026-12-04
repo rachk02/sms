@@ -1,0 +1,67 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# Documentation publique : indexable, une adresse canonique par page. #}
+  <title>{{ titre_document }} | Sira</title>
+  <meta name="description" content="{{ page.chapeau }}">
+  <link rel="canonical" href="{{ canonique }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sira">
+  <meta property="og:title" content="{{ titre_document }} | Sira">
+  <meta property="og:description" content="{{ page.chapeau }}">
+  <meta property="og:url" content="{{ canonique }}">
+  <link rel="icon" href="{% static 'img/sira-symbole.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/espace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/doc.css' %}">
+</head>
+<body>
+  {# En-tête du site public, repris des maquettes validées. Les liens du site public viendront avec ses adresses. #}
+  <header class="entete">
+    <a class="logo" href="{% url 'api-documentation' %}" aria-label="Sira, documentation de l'API">{% include "espace/_symbole.html" %}</a>
+    <div class="droite">
+      <a class="texte" href="{% url 'connexion' %}">Connexion</a>
+      <a class="double" href="{% url 'api-documentation' %}" aria-current="page"><small>Développeurs</small><span>Documentation</span></a>
+    </div>
+  </header>
+  <div class="doc {{ page.disposition }}" data-doc>
+    <button type="button" class="menu-doc" data-menu aria-controls="barre" aria-expanded="false">Menu de la documentation</button>
+    <aside class="barre" id="barre" aria-label="Documentation">
+      <button type="button" class="recherche" data-recherche><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+      <p class="version"><span class="pastille">v{{ version }}</span> Version en service</p>
+      <nav>{% for rubrique, pages in plan %}<p class="groupe">{{ rubrique }}</p><ul>{% for autre, libelle_autre, url in pages %}<li>{% if autre == page %}<div class="courant"><a href="{{ url }}" aria-current="page">{{ libelle_autre }}</a><button type="button" class="deplier" aria-expanded="true" aria-controls="sections-page" aria-label="Sections de la page"></button></div><ul class="sections" id="sections-page">{% for section in sections %}<li><a href="#{{ section.ancre }}">{{ section.titre }}</a></li>{% endfor %}</ul>{% else %}<a href="{{ url }}">{{ libelle_autre }}</a>{% endif %}</li>{% endfor %}</ul>{% endfor %}</nav>
+      <ul class="liens-bas"><li><a href="{% url 'api-documentation-page' 'openapi' %}">Schéma OpenAPI</a></li><li><a href="{% url 'api-documentation-page' 'modifications' %}">Journal des modifications</a></li><li><a href="{% url 'api-documentation-page' 'assistance' %}">Assistance</a></li></ul>
+    </aside>
+    <main class="centre">
+      <header class="tete-page">
+        <p class="surtitre">{{ page.rubrique }}</p>
+        <h1>{{ page.titre }}</h1>
+        <div class="chapeau"><p>{{ page.chapeau }}</p></div>
+        <div class="actions" data-hors-texte><button type="button" class="bouton second petit" data-markdown hidden><span>Copier en Markdown</span></button></div>
+        <details class="toc-ligne" data-hors-texte><summary>Sur cette page</summary><ul>{% for section in sections %}<li><a href="#{{ section.ancre }}">{{ section.titre }}</a></li>{% endfor %}</ul></details>
+      </header>
+      <article class="prose">
+        {% if page.fiche %}
+        {# Page de route : l'appel en tête, les exemples à côté, puis le détail. #}
+        <section class="operation trois"><div class="texte intro"><p class="appel"><span class="methode">{{ page.fiche.methode }}</span> <code>{{ appel }}</code></p><p>{{ description }}</p></div><div class="exemple collant">{% for bloc in marge %}{% include "api/documentation/_bloc.html" %}{% endfor %}</div><div class="texte suite">{% for section in sections %}<h2 id="{{ section.ancre }}">{{ section.titre }}</h2>{% for bloc in section.blocs %}{% include "api/documentation/_bloc.html" %}{% endfor %}{% endfor %}</div></section>
+        {% elif page.disposition == "parcours" %}
+        {% for section in sections %}<section class="operation{% if not section.marge %} seule{% endif %}"><div class="texte"><div class="etape"><span class="num" aria-hidden="true">{{ forloop.counter0 }}</span><div><h2 id="{{ section.ancre }}">{{ section.titre }}</h2>{% for bloc in section.blocs %}{% include "api/documentation/_bloc.html" %}{% endfor %}</div></div></div>{% if section.marge %}<div class="exemple">{% for bloc in section.marge %}{% include "api/documentation/_bloc.html" %}{% endfor %}</div>{% endif %}</section>{% endfor %}
+        {% else %}
+        {% for section in sections %}<h2 id="{{ section.ancre }}">{{ section.titre }}</h2>{% for bloc in section.blocs %}{% include "api/documentation/_bloc.html" %}{% endfor %}{% endfor %}
+        {% endif %}
+      </article>
+      <nav class="voisins" aria-label="Pages voisines" data-hors-texte>{% if precedente %}<a class="voisin précédent" href="{{ precedente.1 }}"><small>Précédent</small><span>{{ precedente.0 }}</span></a>{% else %}<span></span>{% endif %}{% if suivante %}<a class="voisin suivant" href="{{ suivante.1 }}"><small>Suivant</small><span>{{ suivante.0 }}</span></a>{% else %}<span></span>{% endif %}</nav>
+    </main>
+    {% if page.disposition == "concept" %}<nav class="toc" aria-label="Sur cette page" data-hors-texte><p>Sur cette page</p><ul>{% for section in sections %}<li><a href="#{{ section.ancre }}">{{ section.titre }}</a></li>{% endfor %}</ul></nav>{% endif %}
+  </div>
+  <footer class="pied"><span>{{ titre_api }}, version {{ version }}</span></footer>
+  <dialog class="dialogue-recherche" data-dialogue aria-label="Rechercher dans la documentation">
+    <input type="search" data-saisie role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Rechercher dans la documentation" aria-label="Rechercher" aria-controls="resultats" autocomplete="off">
+    <ul id="resultats" role="listbox" aria-label="Résultats"></ul>
+    <p class="aide"><kbd>Entrée</kbd> ouvrir, flèches pour choisir, <kbd>Échap</kbd> fermer</p>
+  </dialog>
+  <script type="application/json" id="index-recherche">{{ index_recherche }}</script>
+  <script src="{% static 'js/doc.js' %}" defer></script>
+</body>
+</html>

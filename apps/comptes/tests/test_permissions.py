@@ -57,6 +57,10 @@ ATTENDUS = {
     # Documentation publique de l'API (T-110).
     "api-openapi": ("get", {ANONYME: 200, UTILISATEUR: 200, ADMIN: 200}),
     "api-documentation": ("get", {ANONYME: 200, UTILISATEUR: 200, ADMIN: 200}),
+    "api-documentation-page": ("get", {ANONYME: 200, UTILISATEUR: 200, ADMIN: 200}),
+    # Référencement de la documentation publique.
+    "plan-du-site": ("get", {ANONYME: 200, UTILISATEUR: 200, ADMIN: 200}),
+    "robots": ("get", {ANONYME: 200, UTILISATEUR: 200, ADMIN: 200}),
     # Toute autre adresse sous /v1/ : 404 dans l'enveloppe de l'API, pour tous.
     "api-route-inconnue": ("get", {ANONYME: 404, UTILISATEUR: 404, ADMIN: 404}),
     # Point public des fournisseurs : sans signature, la même réponse nue pour tous.
@@ -171,6 +175,8 @@ def _adresse(nom, membres):
         "webhook-reactiver",
     ) or (nom.startswith("import-") and nom != "import-deposer"):
         return reverse(nom, args=[uuid.uuid7()])
+    if nom == "api-documentation-page":
+        return reverse(nom, args=["erreurs"])
     if nom == "api-route-inconnue":
         return reverse(nom, kwargs={"reste": "inexistante"})
     return reverse(nom)

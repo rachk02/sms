@@ -10,18 +10,20 @@ route porte un exemple complet dans les quatre langages.
 import dataclasses
 import importlib
 import inspect
+import itertools
 import json
 import re
 import shutil
 import subprocess
 import sys
 import types
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
 from django.utils.html import escape
 
-from apps.api import auth, documentation, views
+from apps.api import auth, documentation, rendu, views
 from apps.api.models import PointReception
 from apps.campagnes import services as campagnes
 from apps.core.etats import ETATS_TERMINAUX, Etat
@@ -166,23 +168,20 @@ def test_la_documentation_et_le_schema_se_lisent_sans_compte(client):
     schema = client.get("/v1/openapi.json")
     assert schema.status_code == 200
     assert schema.json()["paths"].keys() == documentation.openapi()["paths"].keys()
-    page = client.get("/documentation/api")
-    assert page.status_code == 200
-    contenu = page.content.decode()
+    # La vue d'ensemble nomme chaque route ; la page Erreurs chaque code ; le
+    # premier envoi chaque étape ; le dépannage chaque symptôme.
+    contenu = _lire(client, "/documentation/api")[1]
     for fiche in documentation.FICHES:
         assert documentation.chemin(fiche) in contenu
-    for code in documentation.ERREURS:
-        assert code in contenu
-    # Le parcours du premier envoi vient juste après les règles de version,
-    # avant la référence des routes ; le tableau de dépannage est publié.
-    regles = contenu.index("À lire avant d'écrire une ligne")
-    guide = contenu.index('id="premier-envoi"')
-    assert regles < guide < contenu.index('id="post-api-messages"')
+    erreurs = _lire(client, "/documentation/api/erreurs")[1]
+    for code in (*documentation.ERREURS, *documentation.REFUS):
+        assert f'id="{code}"' in erreurs
+    parcours = _lire(client, "/documentation/api/premier-envoi")[1]
     for etape in documentation.PARCOURS:
-        assert escape(etape.titre) in contenu
-    assert 'id="depannage"' in contenu
+        assert escape(re.sub(r"^\d+\.\s*", "", etape.titre)) in parcours
+    depannage = _lire(client, "/documentation/api/depannage")[1]
     for symptome in documentation.DEPANNAGE:
-        assert escape(documentation.ligne_de_depannage(symptome)[1]) in contenu
+        assert escape(symptome.code or symptome.constat) in depannage
 
 
 def test_chaque_etape_du_parcours_porte_son_exemple_complet():
@@ -610,44 +609,229 @@ def test_chaque_section_nomme_des_sources_qui_existent():
 
 
 def _ancres() -> dict[str, set[str]]:
-    ancres = {page: set(cibles) for page, (_, cibles) in documentation.PAGES_DE_BASE.items()}
+    """Les ancres de chaque page : ses sections, les lignes de ses tableaux
+    ancrés et les termes du glossaire."""
+    ancres = {}
     for page in documentation.PAGES:
         ancres[page.adresse] = {section.ancre for section in page.sections}
+        for section in page.sections:
+            for bloc in section.blocs:
+                if isinstance(bloc, documentation.Tableau):
+                    ancres[page.adresse] |= set(bloc.ancres)
+    ancres["index"] |= {terme.ancre for terme in documentation.GLOSSAIRE}
     return ancres
+
+
+def _renvois(textes) -> list[tuple[str, str]]:
+    return [(page, ancre) for t in textes for _, page, ancre in rendu.RENVOI.findall(t)]
 
 
 def test_chaque_renvoi_vise_une_page_et_une_ancre_qui_existent():
     ancres = _ancres()
-    renvois = [r for _, s in _sections() for r in s.renvois]
-    renvois += [m.renvoi for m in documentation.MOTIFS_ECHEC if m.renvoi]
-    renvois += [r for _, _, points in documentation.CONTROLE_PRODUCTION for _, r in points]
-    assert len(renvois) >= 20
-    for renvoi in renvois:
-        assert renvoi.page in ancres, renvoi
-        assert not renvoi.ancre or renvoi.ancre in ancres[renvoi.page], renvoi
+    renvois = _renvois(_textes(documentation.PAGES))
+    assert len(renvois) >= 40
+    for page, ancre in renvois:
+        assert page in ancres, page
+        assert not ancre or ancre in ancres[page], f"{page}#{ancre}"
+    # Les codes d'erreur visés ont chacun leur ligne dans la page Erreurs.
+    assert set(documentation.ERREURS) | set(documentation.REFUS) <= ancres["erreurs"]
 
 
 def test_le_plan_range_chaque_page_une_fois_dans_sa_rubrique():
     plan = [(rubrique, page) for rubrique, pages in documentation.PLAN for page in pages]
     adresses = [page for _, page in plan]
     assert len(adresses) == len(set(adresses)) == 27
-    assert set(adresses) == set(documentation.PAGES_DE_BASE) | {
-        p.adresse for p in documentation.PAGES
-    }
+    assert adresses == [page.adresse for page in documentation.PAGES]
+    assert len(documentation.PAGES) == len(documentation.PAGES_PAR_ADRESSE) == 27
     rubriques = dict((page, rubrique) for rubrique, page in plan)
     for page in documentation.PAGES:
         assert rubriques[page.adresse] == page.rubrique, page.adresse
         assert len({s.ancre for s in page.sections}) == len(page.sections), page.adresse
+        assert page.disposition in {"concept", "reference", "parcours"}, page.adresse
     # Une page de route porte la fiche de sa route, et son titre.
     for page in documentation.PAGES:
         if page.rubrique == documentation.ROUTES:
             assert page.fiche and page.titre == page.fiche.resume, page.adresse
+    routes = {(f.methode, f.nom) for f in documentation.FICHES}
+    assert {(p.fiche.methode, p.fiche.nom) for p in documentation.PAGES if p.fiche} == routes
 
 
-def test_les_tableaux_et_les_exemples_nommes_existent():
-    for page, section in _sections():
-        for nom in (section.tableau, section.exemples):
-            assert not nom or hasattr(documentation, nom), f"{page.adresse} {nom}"
+def test_chaque_bloc_est_d_un_type_que_le_rendu_connait():
+    types = (
+        str,
+        documentation.Liste,
+        documentation.Tableau,
+        documentation.TableauMarkdown,
+        documentation.Exemples,
+        documentation.Json,
+        documentation.Note,
+        documentation.Routes,
+        documentation.Definitions,
+    )
+    for page in documentation.PAGES:
+        for bloc in page.marge:
+            assert isinstance(bloc, types), page.adresse
+        for section in page.sections:
+            for bloc in (*section.blocs, *section.marge):
+                assert isinstance(bloc, types), f"{page.adresse}#{section.ancre}"
+                if isinstance(bloc, documentation.Tableau):
+                    assert all(len(ligne) == len(bloc.entetes) for ligne in bloc.lignes)
+                    assert not bloc.ancres or len(bloc.ancres) == len(bloc.lignes)
+                if isinstance(bloc, documentation.Exemples):
+                    assert bloc.fiche or bloc.source in {"pagination", "verification", "openapi"}
+
+
+def test_les_titres_de_document_sont_descriptifs_et_uniques():
+    titres = documentation.TITRES_DE_DOCUMENT
+    assert set(titres) == set(documentation.PAGES_PAR_ADRESSE)
+    assert len(set(titres.values())) == len(titres)
+    for adresse, titre in titres.items():
+        assert len(f"{titre} | Sira") <= 60, adresse
+
+
+def _cles_publiees(fonction) -> set[str]:
+    return set(re.findall(r'"(\w+)":', inspect.getsource(fonction).split("donnees=")[1]))
+
+
+def test_les_champs_des_evenements_sont_ceux_que_le_code_publie():
+    from apps.credits import services as credits
+    from apps.journal import services as journal
+
+    for champs, fonction in (
+        (documentation.CHAMPS_SORT, journal._annoncer_sort),
+        (documentation.CHAMPS_ENTRANT, journal._annoncer_entrant),
+        (documentation.CHAMPS_SOLDE_BAS, credits._surveiller_seuil),
+    ):
+        documentes = {nom for noms, _ in champs for nom in noms}
+        assert documentes == _cles_publiees(fonction), fonction.__name__
+    assert len(documentation.EVENEMENTS) == 4  # « Quatre événements », en toutes lettres
+    assert set(documentation.WEBHOOK_PARCOURS["donnees"]) == {
+        nom for noms, _ in documentation.CHAMPS_SORT for nom in noms
+    }
+
+
+def test_le_texte_des_webhooks_se_decoupe_sans_rien_perdre():
+    parties = (
+        documentation.WEBHOOKS_DECLARER,
+        documentation.WEBHOOKS_RECU,
+        documentation.WEBHOOKS_REPONDRE,
+        documentation.WEBHOOKS_SIGNATURE,
+        documentation.WEBHOOKS_JOURNAL,
+    )
+    assert documentation.WEBHOOKS == " ".join(parties)
+    webhooks = documentation.PAGES_PAR_ADRESSE["webhooks"]
+    textes = [t for section in webhooks.sections for t in section.blocs if isinstance(t, str)]
+    assert all(partie in textes for partie in parties)
+
+
+def test_le_texte_en_ligne_echappe_et_lie():
+    html = rendu.en_ligne("a <b> `CLE_INVALIDE` et [Erreurs](erreurs#CLE_INVALIDE) {base}", "B")
+    assert "&lt;b&gt;" in html and '<code class="insecable">CLE_INVALIDE</code>' in html
+    assert '<a href="/documentation/api/erreurs#CLE_INVALIDE">Erreurs</a>' in html
+    assert html.endswith(" B")
+    coupe = rendu.en_ligne("`SOUMISSION_INTERROMPUE_SORT_INCONNU`", coupable=True)
+    assert coupe.startswith('<code class="coupable">SOUMISSION_<wbr>')
+    assert rendu.en_ligne("[Vue](index)") == '<a href="/documentation/api">Vue</a>'
+
+
+class _Lecteur(HTMLParser):
+    """Lit une page rendue : titres, identifiants, liens, méta."""
+
+    def __init__(self):
+        super().__init__()
+        self.titres, self.ids, self.liens, self.metas = [], set(), [], []
+        self.canonique = self.title = ""
+        self._dans_title = False
+        self.balises = set()
+
+    def handle_starttag(self, balise, attributs):
+        attributs = dict(attributs)
+        self.balises.add(balise)
+        if re.fullmatch(r"h[1-6]", balise):
+            self.titres.append(int(balise[1]))
+        if "id" in attributs:
+            self.ids.add(attributs["id"])
+        if balise == "a" and "href" in attributs:
+            self.liens.append(attributs["href"])
+        if balise == "meta":
+            self.metas.append(attributs)
+        if balise == "link" and attributs.get("rel") == "canonical":
+            self.canonique = attributs["href"]
+        self._dans_title = balise == "title"
+
+    def handle_endtag(self, balise):
+        self._dans_title = False
+
+    def handle_data(self, donnees):
+        if self._dans_title:
+            self.title += donnees
+
+
+def _lire(client, adresse):
+    reponse = client.get(adresse)
+    assert reponse.status_code == 200, adresse
+    lecteur = _Lecteur()
+    contenu = reponse.content.decode()
+    lecteur.feed(contenu)
+    return lecteur, contenu
+
+
+@pytest.mark.django_db
+def test_chaque_page_rendue_tient_la_liste_du_referencement(client):
+    """Toutes les pages, sans compte : un seul h1, titres sans saut, titre et
+    description uniques, canonique, aucun noindex, aucune italique ni tiret
+    cadratin, et chaque lien interne vers une ancre qui existe."""
+    pages = {}
+    for page in rendu.ordre():
+        adresse = rendu.adresse_de_page(page.adresse)
+        pages[adresse] = _lire(client, adresse)
+    titres, descriptions = set(), set()
+    for adresse, (lecteur, contenu) in pages.items():
+        assert lecteur.titres.count(1) == 1, adresse
+        assert lecteur.titres[0] == 1, adresse
+        for avant, apres in itertools.pairwise(lecteur.titres):
+            assert apres <= avant + 1, adresse
+        assert lecteur.title.endswith(" | Sira") and len(lecteur.title) <= 60, adresse
+        titres.add(lecteur.title)
+        description = next(m["content"] for m in lecteur.metas if m.get("name") == "description")
+        descriptions.add(description)
+        assert lecteur.canonique == f"http://testserver{adresse}", adresse
+        assert not any("noindex" in (m.get("content") or "") for m in lecteur.metas), adresse
+        assert not {"em", "i"} & lecteur.balises, adresse
+        assert "—" not in contenu and "italic" not in contenu, adresse
+        for lien in lecteur.liens:
+            cible, _, ancre = lien.partition("#")
+            if not cible:
+                assert ancre in lecteur.ids, f"{adresse} {lien}"
+            elif cible.startswith("/documentation/api"):
+                assert cible in pages, f"{adresse} {lien}"
+                assert not ancre or ancre in pages[cible][0].ids, f"{adresse} {lien}"
+    assert len(titres) == len(descriptions) == len(pages) == 27
+
+
+@pytest.mark.django_db
+def test_une_page_inconnue_rend_404_et_la_vue_d_ensemble_n_a_qu_une_adresse(client):
+    assert client.get("/documentation/api/nulle-part").status_code == 404
+    assert client.get("/documentation/api/index").status_code == 404
+
+
+@pytest.mark.django_db
+def test_le_plan_du_site_et_robots_ouvrent_la_documentation_seulement(client):
+    plan = client.get("/sitemap.xml")
+    assert plan.status_code == 200 and plan["Content-Type"].startswith("application/xml")
+    adresses = re.findall(r"<loc>([^<]+)</loc>", plan.content.decode())
+    assert adresses == [
+        f"http://testserver{rendu.adresse_de_page(page.adresse)}" for page in rendu.ordre()
+    ]
+    robots = client.get("/robots.txt").content.decode().splitlines()
+    assert robots[:5] == [
+        "User-agent: *",
+        "Allow: /documentation/api",
+        "Allow: /documentation/",
+        "Allow: /sitemap.xml",
+        "Disallow: /",
+    ]
+    assert "Sitemap: http://testserver/sitemap.xml" in robots
 
 
 MODULES_DES_MOTIFS = (
@@ -721,14 +905,24 @@ def _couvre(nom: str, chemin: str) -> bool:
     return re.fullmatch(motif + r"(\..+|\[\].*)?", chemin) is not None
 
 
+def _complets(noms):
+    """« messages[].numero, reseau » : le second nom garde le préfixe du premier."""
+    prefixe = noms[0][: noms[0].rfind(".") + 1]
+    return [noms[0], *(nom if "." in nom else prefixe + nom for nom in noms[1:])]
+
+
 def test_les_champs_documentes_couvrent_chaque_reponse_sans_en_inventer():
     fiches = {(f.methode, f.nom): f for f in documentation.FICHES}
-    assert set(documentation.CHAMPS_REPONSE) == {
+    assert set(documentation.CHAMPS_REPONSE) | {("POST", "api-messages")} == {
         (page.fiche.methode, page.fiche.nom) for page in documentation.PAGES if page.fiche
     }
-    for route, lignes in documentation.CHAMPS_REPONSE.items():
+    tables = {
+        **documentation.CHAMPS_REPONSE,
+        ("POST", "api-messages"): documentation.CHAMPS_REPONSE_ENVOI,
+    }
+    for route, lignes in tables.items():
         feuilles = _feuilles(fiches[route].reponse)
-        noms = [nom for noms, _ in lignes for nom in noms]
+        noms = [nom for noms, _ in lignes for nom in _complets(noms)]
         for feuille in feuilles:
             assert any(_couvre(nom, feuille) for nom in noms), f"{route} {feuille}"
         for nom in noms:

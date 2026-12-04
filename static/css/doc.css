@@ -1,0 +1,310 @@
+/* Maquettes de la documentation de l'API Sira. S'ajoute à espace.css (maquettes de l'espace client : palette,
+   Manrope, Geist Mono, en-tête, boutons, tableaux en aplat). Trois colonnes : barre de navigation, colonne de
+   lecture, sommaire ou exemples. Arrondis du choix 2 (B2, validé le 2026-12-03, variables --rayon-* d'espace.css) :
+   4 px pour les champs, boutons, pastilles et blocs de code ; 12 px pour les cartes, les fenêtres et les grands
+   aplats. Aucune barre de couleur sur un seul côté, aucun encadré coloré, aucune italique. Hors dépôt. */
+
+:root {
+  --code-fond: #2C3127;      /* forêt sombre ; contrastes calculés sur ce fond, 6:1 au moins */
+  --code-tete: #23271F;
+  --code-texte: #EFEBE5;     /* 11,2:1 */
+  --code-pale: #C9C2B4;      /* 7,5:1 */
+  --code-commentaire: #B5AE9F; /* 6,0:1 */
+  --code-chaine: #D6E09A;    /* 9,5:1 */
+  --code-mot: #FF9D72;       /* 6,6:1 */
+  --code-nombre: #FFC98A;    /* 8,9:1 */
+  --code-variable: #F3E3B0;  /* 10,4:1 */
+  --code-propriete: #E8C9A8; /* 8,5:1 */
+  --rayon-doc: 4px;
+}
+
+/* Grille. */
+.doc {
+  display: grid; gap: 48px;
+  grid-template-columns: 272px minmax(0, 1fr) 216px;
+  max-width: 1560px; margin: 0 auto; padding: 16px 28px 96px;
+}
+.doc.reference { grid-template-columns: 272px minmax(0, 1fr); }
+.menu-doc { display: none; }
+
+/* Barre de navigation. */
+.barre {
+  position: sticky; top: 16px; align-self: start;
+  max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain;
+  padding-right: 4px; font-size: 15px;
+}
+.recherche {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 11px 12px 11px 16px; border: 1px solid transparent; border-radius: var(--rayon-champ);
+  background: var(--blanc); color: var(--ecorce); font: 500 15px/1 "Manrope", system-ui, sans-serif; cursor: pointer;
+}
+.recherche:hover { border-color: var(--sable-mouille); }
+kbd {
+  font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; line-height: 1;
+  padding: 4px 6px; border-radius: var(--rayon-doc); background: var(--sable-sec); color: var(--ecorce);
+}
+.version { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; font-size: 14px; color: var(--ecorce); }
+.version .pastille { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 400; background: var(--sable-sec); }
+.barre .groupe {
+  margin: 24px 0 6px; padding: 0 12px;
+  font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--sable-mouille-fonce);
+}
+.barre ul { list-style: none; margin: 0; padding: 0; }
+.barre nav a, .liens-bas a {
+  display: block; padding: 6px 12px; border-radius: var(--rayon-doc);
+  text-decoration: none; color: var(--ecorce); line-height: 1.35;
+}
+.barre nav a:hover, .liens-bas a:hover { color: var(--foret); background: rgba(215, 209, 198, .55); }
+.barre nav a[aria-current="page"] { background: var(--sable-sec); color: var(--foret); font-weight: 600; }
+.courant { display: flex; align-items: center; gap: 2px; }
+.courant > a { flex: 1; }
+.deplier {
+  flex: none; width: 30px; height: 30px; border: 0; border-radius: var(--rayon-doc);
+  background: none; color: var(--ecorce); cursor: pointer;
+}
+.deplier::before { content: ""; display: block; width: 7px; height: 7px; margin: 0 auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.deplier[aria-expanded="false"]::before { transform: rotate(-45deg); }
+.deplier:hover { background: var(--sable-sec); }
+.barre .sections { margin: 2px 0 6px 12px; }
+.barre .sections a { font-size: 14px; padding: 4px 12px; }
+.liens-bas { margin-top: 28px !important; padding-top: 16px !important; border-top: 1px solid var(--sable-sec); font-size: 14px; }
+
+/* Colonne de lecture. */
+/* espace.css donne à main une marge automatique et un retrait : dans la grille, la marge automatique dimensionne
+   la colonne sur son contenu, qui déborde alors à 390 px. On les retire ici. */
+.doc > main.centre { min-width: 0; max-width: none; margin: 0; padding: 16px 0 0; }
+.tete-page h1 { font-size: 52px; line-height: 1.02; }
+.tete-page .chapeau p { margin: 16px 0 0; font-size: 19px; line-height: 1.5; color: var(--ecorce); max-width: 720px; }
+.tete-page .actions { margin-top: 24px; }
+.bouton.petit { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.toc-ligne { margin-top: 20px; max-width: 720px; border-radius: var(--rayon-carte); background: var(--sable-sec); }
+.toc-ligne summary { padding: 12px 16px; cursor: pointer; font-weight: 600; font-size: 15px; }
+.toc-ligne ul { margin: 0; padding: 0 16px 14px 32px; font-size: 15px; }
+.toc-ligne li { margin: 4px 0; }
+.toc-ligne a { color: var(--ecorce); text-decoration: none; }
+.toc-ligne a:hover { color: var(--foret); text-decoration: underline; }
+.concept .toc-ligne { display: none; }
+
+.prose { margin-top: 8px; font-size: 17px; line-height: 1.65; }
+.concept .prose { max-width: 760px; }
+.prose p { margin: 0 0 16px; }
+.prose h2 {
+  position: relative; margin: 56px 0 16px; scroll-margin-top: 24px; padding-right: 38px; /* place du bouton d'ancre */
+  font-size: 28px; line-height: 1.15;
+}
+.prose h3 { position: relative; margin: 32px 0 10px; padding-right: 38px; font-size: 20px; font-weight: 600; scroll-margin-top: 24px; }
+.prose a { text-decoration: underline; text-decoration-color: var(--sable-mouille); text-underline-offset: 3px; }
+.prose a:hover { text-decoration-color: var(--foret); }
+.prose :not(pre) > code {
+  font-family: "Geist Mono", ui-monospace, monospace; font-size: .86em;
+  padding: 1px 5px; border-radius: var(--rayon-doc); background: var(--sable-sec); overflow-wrap: anywhere;
+}
+.prose .source { font-size: 14px; color: var(--sable-mouille-fonce); }
+/* Hors du flux : à la fin d'un titre long, le bouton ne passe pas seul à la ligne. */
+.ancre {
+  position: absolute; margin-left: 8px; padding: 4px; border: 0; border-radius: var(--rayon-doc); vertical-align: middle;
+  background: none; color: var(--sable-mouille-fonce); cursor: pointer; opacity: 0; transition: opacity .15s ease;
+}
+.ancre svg { display: block; width: 18px; height: 18px; }
+h2:hover .ancre, h3:hover .ancre, .ancre:focus-visible { opacity: 1; }
+.ancre:hover { background: var(--sable-sec); color: var(--foret); }
+.ancre[data-copie]::after { content: "Lien copié"; margin-left: 6px; font: 500 13px/1 "Manrope", sans-serif; }
+.ancre[data-copie] { display: inline-flex; align-items: center; opacity: 1; }
+
+/* Appel et méthode. */
+.methode {
+  display: inline-block; padding: 3px 8px; border-radius: var(--rayon-doc);
+  font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; line-height: 1.4; letter-spacing: .04em;
+  background: var(--foret); color: var(--calcaire);
+}
+.appel {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-radius: var(--rayon-doc); background: var(--sable-sec);
+}
+.prose .appel code { padding: 0; background: none; font-size: 15px; }
+
+/* Tableaux de la documentation : liste à la manière de macOS, reprise d'espace.css (trait fin entre deux lignes,
+   aucun aplat de ligne, survol à peine marqué), plus serrée. */
+.defile { overflow-x: auto; margin: 0 0 20px; }
+.prose .tableau { font-size: 15px; line-height: 1.5; }
+.prose .tableau td { padding: 12px 14px; vertical-align: top; }
+.prose .tableau th { padding: 0 14px 8px; border-bottom: 1px solid var(--trait); }
+.prose .tableau tr:target td { background: rgba(60, 66, 53, .06); }
+.prose .tableau tr[id] { scroll-margin-top: 24px; }
+.prose .tableau td:first-child code { white-space: nowrap; }
+.prose .tableau.motifs td:nth-child(2) code { white-space: nowrap; }
+.prose .tableau td code.coupable { white-space: normal; overflow-wrap: normal; } /* coupure aux seuls <wbr> */
+.prose .tableau.motifs :is(th, td):nth-child(1) { width: 28%; }
+.prose .tableau.motifs :is(th, td):nth-child(2) { width: 12%; }
+.prose .tableau.motifs :is(th, td):nth-child(3) { width: 36%; }
+.prose .tableau.motifs :is(th, td):nth-child(4) { width: 24%; }
+.insecable { white-space: nowrap; } /* un nom de champ ou un code ne se coupe pas ; un texte, si */
+.prose .tableau.vecteur td:last-child code { word-break: break-all; }
+.prose .tableau.erreurs td:nth-child(3), .prose .tableau.erreurs td:nth-child(4) { width: 34%; }
+.prose .tableau.erreurs td:nth-child(5) { min-width: 180px; }
+/* Paramètres d'une route : nom, emplacement, type et caractère requis tiennent sur une ligne. */
+.prose .tableau.parametres td:nth-child(-n+4) { white-space: nowrap; }
+.prose .tableau.parametres td, .prose .tableau.parametres th { padding-left: 10px; padding-right: 10px; }
+.prose .tableau.parametres td:first-child, .prose .tableau.parametres th:first-child { padding-left: 0; }
+
+/* Glossaire. */
+.glossaire dt { margin: 22px 0 0; font-weight: 600; scroll-margin-top: 24px; }
+.glossaire dt:first-child { margin-top: 0; }
+.glossaire dd { margin: 4px 0 0; color: var(--ecorce); }
+.glossaire dt:target { background: var(--sable-sec); border-radius: var(--rayon-doc); padding: 2px 8px; margin-left: -8px; }
+
+/* Opérations et étapes : texte à gauche, requête et réponse à droite. */
+.operation {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px;
+  padding: 8px 0 40px;
+}
+.operation + .operation { padding-top: 32px; border-top: 1px solid var(--sable-sec); }
+/* Page de route : introduction, exemples, détail dans l'ordre du document ; à droite, les exemples suivent la lecture. */
+.operation.trois { grid-template-areas: "intro exemple" "suite exemple"; grid-template-rows: auto 1fr; row-gap: 0; }
+.operation.trois .intro { grid-area: intro; }
+.operation.trois .suite { grid-area: suite; }
+.operation.trois .exemple { grid-area: exemple; }
+.operation .texte { min-width: 0; }
+.operation .texte h2:first-child, .etape h2 { margin-top: 0; }
+.exemple { display: flex; flex-direction: column; gap: 12px; min-width: 0; position: sticky; top: 16px; align-self: start; }
+.etape { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px; }
+.etape .num {
+  display: grid; place-items: center; width: 28px; height: 28px; margin-top: 2px;
+  border-radius: var(--rayon-doc); background: var(--foret); color: var(--calcaire);
+  font-family: "Geist Mono", ui-monospace, monospace; font-size: 13px;
+}
+.etape h2 { font-size: 24px; }
+
+/* Blocs de code. */
+.code { border-radius: var(--rayon-doc); overflow: hidden; background: var(--code-fond); color: var(--code-texte); }
+.prose .code { margin: 0 0 20px; }
+.exemple .code, .prose .exemple .code { margin: 0; }
+.code-tete {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 38px; padding: 0 6px 0 14px; background: var(--code-tete); color: var(--code-pale);
+  font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px;
+}
+.copier {
+  padding: 5px 9px; border: 0; border-radius: var(--rayon-doc); background: none; cursor: pointer;
+  color: var(--code-pale); font: 500 13px/1 "Manrope", system-ui, sans-serif;
+}
+.copier:hover { color: var(--code-texte); background: rgba(239, 235, 229, .08); }
+.copier:focus-visible, .code pre:focus-visible, .liste-onglets [role="tab"]:focus-visible { outline: 2px solid var(--pavot); outline-offset: -2px; }
+.code pre {
+  margin: 0; padding: 14px 16px; overflow-x: auto; max-height: 560px;
+  font: 13.5px/1.6 "Geist Mono", ui-monospace, monospace; tab-size: 2;
+}
+.code .c { color: var(--code-commentaire); }
+.code .s { color: var(--code-chaine); }
+.code .k { color: var(--code-mot); }
+.code .n { color: var(--code-nombre); }
+.code .v, .code .a { color: var(--code-variable); }
+.code .p { color: var(--code-propriete); }
+
+/* Onglets de langage. Sans script : liste cachée, panneaux les uns sous les autres. */
+.onglets-code { display: flex; flex-direction: column; gap: 12px; margin: 0 0 20px; }
+.exemple .onglets-code { margin: 0; }
+.onglets-code[data-actif] { gap: 0; border-radius: var(--rayon-doc); overflow: hidden; background: var(--code-fond); }
+.liste-onglets { display: flex; overflow-x: auto; scrollbar-width: none; background: var(--code-tete); }
+.liste-onglets::-webkit-scrollbar { display: none; }
+.liste-onglets [role="tab"] {
+  flex: none; position: relative; padding: 12px 16px; border: 0; background: none; cursor: pointer;
+  color: var(--code-pale); font: 500 14px/1 "Manrope", system-ui, sans-serif; white-space: nowrap;
+}
+.liste-onglets [role="tab"]:hover { color: var(--code-texte); }
+.liste-onglets [role="tab"][aria-selected="true"] { color: var(--code-texte); background: var(--code-fond); }
+.liste-onglets [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--pavot); }
+.onglets-code[data-actif] .code { border-radius: 0; }
+.onglets-code[data-actif] .code-tete { background: var(--code-fond); border-bottom: 1px solid rgba(239, 235, 229, .08); }
+
+/* Pages voisines. */
+.voisins { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 72px; max-width: 760px; }
+.reference .voisins { max-width: none; }
+.voisin {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px 22px;
+  border-radius: var(--rayon-carte); background: var(--sable-sec); text-decoration: none; color: var(--foret);
+}
+.voisin:hover { background: var(--sable-mouille); }
+.voisin small { font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--sable-mouille-fonce); }
+.voisin span { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.voisin.suivant { text-align: right; }
+
+/* Sommaire de droite, qui suit la lecture. */
+.toc { position: sticky; top: 16px; align-self: start; padding-top: 24px; font-size: 14px; }
+.toc p { margin: 0 0 8px; font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--sable-mouille-fonce); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc a { display: block; padding: 5px 10px; border-radius: var(--rayon-doc); color: var(--ecorce); text-decoration: none; line-height: 1.35; }
+.toc a:hover { color: var(--foret); }
+.toc a[data-actif] { background: var(--sable-sec); color: var(--foret); font-weight: 600; }
+
+/* Recherche. */
+.dialogue-recherche { padding: 0; max-width: 640px; margin: 12vh auto auto; overflow: hidden; }
+.dialogue-recherche input {
+  width: 100%; padding: 20px 22px; border: 0; outline: none; background: var(--blanc);
+  font: 400 18px/1.3 "Manrope", system-ui, sans-serif; color: var(--foret);
+}
+.dialogue-recherche input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.dialogue-recherche ul { list-style: none; margin: 0; padding: 8px; max-height: 50vh; overflow-y: auto; }
+.dialogue-recherche li a {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  padding: 10px 12px; border-radius: var(--rayon-doc); text-decoration: none; font-size: 16px; font-weight: 500;
+}
+.dialogue-recherche li a span { flex: none; font-size: 13px; font-weight: 400; color: var(--sable-mouille-fonce); }
+.dialogue-recherche li a[aria-selected="true"] { background: var(--sable-sec); }
+.dialogue-recherche .vide { padding: 10px 12px; color: var(--ecorce); }
+.dialogue-recherche .aide { margin: 0; padding: 12px 22px; border-top: 1px solid var(--sable-sec); font-size: 13px; color: var(--ecorce); }
+
+.pied span { margin-left: auto; }
+
+/* Écran moyen : sommaire de droite replié dans la colonne de lecture. */
+@media (max-width: 1279px) {
+  .doc, .doc.reference { grid-template-columns: 248px minmax(0, 1fr); gap: 40px; }
+  .toc { display: none; }
+  .concept .toc-ligne { display: block; }
+}
+
+/* Tablette et mobile : tiroir de navigation, exemples sous le texte. */
+@media (max-width: 1023px) {
+  .doc, .doc.reference { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .barre { position: static; max-height: none; margin-bottom: 24px; }
+  .js .menu-doc {
+    display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 8px;
+    padding: 12px 16px; border: 0; border-radius: var(--rayon-champ); background: var(--sable-sec);
+    color: var(--foret); font: 600 15px/1 "Manrope", system-ui, sans-serif; cursor: pointer;
+  }
+  .js .barre {
+    position: fixed; z-index: 40; inset: 0 auto 0 0; width: min(330px, 86vw); max-height: none; margin: 0;
+    padding: 20px 16px 32px; background: var(--calcaire); overflow-y: auto;
+    transform: translateX(-105%); transition: transform .2s ease; visibility: hidden;
+  }
+  .js .doc[data-ouvert] .barre { transform: none; visibility: visible; box-shadow: 0 0 0 100vmax rgba(60, 66, 53, .45); }
+  .operation { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .operation.trois { grid-template-areas: "intro" "exemple" "suite"; grid-template-rows: auto; row-gap: 20px; }
+  .exemple { position: static; }
+  .voisins { max-width: none; }
+}
+@media (max-width: 767px) {
+  .doc { padding: 8px 15px 72px; }
+  .tete-page h1 { font-size: 38px; }
+  .tete-page .chapeau p { font-size: 17px; }
+  .prose { font-size: 16px; }
+  .prose h2 { font-size: 24px; margin-top: 44px; }
+  .etape { grid-template-columns: 36px minmax(0, 1fr); }
+  .etape h2 { font-size: 21px; }
+  .code pre { font-size: 12.5px; padding: 12px 14px; }
+  .prose .tableau td:first-child code { white-space: normal; }
+  .prose .tableau td:first-child code.insecable { white-space: nowrap; }
+  .prose .tableau.erreurs td:nth-child(n) { width: auto; min-width: 0; }
+  .prose .tableau.motifs :is(th, td):nth-child(n) { width: auto; }
+  .prose .tableau td { padding: 3px 0; }
+  .prose .tableau th { border-bottom: 0; }
+  .prose .tableau tr:target { background: rgba(60, 66, 53, .06); }
+  .prose .tableau tr:target td { background: none; }
+  .voisins { grid-template-columns: 1fr; }
+  .voisin.suivant { text-align: left; }
+  .dialogue-recherche { margin-top: 16px; }
+  .pied { flex-wrap: wrap; }
+  .pied span { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .js .barre, .ancre { transition: none; } }

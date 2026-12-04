@@ -35,6 +35,7 @@ from apps.core import encodage
 from apps.core.files import DELAI_RESOUMISSION_MS, PALIERS_MS
 from apps.expediteurs.controle import MOTIF_EXPEDITEUR
 from apps.expediteurs.models import Expediteur, ExpediteurReseau
+from apps.journal.selectors import RECHERCHE_JOURS_MAX
 from apps.journal.services import (
     CODES_PAR_JOUR,
     MOTIF_ANNULE,
@@ -51,9 +52,10 @@ from .essais import DELAI_ACCUSE, DELAI_SANS_ACCUSE
 from .essais import MOTIFS as MOTIFS_ESSAI
 from .models import PointReception
 from .services import DUREE as DUREE_IDEMPOTENCE
-from .webhooks import DELAI_S, ECHECS_AVANT_DESACTIVATION, TOLERANCE_S, signer
+from .webhooks import DELAI_S, ECHECS_AVANT_DESACTIVATION, ENTETE_SIGNATURE, TOLERANCE_S, signer
 
-TITRE = "API EL-IMMEKA SMS"
+# Nom public, retenu par l'orchestratrice le 3 décembre 2026 pour les maquettes.
+TITRE = "API Sira"
 CLE_EXEMPLE = "sk_test_0a1b2c3d4e_VotreSecretIci"
 MESSAGE_EXEMPLE = "019a5f3e-7c2b-7d41-9a8e-3f2b1c0d4e5a"
 # Le numéro court de la plateforme est un réglage, factice jusqu'à son
@@ -841,12 +843,20 @@ RELANCES = [_duree(ms) for ms in PALIERS_MS]
 # de désactivation (la première tentative compte pour un échec).
 RELANCE_DU_SEUIL = RELANCES[ECHECS_AVANT_DESACTIVATION - 2]
 
-WEBHOOKS = (
+# Le texte des webhooks, par sujet : chaque page en reprend la partie qui la
+# concerne, et la page unique le tout (`WEBHOOKS`).
+WEBHOOKS_DECLARER = (
     "Déclarez un point de réception dans l'espace du compte, rubrique Webhooks : une "
     "adresse https publique, sur le port 443 (celui d'une adresse sans port) ou 8443, "
     "et les événements voulus. Le secret de signature (whsec_...) "
-    "n'est montré qu'une fois. Chaque événement arrive en POST JSON : id (stable : "
-    f"dédoublonnez sur lui), type, cree_le, donnees. Répondez 2xx en moins de {DELAI_S} "
+    "n'est montré qu'une fois."
+)
+WEBHOOKS_RECU = (
+    "Chaque événement arrive en POST JSON : id (stable : "
+    "dédoublonnez sur lui), type, cree_le, donnees."
+)
+WEBHOOKS_REPONDRE = (
+    f"Répondez 2xx en moins de {DELAI_S} "
     "secondes ; toute autre réponse, une redirection ou un silence est un échec, "
     f"réessayé après {', '.join(RELANCES[:-1])} et {RELANCES[-1]}, puis abandonné. "
     "Chaque échec compte pour le point, toutes livraisons confondues, et une réussite "
@@ -855,16 +865,23 @@ WEBHOOKS = (
     "(à défaut, les administrateurs du compte) est prévenu par courriel. Une livraison "
     f"qui échoue seule atteint ce seuil à sa relance de {RELANCE_DU_SEUIL} : un point "
     "réparé se réactive dans l'écran Webhooks. Les livraisons d'essai (environnement "
-    "TEST) ne comptent pas : ni leurs échecs ni leurs réussites ne touchent ce compte. "
+    "TEST) ne comptent pas : ni leurs échecs ni leurs réussites ne touchent ce compte."
+)
+WEBHOOKS_SIGNATURE = (
     'L\'en-tête Signature porte t=<horodatage>,v1=<HMAC-SHA256 hexadécimal de "<t>.<corps>">, '
     "avec votre secret. Calculez-le sur les octets du corps tels que reçus, avant toute "
     "lecture du JSON : un cadre qui relit puis réécrit le JSON (express.json(), "
     "request.data de Django REST, $request->json()) change les octets et fausse la "
     f"signature. Refusez une signature fausse ou un horodatage de plus de "
-    f"{TOLERANCE_S // 60} minutes. Un vecteur de test est publié avec les exemples. Le "
-    "journal des livraisons est dans le même écran. "
+    f"{TOLERANCE_S // 60} minutes. Un vecteur de test est publié avec les exemples."
+)
+WEBHOOKS_JOURNAL = (
+    "Le journal des livraisons est dans le même écran. "
     "Un message resté sans accusé (SANS_ACCUSE) n'est annoncé par aucun événement : "
     "son statut se lit par GET /v1/messages/{id}."
+)
+WEBHOOKS = " ".join(
+    (WEBHOOKS_DECLARER, WEBHOOKS_RECU, WEBHOOKS_REPONDRE, WEBHOOKS_SIGNATURE, WEBHOOKS_JOURNAL)
 )
 
 # Exemples de vérification : chacun accepte toute valeur v1 juste de l'en-tête,
@@ -981,13 +998,15 @@ VECTEUR_SIGNATURE_ACCENTS = {
 # Pages de la documentation
 #
 # Les maquettes validées le 3 décembre 2026 découpent la documentation en
-# vingt-sept pages. Huit reprennent ce que la page unique publie déjà
-# (`PAGES_DE_BASE`) ; les dix-neuf autres sont décrites ici (`PAGES`), texte
-# par texte. Chaque section nomme ses sources : un chemin pointé vers une
-# constante ou une fonction du code, ou un document de `docs/`. Un test les
-# résout toutes, vérifie chaque renvoi d'une page à l'autre et refuse une
-# route ou un écran cité qui n'existe pas. Les nombres viennent des
-# constantes, jamais écrits à la main. Le rendu (gabarits) viendra ensuite.
+# vingt-sept pages, décrites ici en données (`PAGES`) : le gabarit ne fait que
+# les rendre. Une section est une suite de blocs, dans l'ordre de la page : un
+# paragraphe (une chaîne), une liste, un tableau, des exemples de code, un
+# corps JSON. Dans un texte, `nom` s'écrit en code et [texte](page#ancre)
+# renvoie à une autre page ; « {base} » devient l'adresse de l'API au rendu.
+# Chaque section nomme ses sources : un chemin pointé vers une constante ou une
+# fonction du code, ou un document du dépôt. Les tests résolvent chaque source
+# et chaque renvoi, et refusent une route ou un écran cité qui n'existe pas.
+# Les nombres viennent des constantes, jamais écrits à la main.
 
 
 def _minutes(duree) -> int:
@@ -998,28 +1017,89 @@ def _heures(duree) -> int:
     return int(duree.total_seconds() // 3600)
 
 
-def _jours(duree) -> int:
-    return duree.days
+def _secondes(duree) -> int:
+    return int(duree.total_seconds())
+
+
+# Les nombres que la prose écrit en toutes lettres, comme les maquettes. Un
+# nombre absent lève une erreur à l'import : une constante qui change ne
+# laisse pas un texte faux.
+_LETTRES = {1: "un", 4: "quatre", 5: "cinq", 6: "six", 10: "dix", 20: "vingt", 24: "vingt-quatre"}
+
+
+def _lettres(nombre: int, feminin: bool = False) -> str:
+    return "une" if feminin and nombre == 1 else _LETTRES[nombre]
 
 
 @dataclass(frozen=True)
-class Renvoi:
-    page: str  # adresse d'une page, sans extension
+class Liste:
+    items: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Tableau:
+    entetes: tuple[str, ...]
+    lignes: tuple[tuple[str, ...], ...]
+    # Classe de mise en page : « tableau », « tableau parametres »,
+    # « tableau erreurs », « tableau motifs », « tableau vecteur ».
+    classe: str = "tableau"
+    # Une ancre par ligne, pour les tableaux que l'on vise ligne à ligne.
+    ancres: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class TableauMarkdown:
+    """Un tableau d'un document de `docs/`, repris tel quel au rendu."""
+
+    fichier: str
+    rang: int = 0
+    # Seules les lignes datées : une ligne « à venir » annonce l'avenir.
+    datees: bool = False
+
+
+@dataclass(frozen=True)
+class Exemples:
+    """Des onglets de code : ceux d'une fiche de route, ou une source nommée
+    (`pagination`, `verification`, `openapi`), complétés de l'adresse au
+    rendu."""
+
+    fiche: Fiche | None = None
+    source: str = ""
+    titre: str = "Requête"
+
+
+@dataclass(frozen=True)
+class Json:
+    valeur: dict
     titre: str
-    ancre: str = ""
+
+
+@dataclass(frozen=True)
+class Note:
+    """Une mention en petit, sous le texte : d'où il vient."""
+
+    texte: str
+
+
+@dataclass(frozen=True)
+class Routes:
+    """Le tableau des routes, tiré des fiches."""
+
+
+@dataclass(frozen=True)
+class Definitions:
+    """Le glossaire, tiré de `GLOSSAIRE`."""
 
 
 @dataclass(frozen=True)
 class Section:
     ancre: str
     titre: str
-    textes: tuple[str, ...]
+    blocs: tuple
     sources: tuple[str, ...]
-    renvois: tuple[Renvoi, ...] = ()
-    # Nom d'une constante de ce module rendue sous les textes : un tableau ou
-    # des exemples de code.
-    tableau: str = ""
-    exemples: str = ""
+    # Ce qui se montre à côté du texte, sur grand écran : les exemples d'une
+    # étape du premier envoi.
+    marge: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -1029,23 +1109,15 @@ class Page:
     titre: str
     chapeau: str
     sections: tuple[Section, ...]
-    # Une page de route : sa fiche, dont viennent l'appel, les exemples et les
-    # erreurs.
+    # « concept » : sommaire à droite ; « reference » : toute la largeur,
+    # sommaire replié en tête ; « parcours » : une étape par bloc, exemples à
+    # côté.
+    disposition: str = "concept"
+    # Une page de route : sa fiche, dont viennent l'appel, les exemples, la
+    # réponse et les erreurs, montrés en tête.
     fiche: Fiche | None = None
+    marge: tuple = ()
 
-
-# Les huit pages tirées de ce que la page unique publie déjà, et les ancres
-# que les autres pages visent.
-PAGES_DE_BASE = {
-    "index": ("Vue d'ensemble", ()),
-    "a-lire": ("À lire avant d'écrire une ligne", ()),
-    "premier-envoi": ("Premier envoi en bac à sable", ()),
-    "messages-envoyer": ("POST /v1/messages", ("reponse",)),
-    "erreurs": ("Erreurs", tuple(ERREURS)),
-    "webhooks": ("Recevoir des webhooks", ("requete", "repondre")),
-    "evenements": ("Événements", ()),
-    "signature": ("Vérifier la signature", ()),
-}
 
 DEMARRER, CONCEPTS, ROUTES, RECEVOIR, REFERENCE = (
     "Démarrer",
@@ -1088,95 +1160,73 @@ def _remede(code: str) -> str:
     return _DEPANNAGE[code].remede
 
 
-# Liste de contrôle avant la production : un point, un renvoi.
+def _codes(codes) -> str:
+    """Des codes d'erreur, chacun lié à sa ligne de la page Erreurs."""
+    return ", ".join(f"[`{code}`](erreurs#{code})" for code in codes)
+
+
+# Exemple d'erreur : le message de `auth.route_api` pour une clé refusée.
+ERREUR_EXEMPLE = {
+    "erreur": {
+        "code": "CLE_INVALIDE",
+        "message": "Clé d'API absente, inconnue ou révoquée.",
+        "requete_id": "6f1c2b9e0d4a4c8f9b3e7a5d2c1f0e98",
+    }
+}
+
+# Liste de contrôle avant la production : chaque point renvoie à sa page.
 CONTROLE_PRODUCTION = (
     (
         "cle",
         "La clé",
         (
-            (
-                f"Une clé « {CleApi.Environnement.LIVE.label} » (sk_live_...) remplace la clé "
-                "d'essai : mêmes routes, mêmes réponses.",
-                Renvoi("authentification", "Authentification et clés"),
-            ),
-            (
-                "La clé vit sur votre serveur et ne passe que par un canal sûr.",
-                Renvoi("securite-cles", "Sécurité des clés"),
-            ),
+            f"Une clé `{CleApi.Environnement.LIVE.label}` (`sk_live_...`) remplace la clé "
+            "d'essai : mêmes routes, mêmes réponses. "
+            "[Authentification et clés](authentification)",
+            "La clé vit sur votre serveur et ne passe que par un canal sûr. "
+            "[Sécurité des clés](securite-cles)",
         ),
     ),
     (
         "compte",
         "Le compte",
         (
-            (
-                "Le dossier d'ouverture est approuvé, ou le message vise un numéro de test "
-                "vérifié.",
-                Renvoi("production", "Passer en production"),
-            ),
-            (
-                "Le disponible couvre le coût de chaque message, réservé dès l'acceptation : il "
-                "se lit par GET /v1/solde.",
-                Renvoi("solde", "GET /v1/solde"),
-            ),
-            (
-                "Un champ `expediteur`, s'il est donné, nomme un identifiant approuvé sur le "
-                "réseau du numéro.",
-                Renvoi("expediteurs", "GET /v1/expediteurs"),
-            ),
+            "Le dossier d'ouverture est approuvé, ou le message vise un numéro de test "
+            "vérifié. [Passer en production](production)",
+            "Le disponible couvre le coût de chaque message, réservé dès l'acceptation : il "
+            "se lit par `GET /v1/solde`. [GET /v1/solde](solde)",
+            "Un champ `expediteur`, s'il est donné, nomme un identifiant approuvé sur le "
+            "réseau du numéro. [GET /v1/expediteurs](expediteurs)",
         ),
     ),
     (
         "envoi",
         "L'envoi",
         (
-            (
-                "Un 202 ne veut pas dire que tout est parti : lisez `rejetes` et chaque "
-                "`messages[].erreur`.",
-                Renvoi("messages-envoyer", "POST /v1/messages", "reponse"),
-            ),
-            (
-                "Chaque envoi porte sa `Idempotency-Key` ; après une coupure réseau, il se rejoue "
-                "avec la même.",
-                Renvoi("idempotence", "Idempotence"),
-            ),
-            (
-                "Un 429 attend le nombre de secondes de `Retry-After` ; un 503 `SOLDE_OCCUPE` "
-                "aussi, avec la même clé.",
-                Renvoi("quotas", "Quotas"),
-            ),
-            (
-                "Un état ou un code d'erreur inconnu passe par une branche par défaut.",
-                Renvoi("a-lire", "À lire avant d'écrire une ligne"),
-            ),
-            (
-                f"Un `motif_echec` inconnu aussi ; un numéro en `{MOTIF_LISTE_NOIRE}` ne reçoit "
-                "plus vos envois.",
-                Renvoi("etats", "Motifs d'échec", "motifs"),
-            ),
+            "Un 202 ne veut pas dire que tout est parti : lisez `rejetes` et chaque "
+            "`messages[].erreur`. [POST /v1/messages](messages-envoyer#reponse)",
+            "Chaque envoi porte sa `Idempotency-Key` ; après une coupure réseau, il se rejoue "
+            "avec la même. [Idempotence](idempotence)",
+            "Un 429 attend le nombre de secondes de `Retry-After` ; un 503 `SOLDE_OCCUPE` "
+            "aussi, avec la même clé. [Quotas](quotas)",
+            "Un état ou un code d'erreur inconnu passe par une branche par défaut. "
+            "[À lire avant d'écrire une ligne](a-lire)",
+            f"Un `motif_echec` inconnu aussi ; un numéro en `{MOTIF_LISTE_NOIRE}` ne reçoit "
+            "plus vos envois. [Motifs d'échec](etats#motifs)",
         ),
     ),
     (
         "webhooks",
         "Les webhooks",
         (
-            (
-                "La signature se vérifie sur le corps brut, horodatage de "
-                f"{TOLERANCE_S // 60} minutes au plus.",
-                Renvoi("signature", "Vérifier la signature"),
-            ),
-            (
-                "Chaque événement se dédoublonne sur son `id`.",
-                Renvoi("webhooks", "Recevoir des webhooks", "requete"),
-            ),
-            (
-                f"Le point répond 2xx en moins de {DELAI_S} secondes.",
-                Renvoi("webhooks", "Répondre et relances", "repondre"),
-            ),
-            (
-                "Un message `SANS_ACCUSE` se lit par son statut : aucun événement ne l'annonce.",
-                Renvoi("message-statut", "GET /v1/messages/{id}"),
-            ),
+            "La signature se vérifie sur le corps brut, horodatage de "
+            f"{TOLERANCE_S // 60} minutes au plus. [Vérifier la signature](signature)",
+            "Chaque événement se dédoublonne sur son `id`. "
+            "[Recevoir des webhooks](webhooks#requete)",
+            f"Le point répond 2xx en moins de {DELAI_S} secondes. "
+            "[Répondre et relances](webhooks#repondre)",
+            "Un message `SANS_ACCUSE` se lit par son statut : aucun événement ne l'annonce. "
+            "[GET /v1/messages/{id}](message-statut)",
         ),
     ),
 )
@@ -1189,7 +1239,7 @@ ISSUES_BAC_A_SABLE = (
     ("9", "SANS_ACCUSE", DELAI_SANS_ACCUSE, None),
 )
 
-# Quotas : les quatre paires d'en-têtes (`quotas`).
+# Quotas : les quatre paires d'en-têtes.
 EN_TETES_QUOTA = (
     ("Quota-Cle-Seconde-Limite", "Quota-Cle-Seconde-Restant", "La clé", "Rafale par seconde"),
     ("Quota-Cle-Minute-Limite", "Quota-Cle-Minute-Restant", "La clé", "Débit soutenu par minute"),
@@ -1204,7 +1254,6 @@ class Motif:
     etat: str
     sens: str
     conduite: str
-    renvoi: Renvoi | None = None
 
 
 # Motifs d'échec : les codes que le code écrit au début de `motif_echec`. Un
@@ -1236,15 +1285,14 @@ MOTIFS_ECHEC = (
         "REJETE",
         "L'expéditeur n'était pas approuvé pour ce réseau au moment de l'envoi. Le message "
         "n'est pas parti.",
-        "Vérifiez l'identifiant par GET /v1/expediteurs, ou envoyez sans `expediteur`.",
+        "Vérifiez l'identifiant par `GET /v1/expediteurs`, ou envoyez sans `expediteur`.",
     ),
     Motif(
         MOTIF_BAC_A_SABLE,
         "REJETE",
         "Compte en bac à sable : seuls vos numéros de test vérifiés reçoivent les envois. Le "
         "message n'est pas parti.",
-        "Passez en production.",
-        Renvoi("production", "Passer en production"),
+        "[Passer en production](production)",
     ),
     Motif(
         MOTIF_REFUS_A_LA_SOUMISSION,
@@ -1256,13 +1304,15 @@ MOTIFS_ECHEC = (
         MOTIF_REFUS_TEMPORAIRE,
         "EN_FILE",
         "Le réseau a refusé le message pour un temps : la plateforme le soumet de nouveau "
-        f"{DELAI_RESOUMISSION_MS // 60_000} minute plus tard, {RESOUMISSIONS_MAX} fois au plus.",
+        f"{_lettres(DELAI_RESOUMISSION_MS // 60_000, feminin=True)} minute plus tard, "
+        f"{_lettres(RESOUMISSIONS_MAX)} fois au plus.",
         "Rien : attendez l'état final.",
     ),
     Motif(
         MOTIF_REFUS_REPETES,
         "REJETE",
-        f"Après {RESOUMISSIONS_MAX} nouvelles soumissions refusées pour un temps, la plateforme "
+        f"Après {_lettres(RESOUMISSIONS_MAX)} nouvelles soumissions refusées pour un temps, la "
+        "plateforme "
         "renonce. Le message n'a rien coûté.",
         "Renvoyez plus tard, avec une nouvelle Idempotency-Key.",
     ),
@@ -1300,7 +1350,7 @@ EXTENSION_GSM = "".join(sorted(encodage.EXTENSION_GSM - {"\f"}))
 # chaque champ de la réponse d'exemple a sa ligne.
 _CHAMPS_LIGNE = (
     (("id",), "Identifiant du message."),
-    (("etat",), "Son état ; voir États d'un message."),
+    (("etat",), "Son état ; voir [États d'un message](etats)."),
     (("numero", "reseau"), "Le numéro au format international et son réseau."),
     (("expediteur",), "L'expéditeur retenu."),
     (("cout",), "Coût du message, en FCFA entiers."),
@@ -1337,23 +1387,141 @@ CHAMPS_REPONSE = {
         (("historique[]",), "Chaque état franchi, avec `etat` et `horodatage`."),
     ),
     ("GET", "api-solde"): (
-        (("acquis",), "Le solde acquis du compte, en FCFA entiers : la somme de ses écritures."),
+        (
+            ("acquis",),
+            "Le solde acquis du compte, en FCFA entiers : la somme de ses écritures de crédit.",
+        ),
         (("reserve",), "La part réservée par les envois en cours, en FCFA entiers."),
         (("disponible",), "L'acquis moins le réservé : ce que couvre un nouvel envoi."),
         (("devise",), "`XOF`, le franc CFA."),
     ),
     ("GET", "api-expediteurs"): (
         (("expediteurs[].libelle",), "L'identifiant, tel qu'il s'affiche au destinataire."),
-        (("expediteurs[].etat",), " ; ".join(Expediteur.Etat.values) + "."),
+        (
+            ("expediteurs[].etat",),
+            " ; ".join(f"`{etat}`" for etat in Expediteur.Etat.values) + ".",
+        ),
         (("expediteurs[].par_defaut",), "Vrai pour l'identifiant par défaut du compte."),
         (
             ("expediteurs[].reseaux",),
-            "Par réseau (ORANGE, MOOV, TELECEL) : `etat` et `expire_le`, ou null s'il n'y a "
-            "jamais été soumis.",
+            "Par réseau (`ORANGE`, `MOOV`, `TELECEL`) : `etat` et `expire_le`, ou null s'il n'y "
+            "a jamais été soumis.",
         ),
-        (("expediteurs[].reseaux.*.etat",), " ; ".join(ExpediteurReseau.Etat.values) + "."),
+        (
+            ("expediteurs[].reseaux.*.etat",),
+            " ; ".join(f"`{etat}`" for etat in ExpediteurReseau.Etat.values) + ".",
+        ),
     ),
 }
+
+# Corps et réponse de POST /v1/messages (`views._envoyer`,
+# `campagnes.services.accepter_unitaires`, `views._sort`).
+CHAMPS_CORPS_ENVOI = (
+    (
+        "messages",
+        "liste d'objets",
+        "non",
+        f"Un lot, {LOT_MAXIMUM} messages au plus. Sans lui, le corps est un message seul.",
+    ),
+    ("numero", "chaîne", "oui", "Huit chiffres, ou +226 suivi des huit chiffres."),
+    ("texte", "chaîne", "oui", f"Le message, {SEGMENTS_MAXIMUM} segments au plus."),
+    (
+        "expediteur",
+        "chaîne",
+        "non",
+        "Un identifiant approuvé sur le réseau du numéro. Sans lui, le numéro court de la "
+        "plateforme.",
+    ),
+)
+
+CHAMPS_REPONSE_ENVOI = (
+    (("acceptes", "rejetes"), "Nombre de messages acceptés et refusés."),
+    (("messages[].rang",), "Rang de la demande dans le lot, à partir de 0."),
+    (("messages[].id",), "Identifiant du message, à garder pour lire son état."),
+    (("messages[].etat",), "`RECU` à l'acceptation."),
+    (("messages[].numero", "reseau"), "Le numéro au format international et son réseau."),
+    (("messages[].expediteur",), "L'expéditeur retenu."),
+    (("messages[].segments", "cout"), "Segments du message et coût réservé, en FCFA entiers."),
+    (("messages[].recu_le",), "Instant de réception, ISO 8601."),
+    (
+        ("messages[].erreur",),
+        "Pour une demande refusée : `code` et `message`, à la place des champs ci-dessus.",
+    ),
+)
+
+# En-têtes de réponse : `auth.reponse`, `auth.route_api`, `quotas`,
+# `views._envoyer`, `core.journalisation.ENTETE_REQUETE`.
+EN_TETES_REPONSE = (
+    ("Api-Version", "Chaque réponse", f"`{VERSION}`, la version qui a répondu"),
+    (
+        "X-Request-ID",
+        "Chaque réponse",
+        "Identifiant de la requête, le même que requete_id dans une erreur. Joignez-le à toute "
+        "demande au support.",
+    ),
+    ("Cache-Control", "Chaque réponse", "`no-store`"),
+    (
+        "Quota-Cle-Seconde-Limite` et `-Restant",
+        "Chaque réponse authentifiée, 429 comprise",
+        "Rafale par seconde de la clé",
+    ),
+    (
+        "Quota-Cle-Minute-Limite` et `-Restant",
+        "Chaque réponse authentifiée, 429 comprise",
+        "Débit soutenu par minute de la clé",
+    ),
+    (
+        "Quota-Compte-Heure-Limite` et `-Restant",
+        "Chaque réponse authentifiée, sauf une 429",
+        "Plafond horaire de messages du compte",
+    ),
+    (
+        "Quota-Compte-Jour-Limite` et `-Restant",
+        "Chaque réponse authentifiée, sauf une 429",
+        "Plafond journalier de messages du compte",
+    ),
+    ("Retry-After", "429 et 503", "Secondes à attendre avant de réessayer"),
+    ("Idempotent-Rejoue", "Rejeu d'un envoi avec la même Idempotency-Key", "`true`"),
+    ("WWW-Authenticate", "401", "`Bearer`"),
+    ("Allow", "405", "Méthodes acceptées par la route"),
+)
+
+# Données des événements : `journal.services._annoncer_sort`,
+# `journal.services._annoncer_entrant`, `credits.services._surveiller_seuil`.
+# Un test les tient contre les clés que ces fonctions publient.
+CHAMPS_SORT = (
+    (("message_id",), "Identifiant du message, celui rendu à l'envoi."),
+    (
+        ("etat",),
+        "LIVRE pour client.message.livre ; NON_LIVRE, EXPIRE ou REJETE pour client.message.echec.",
+    ),
+    (("numero", "reseau"), "Le destinataire et son réseau."),
+    (
+        ("motif_echec",),
+        "Le motif donné par le réseau ou la plateforme, null pour un message livré.",
+    ),
+    (("horodatage",), "Instant du changement d'état."),
+    (("recu_le",), "Instant de réception du message."),
+    (("environnement",), "LIVE en production, TEST en bac à sable."),
+)
+CHAMPS_ENTRANT = (
+    (("entrant_id",), "Identifiant du SMS reçu."),
+    (("numero",), "Le numéro qui a écrit."),
+    (("texte",), "Le texte reçu."),
+    (("mot_cle",), "Le mot-clé reconnu par la plateforme, null s'il n'y en a pas."),
+    (("recu_le",), "Instant de réception."),
+)
+CHAMPS_SOLDE_BAS = (
+    (("disponible",), "Le disponible du compte, en FCFA entiers."),
+    (("seuil",), "Le seuil d'alerte réglé par le compte, en FCFA entiers."),
+)
+
+
+def _tableau_de_champs(champs, entete: str = "Champ") -> Tableau:
+    return Tableau(
+        (entete, "Description"),
+        tuple((", ".join(f"`{nom}`" for nom in noms), texte) for noms, texte in champs),
+    )
 
 
 def boucle_de_pagination(
@@ -1455,7 +1623,8 @@ GLOSSAIRE = (
         "idempotence",
         "Idempotency-Key",
         "En-tête d'un POST /v1/messages. Rejoué avec la même clé et le même corps dans les "
-        f"{_heures(DUREE_IDEMPOTENCE)} heures, l'envoi rend la même réponse sans partir une "
+        f"{_lettres(_heures(DUREE_IDEMPOTENCE))} heures, l'envoi rend la même réponse sans partir "
+        "une "
         "seconde fois. La clé vaut pour un compte et un environnement : une clé d'essai ne "
         "rejoue jamais une réponse de production. Une requête qui porte la même clé qu'une "
         "requête en cours attend la fin de celle-ci, puis rejoue sa réponse.",
@@ -1496,8 +1665,8 @@ GLOSSAIRE = (
     Terme(
         "curseur",
         "Curseur",
-        "La valeur suivant rendue par GET /v1/messages, à repasser telle quelle dans apres pour "
-        "lire la page suivante.",
+        "La valeur suivant rendue par GET /v1/messages, à repasser dans apres pour lire la page "
+        "suivante.",
     ),
     Terme(
         "requete-id",
@@ -1507,10 +1676,239 @@ GLOSSAIRE = (
     ),
 )
 
+TITRES_REGLES = (
+    "Ignorez les champs inconnus",
+    "Prévoyez une branche par défaut",
+    "Ne dépendez d'aucun ordre",
+)
+
+# Webhooks : `api.webhooks.signer` signe avec le secret entier, préfixe
+# compris ; `api.webhooks.reactiver_point` ne renvoie pas les livraisons
+# abandonnées entretemps ; aucune vue de renvoi, aucune route des messages
+# entrants.
+SECRET_TEL_QUEL = (
+    "Employez le secret tel qu'affiché, préfixe `whsec_` compris : c'est lui, entier, qui "
+    "sert de clé HMAC."
+)
+RATTRAPAGE = (
+    "Une livraison abandonnée ne repart pas, et un point réactivé ne reçoit pas les "
+    "livraisons abandonnées entretemps. Aucun renvoi ne se commande depuis l'espace du compte.",
+    "Pour vous remettre à niveau, relisez l'état de vos messages par `GET /v1/messages` sur la "
+    f"plage concernée, {RECHERCHE_JOURS_MAX} jours au plus par recherche, et votre solde par "
+    "`GET /v1/solde`, puis réactivez le point. Un message entrant n'a pas de route de "
+    "lecture : celui dont la livraison est abandonnée ne se relit pas par l'API.",
+)
+
 _ETAPES = {etape.titre[0]: etape for etape in PARCOURS}
 _FICHES = {(fiche.methode, fiche.nom): fiche for fiche in FICHES}
+ENVOI = _FICHES[("POST", "api-messages")]
+_LIRE = _FICHES[("GET", "api-messages")]
+_STATUT = _FICHES[("GET", "api-message")]
+_SOLDE = _FICHES[("GET", "api-solde")]
+_EXPEDITEURS = _FICHES[("GET", "api-expediteurs")]
+
+_OU = {"query": "requête", "path": "chemin", "header": "en-tête"}
+_TYPE = {"string": "chaîne", "integer": "entier"}
+
+
+def _parametres(fiche: Fiche) -> Tableau:
+    return Tableau(
+        ("Nom", "Où", "Type", "Requis", "Description"),
+        tuple(
+            (
+                f"`{p.nom}`",
+                _OU.get(p.ou, p.ou),
+                _TYPE.get(p.type, p.type),
+                "oui" if p.obligatoire else "non",
+                p.description,
+            )
+            for p in fiche.parametres
+        ),
+        classe="tableau parametres",
+    )
+
+
+def _erreurs_de_route(fiche: Fiche) -> str:
+    propres = f"Erreurs de la route : {_codes(fiche.erreurs)}. " if fiche.erreurs else ""
+    return propres + f"Erreurs de toute route : {_codes(ERREURS_COMMUNES)}."
+
+
+def _page_de_route(adresse, fiche, chapeau, reponse, *, corps=(), refus="", apres=(), marge=()):
+    """Une page de route : l'appel et sa description en tête, les exemples et
+    la réponse à côté, puis les paramètres, la réponse et les erreurs."""
+    sections = []
+    if fiche.parametres:
+        sections.append(
+            Section(
+                "parametres",
+                "Paramètres",
+                (_parametres(fiche),),
+                ("apps.api.documentation.FICHES", "apps.api.urls"),
+            )
+        )
+    sections.extend(corps)
+    sections.append(reponse)
+    sections.append(
+        Section(
+            "erreurs",
+            "Erreurs",
+            (_erreurs_de_route(fiche),) + ((refus,) if refus else ()),
+            ("apps.api.documentation.ERREURS", "apps.api.documentation.ERREURS_COMMUNES"),
+        )
+    )
+    sections.extend(apres)
+    return Page(
+        adresse,
+        ROUTES,
+        fiche.resume,
+        chapeau,
+        tuple(sections),
+        disposition="reference",
+        fiche=fiche,
+        marge=(Exemples(fiche), Json(fiche.reponse, f"Réponse {fiche.statut}"), *marge),
+    )
+
+
+def _reponse_de_lecture(fiche: Fiche, sources) -> Section:
+    return Section(
+        "reponse",
+        f"Réponse {fiche.statut}",
+        (_tableau_de_champs(CHAMPS_REPONSE[(fiche.methode, fiche.nom)]),),
+        sources,
+    )
+
+
+def _etape(rang: int, etape: Etape) -> Section:
+    marge = ()
+    if etape.fiche:
+        marge = (
+            Exemples(etape.fiche),
+            Json(etape.fiche.reponse, f"Réponse {etape.fiche.statut}"),
+        )
+    elif etape.exemple:
+        marge = (Json(etape.exemple, "Reçu par votre point de réception"),)
+    return Section(
+        f"etape-{rang}",
+        re.sub(r"^\d+\.\s*", "", etape.titre),
+        (etape.texte,),
+        ("apps.api.documentation.PARCOURS", "apps/api/tests/test_parcours.py"),
+        marge=marge,
+    )
+
+
+# Réponse 422 d'un envoi où rien n'est accepté : la forme de `views._sort`,
+# avec le refus de l'exemple 202.
+_REFUS_EXEMPLE = next(message for message in ENVOI.reponse["messages"] if "erreur" in message)
+REPONSE_RIEN_ACCEPTE = {"acceptes": 0, "rejetes": 1, "messages": [dict(_REFUS_EXEMPLE, rang=0)]}
 
 PAGES = (
+    Page(
+        "index",
+        DEMARRER,
+        "Vue d'ensemble",
+        "L'API Sira envoie vos SMS et vous rend leur sort, message par message. Une adresse, "
+        "une clé, des réponses en JSON.",
+        (
+            Section(
+                "adresse",
+                "Adresse et version",
+                (
+                    "Toutes les routes partent de `{base}` et commencent par leur version : "
+                    f"`/v1/`. Chaque réponse porte l'en-tête `Api-Version: {VERSION}`.",
+                    "Les corps sont en JSON. Les montants sont des francs CFA entiers (XOF), sans "
+                    "virgule. Les identifiants sont des UUID.",
+                ),
+                ("apps.api.auth.VERSION", "docs/api/politique-de-version.md"),
+            ),
+            Section(
+                "routes",
+                "Les routes",
+                (Routes(),),
+                ("apps.api.documentation.FICHES", "apps.api.urls"),
+            ),
+            Section(
+                "regles",
+                "À lire avant d'écrire une ligne",
+                (
+                    "Trois règles, pour que votre intégration tienne quand l'API gagne un champ ou "
+                    "un état. [Les lire](a-lire).",
+                ),
+                ("apps.api.documentation.REGLES_INTEGRATEUR",),
+            ),
+            Section(
+                "entetes",
+                "En-têtes de réponse",
+                (
+                    Tableau(
+                        ("En-tête", "Quand", "Valeur"),
+                        tuple(
+                            (f"`{nom}`", quand, valeur) for nom, quand, valeur in EN_TETES_REPONSE
+                        ),
+                    ),
+                ),
+                (
+                    "apps.api.auth.reponse",
+                    "apps.api.auth.route_api",
+                    "apps.api.quotas",
+                    "apps.api.views._envoyer",
+                    "apps.core.journalisation.ENTETE_REQUETE",
+                ),
+            ),
+            Section(
+                "sans-sdk",
+                "Sans SDK",
+                (
+                    "Il n'y a pas de SDK : l'API se parle en HTTP simple. Chaque route porte ses "
+                    "exemples en cURL, PHP, Python et JavaScript, et le "
+                    "[schéma OpenAPI 3.1](openapi) se charge dans tout outil qui le lit.",
+                ),
+                ("apps.api.documentation.exemples", "apps.api.documentation.openapi"),
+            ),
+            Section(
+                "glossaire",
+                "Glossaire",
+                (Definitions(),),
+                ("apps.api.documentation.GLOSSAIRE",),
+            ),
+        ),
+    ),
+    Page(
+        "a-lire",
+        DEMARRER,
+        "À lire avant d'écrire une ligne",
+        "Une réponse peut gagner un champ, une liste un état. Votre code doit continuer de "
+        "tourner.",
+        tuple(
+            Section(
+                f"regle-{rang + 1}",
+                titre,
+                (regle,)
+                + (
+                    (
+                        Note(
+                            "Texte repris tel quel de la politique de version ; un test vérifie "
+                            "qu'il n'en diverge pas."
+                        ),
+                    )
+                    if rang == len(REGLES_INTEGRATEUR) - 1
+                    else ()
+                ),
+                ("apps.api.documentation.REGLES_INTEGRATEUR", "docs/api/politique-de-version.md"),
+            )
+            for rang, (titre, regle) in enumerate(
+                zip(TITRES_REGLES, REGLES_INTEGRATEUR, strict=True)
+            )
+        ),
+    ),
+    Page(
+        "premier-envoi",
+        DEMARRER,
+        "Premier envoi en bac à sable",
+        "De la clé au premier message livré, sans crédit et sans aucun vrai message. Ce "
+        "parcours est rejoué tel quel par un test de la plateforme à chaque modification.",
+        tuple(_etape(rang, etape) for rang, etape in enumerate(PARCOURS)),
+        disposition="parcours",
+    ),
     Page(
         "controle-production",
         DEMARRER,
@@ -1521,7 +1919,7 @@ PAGES = (
             Section(
                 ancre,
                 titre,
-                tuple(texte for texte, _ in points),
+                (Liste(points),),
                 (
                     "apps.api.documentation.PARCOURS",
                     "apps.api.documentation.AUTHENTIFICATION",
@@ -1531,7 +1929,6 @@ PAGES = (
                     "apps.api.documentation.WEBHOOKS",
                     "apps.api.documentation.DEPANNAGE",
                 ),
-                renvois=tuple(renvoi for _, renvoi in points),
             )
             for ancre, titre, points in CONTROLE_PRODUCTION
         ),
@@ -1545,18 +1942,30 @@ PAGES = (
             Section(
                 "bearer",
                 "L'en-tête Authorization",
-                (AUTHENTIFICATION,),
+                (AUTHENTIFICATION, Exemples(_SOLDE)),
                 ("apps.api.documentation.AUTHENTIFICATION", "apps.api.auth.route_api"),
             ),
             Section(
                 "forme",
                 "La forme d'une clé",
                 (
-                    "Une clé sk_live_ vise de vrais destinataires et consomme du crédit ; une clé "
-                    "sk_test_ ouvre le bac à sable, où aucun message ne part et aucun crédit "
-                    "n'est consommé.",
-                    "Une clé s'écrit sk_test_0a1b2c3d4e_... : l'environnement, puis un préfixe de "
-                    "dix caractères qui la désigne dans l'espace du compte, puis son secret.",
+                    Tableau(
+                        ("Préfixe", "Environnement", "Effet"),
+                        (
+                            (
+                                "`sk_live_`",
+                                CleApi.Environnement.LIVE.label,
+                                "Vise de vrais destinataires et consomme du crédit.",
+                            ),
+                            (
+                                "`sk_test_`",
+                                "Bac à sable",
+                                "Aucun message ne part, aucun crédit n'est consommé.",
+                            ),
+                        ),
+                    ),
+                    "Une clé s'écrit `sk_test_0a1b2c3d4e_...` : l'environnement, puis un préfixe "
+                    "de dix caractères qui la désigne dans l'espace du compte, puis son secret.",
                 ),
                 ("apps.comptes.services.creer_cle", "apps.comptes.models.CleApi"),
             ),
@@ -1572,6 +1981,7 @@ PAGES = (
                 (
                     "Une clé absente, inconnue ou révoquée rend 401 `CLE_INVALIDE`, avec l'en-tête "
                     "`WWW-Authenticate: Bearer`.",
+                    Json(ERREUR_EXEMPLE, "Réponse 401"),
                     _remede("CLE_INVALIDE"),
                 ),
                 ("apps.api.auth.route_api", "apps.api.documentation.DEPANNAGE"),
@@ -1641,9 +2051,21 @@ PAGES = (
             Section(
                 "issues",
                 "Choisir l'issue par le numéro",
-                (),
+                (
+                    Tableau(
+                        ("Dernier chiffre", "État final", "Accusé simulé", "Webhook"),
+                        tuple(
+                            (
+                                chiffres,
+                                f"`{etat}`",
+                                f"Après {_lettres(_secondes(delai))} secondes",
+                                f"`{evenement}`" if evenement else "Aucun",
+                            )
+                            for chiffres, etat, delai, evenement in ISSUES_BAC_A_SABLE
+                        ),
+                    ),
+                ),
                 ("apps.api.essais.ISSUES", "apps.api.essais.DELAI_ACCUSE"),
-                tableau="ISSUES_BAC_A_SABLE",
             ),
             Section(
                 "limites",
@@ -1692,9 +2114,15 @@ PAGES = (
             Section(
                 "rejet",
                 "Un envoi rejeté sans rien coûter",
-                (DEPANNAGE[-1].constat, DEPANNAGE[-1].cause, DEPANNAGE[-1].remede),
+                (
+                    Tableau(
+                        ("Symptôme", "Cause", "Que faire"),
+                        ((DEPANNAGE[-1].constat, DEPANNAGE[-1].cause, DEPANNAGE[-1].remede),),
+                    ),
+                    "Avant la première clé de production : "
+                    "[la liste de contrôle](controle-production).",
+                ),
                 ("apps.api.documentation.DEPANNAGE",),
-                renvois=(Renvoi("controle-production", "La liste de contrôle"),),
             ),
         ),
     ),
@@ -1707,9 +2135,17 @@ PAGES = (
             Section(
                 "niveaux",
                 "Deux niveaux",
-                (QUOTAS,),
+                (
+                    QUOTAS,
+                    Tableau(
+                        ("En-têtes", "Porte sur", "Mesure"),
+                        tuple(
+                            (f"`{limite}`, `-Restant`", niveau, mesure)
+                            for limite, _, niveau, mesure in EN_TETES_QUOTA
+                        ),
+                    ),
+                ),
                 ("apps.api.documentation.QUOTAS", "apps.api.auth.route_api", "apps.api.quotas"),
-                tableau="EN_TETES_QUOTA",
             ),
             Section(
                 "cle",
@@ -1738,7 +2174,7 @@ PAGES = (
             Section(
                 "principe",
                 "Rejouer sans envoyer deux fois",
-                (IDEMPOTENCE,),
+                (IDEMPOTENCE, Exemples(ENVOI)),
                 ("apps.api.documentation.IDEMPOTENCE", "apps.api.services.DUREE"),
             ),
             Section(
@@ -1749,8 +2185,8 @@ PAGES = (
                     "jamais une réponse de production. Une requête qui porte la même clé qu'une "
                     "requête en cours attend la fin de celle-ci, puis rejoue sa réponse : aucun "
                     "état « en cours » n'est exposé.",
-                    f"Au-delà de {_heures(DUREE_IDEMPOTENCE)} heures, la clé repart pour une "
-                    "nouvelle requête.",
+                    f"Au-delà de {_lettres(_heures(DUREE_IDEMPOTENCE))} heures, la clé repart "
+                    "pour une nouvelle requête.",
                 ),
                 (
                     "apps.api.views._envoyer",
@@ -1776,35 +2212,129 @@ PAGES = (
             Section(
                 "refus",
                 "Clé refusée",
-                tuple(
-                    f"`{code}` : {_cause(code)} {_remede(code)}"
-                    for code in ("IDEMPOTENCE_INVALIDE", "IDEMPOTENCE_REUTILISEE")
+                (
+                    Tableau(
+                        ("Code", "Cause", "Que faire"),
+                        tuple(
+                            (f"`{code}`", _cause(code), _remede(code))
+                            for code in ("IDEMPOTENCE_INVALIDE", "IDEMPOTENCE_REUTILISEE")
+                        ),
+                    ),
                 ),
                 ("apps.api.documentation.DEPANNAGE",),
             ),
         ),
     ),
     Page(
+        "erreurs",
+        CONCEPTS,
+        "Erreurs",
+        "Toute erreur a la même forme, avec un code et son statut HTTP.",
+        (
+            Section(
+                "forme",
+                "La forme d'une erreur",
+                (
+                    "Toute erreur rend un objet `erreur` avec `code`, `message` et `requete_id`. "
+                    "Joignez `requete_id` à toute demande au support.",
+                    Json(ERREUR_EXEMPLE, "Réponse 401"),
+                    "Un code inconnu de votre code se traite selon son statut HTTP.",
+                ),
+                ("apps.api.auth.erreur", "apps.api.documentation.REGLES_INTEGRATEUR"),
+            ),
+            Section(
+                "codes",
+                "Codes d'erreur",
+                (
+                    Tableau(
+                        ("Code", "Statut", "Ce que cela veut dire", "Quoi faire", "Réessayer"),
+                        tuple(
+                            (
+                                f"`{code}`",
+                                str(statut),
+                                _cause(code) if code in _DEPANNAGE else sens,
+                                _remede(code) if code in _DEPANNAGE else "",
+                                reessayer(code),
+                            )
+                            for code, (statut, sens) in ERREURS.items()
+                        ),
+                        classe="tableau erreurs",
+                        ancres=tuple(ERREURS),
+                    ),
+                ),
+                (
+                    "apps.api.documentation.ERREURS",
+                    "apps.api.documentation.DEPANNAGE",
+                    "apps.api.documentation.reessayer",
+                ),
+            ),
+            Section(
+                "refus",
+                "Refus message par message",
+                (
+                    "Dans un envoi, chaque demande refusée porte son code dans "
+                    "`messages[].erreur.code`. Un refus n'annule pas les autres messages du lot. "
+                    "Le lot rend 202 si au moins un message est accepté, 422 sinon. L'un et "
+                    "l'autre sont gardés sous leur `Idempotency-Key` : renvoyez les messages "
+                    "refusés dans une nouvelle requête, avec une nouvelle clé.",
+                    Tableau(
+                        ("Code", "Statut", "Ce que cela veut dire", "Quoi faire", "Réessayer"),
+                        tuple(
+                            (
+                                f"`{code}`",
+                                "202 ou 422",
+                                _cause(code) if code in _DEPANNAGE else sens,
+                                _remede(code) if code in _DEPANNAGE else "",
+                                reessayer(code),
+                            )
+                            for code, sens in REFUS.items()
+                        ),
+                        classe="tableau erreurs",
+                        ancres=tuple(REFUS),
+                    ),
+                ),
+                (
+                    "apps.api.documentation.REFUS",
+                    "apps.campagnes.services.accepter_unitaires",
+                    "apps.api.views._envoyer",
+                ),
+            ),
+        ),
+        disposition="reference",
+    ),
+    Page(
         "etats",
         CONCEPTS,
         "États d'un message",
-        f"Dix états, dont {len(ETATS_FINALS)} finals. Un état final ne change plus.",
+        f"Dix états, dont {_lettres(len(ETATS_FINALS))} finals. Un état final ne change plus.",
         (
             Section(
                 "liste",
                 "Les dix états",
-                (),
+                (
+                    Tableau(
+                        ("État", "Ce qu'il veut dire", "Final"),
+                        tuple(
+                            (
+                                f"`{etat}`",
+                                texte.replace(" (final)", ""),
+                                "oui" if etat in ETATS_FINALS else "non",
+                            )
+                            for etat, texte in ETATS.items()
+                        ),
+                    ),
+                ),
                 ("apps.api.documentation.ETATS", "apps.core.etats.Etat"),
-                tableau="ETATS",
             ),
             Section(
                 "suivre",
                 "Suivre un message",
                 (
                     "Un message part de `RECU` et finit dans un état final. Son historique daté se "
-                    "lit par GET /v1/messages/{id}. Pour un envoi hors campagne, `LIVRE` arrive "
-                    "aussi par le webhook client.message.livre, et `NON_LIVRE`, `EXPIRE` et "
-                    "`REJETE` par client.message.echec ; aucun autre état n'est annoncé.",
+                    "lit par [GET /v1/messages/{id}](message-statut). Pour un envoi hors campagne, "
+                    "`LIVRE` arrive aussi par le webhook `client.message.livre`, et `NON_LIVRE`, "
+                    "`EXPIRE` et `REJETE` par `client.message.echec` ; aucun autre état n'est "
+                    "annoncé. [Événements](evenements).",
                     "Un état non final peut revenir en arrière : un message `SOUMIS` que le réseau "
                     "refuse pour un temps repasse `EN_FILE` et la plateforme le soumet de nouveau. "
                     "Ne supposez pas des états qui ne font qu'avancer. `EN_ATTENTE` ne concerne "
@@ -1816,10 +2346,6 @@ PAGES = (
                     "apps.core.etats.TRANSITIONS",
                     "apps.campagnes.diffusion.retenue",
                 ),
-                renvois=(
-                    Renvoi("message-statut", "GET /v1/messages/{id}"),
-                    Renvoi("evenements", "Événements"),
-                ),
             ),
             Section(
                 "motifs",
@@ -1827,6 +2353,13 @@ PAGES = (
                 (
                     "`motif_echec` commence par un code. Après les refus du réseau, la réponse de "
                     "l'opérateur suit le code. Un motif peut accompagner un état non final.",
+                    Tableau(
+                        ("Motif", "État", "Ce qu'il veut dire", "Que faire"),
+                        tuple(
+                            (f"`{m.code}`", f"`{m.etat}`", m.sens, m.conduite) for m in MOTIFS_ECHEC
+                        ),
+                        classe="tableau motifs",
+                    ),
                     "Un message non livré ou expiré en production peut ne porter aucun motif : "
                     "son `diagnostic` donne la réponse de l'opérateur. En bac à sable, "
                     f"`{MOTIFS_ESSAI['NON_LIVRE']}` accompagne `NON_LIVRE` et "
@@ -1837,8 +2370,6 @@ PAGES = (
                     "apps.core.controles.refus",
                     "apps.api.essais.MOTIFS",
                 ),
-                renvois=(Renvoi("production", "Passer en production"),),
-                tableau="MOTIFS_ECHEC",
             ),
             Section(
                 "inconnu",
@@ -1862,8 +2393,8 @@ PAGES = (
                 "numero",
                 "Le numéro",
                 (
-                    "Huit chiffres, ou +226 suivi des huit chiffres. Le préfixe désigne le "
-                    "réseau : ORANGE, MOOV ou TELECEL. " + _remede("RESEAU_INCONNU"),
+                    "Huit chiffres, ou `+226` suivi des huit chiffres. Le préfixe désigne le "
+                    "réseau : `ORANGE`, `MOOV` ou `TELECEL`. " + _remede("RESEAU_INCONNU"),
                 ),
                 ("apps.api.documentation.DEPANNAGE", "apps.telecom.prefixes"),
             ),
@@ -1871,9 +2402,21 @@ PAGES = (
                 "segments",
                 "Segments",
                 (
-                    f"En GSM, un message simple tient {encodage.GSM_SIMPLE} caractères, et chaque "
-                    f"segment d'un message long {encodage.GSM_SEGMENT}. En UCS-2 : "
-                    f"{encodage.UCS2_SIMPLE} et {encodage.UCS2_SEGMENT}.",
+                    Tableau(
+                        ("Encodage", "Message simple", "Par segment d'un message long"),
+                        (
+                            (
+                                "`GSM7`",
+                                f"{encodage.GSM_SIMPLE} caractères",
+                                f"{encodage.GSM_SEGMENT} caractères",
+                            ),
+                            (
+                                "`UCS2`",
+                                f"{encodage.UCS2_SIMPLE} caractères",
+                                f"{encodage.UCS2_SEGMENT} caractères",
+                            ),
+                        ),
+                    ),
                     "Un message long perd quelques caractères par segment, pris par l'en-tête qui "
                     f"le recompose. Un message compte {SEGMENTS_MAXIMUM} segments au plus ; "
                     "au-delà, refus `TEXTE_TROP_LONG`.",
@@ -1894,21 +2437,31 @@ PAGES = (
                     "î, ô, û, ë, ï, ç minuscule, œ, les guillemets typographiques, les tirets "
                     "longs, les points de suspension en un caractère, les emoji.",
                     "Les caractères "
-                    + ", ".join(EXTENSION_GSM)
+                    + ", ".join(f"`{caractere}`" for caractere in EXTENSION_GSM)
                     + " comptent double en GSM. En UCS-2, un emoji compte double.",
                     "L'API ne remplace aucun caractère : le texte part tel qu'il est envoyé. Pour "
                     "rester en GSM, remplacez vous-même ç, ê ou les guillemets typographiques "
                     "avant l'envoi.",
-                    "Le champ `encodage` de GET /v1/messages/{id} rend l'encodage retenu, `GSM7` "
-                    "ou `UCS2`, et `segments` leur nombre.",
+                    Tableau(
+                        ("Texte", "Encodage", "Unités", "Segments"),
+                        tuple(
+                            (
+                                texte,
+                                f"`{analyse.encodage}`",
+                                str(analyse.unites),
+                                str(analyse.segments),
+                            )
+                            for texte, analyse in exemples_d_encodage()
+                        ),
+                    ),
+                    "Le champ `encodage` de [GET /v1/messages/{id}](message-statut) rend "
+                    "l'encodage retenu, `GSM7` ou `UCS2`, et `segments` leur nombre.",
                 ),
                 (
                     "apps.core.encodage.analyser",
                     "apps.core.encodage.EXTENSION_GSM",
                     "apps.journal.models.Encodage",
                 ),
-                renvois=(Renvoi("message-statut", "GET /v1/messages/{id}"),),
-                exemples="EXEMPLES_ENCODAGE",
             ),
         ),
     ),
@@ -1922,7 +2475,7 @@ PAGES = (
                 "plage",
                 "La plage de dates",
                 (
-                    _FICHES[("GET", "api-messages")].description,
+                    _LIRE.description,
                     "Une seule des deux dates, ou une plage à l'envers, est refusée : "
                     "`RECHERCHE_REFUSEE`.",
                 ),
@@ -1935,100 +2488,314 @@ PAGES = (
                     "Chaque page rend `suivant` et `a_suivre`. Tant que `a_suivre` vaut `true`, "
                     "repassez `suivant` tel quel dans `apres`, avec la même plage et les mêmes "
                     "filtres. `limite` va de 1 à 200, 50 par défaut.",
+                    Json(_LIRE.reponse, "Réponse 200"),
                 ),
                 ("apps.api.views._journal", "apps.journal.selectors._curseur"),
             ),
             Section(
                 "boucle",
                 "Lire toutes les pages",
-                (),
+                (Exemples(source="pagination", titre="Toutes les pages"),),
                 ("apps.api.documentation.boucle_de_pagination",),
-                exemples="boucle_de_pagination",
             ),
             Section(
                 "refus",
                 "Recherche refusée",
-                (_cause("RECHERCHE_REFUSEE"), _remede("RECHERCHE_REFUSEE")),
+                (
+                    Tableau(
+                        ("Cause", "Que faire"),
+                        ((_cause("RECHERCHE_REFUSEE"), _remede("RECHERCHE_REFUSEE")),),
+                    ),
+                ),
                 ("apps.api.documentation.DEPANNAGE",),
             ),
         ),
     ),
-    Page(
-        "messages-lire",
-        ROUTES,
-        _FICHES[("GET", "api-messages")].resume,
-        "Le journal de vos messages, page par page, sur une plage de 31 jours au plus.",
-        (
-            Section(
-                "reponse",
-                "Réponse 200",
-                (),
-                ("apps.api.views._journal", "apps.api.views._ligne_du_journal"),
-                tableau="CHAMPS_REPONSE",
-            ),
-            Section(
-                "boucle",
-                "Lire toutes les pages",
-                (),
-                ("apps.api.documentation.boucle_de_pagination",),
-                renvois=(Renvoi("pagination", "Plage de dates et pagination"),),
-                exemples="boucle_de_pagination",
-            ),
+    _page_de_route(
+        "messages-envoyer",
+        ENVOI,
+        "Un message ou un lot, accepté aussitôt. Le sort de chaque message se lit ensuite par "
+        "son identifiant ou arrive par webhook.",
+        Section(
+            "reponse",
+            f"Réponse {ENVOI.statut}",
+            (_tableau_de_champs(CHAMPS_REPONSE_ENVOI),),
+            ("apps.api.views._sort",),
         ),
-        fiche=_FICHES[("GET", "api-messages")],
-    ),
-    Page(
-        "message-statut",
-        ROUTES,
-        _FICHES[("GET", "api-message")].resume,
-        "Où en est un message, et pourquoi, avec chaque état franchi et son heure.",
-        (
+        corps=(
             Section(
-                "reponse",
-                "Réponse 200",
-                (),
-                ("apps.api.views.message", "apps.api.views._ligne_du_journal"),
-                renvois=(Renvoi("etats", "États d'un message"),),
-                tableau="CHAMPS_REPONSE",
-            ),
-        ),
-        fiche=_FICHES[("GET", "api-message")],
-    ),
-    Page(
-        "solde",
-        ROUTES,
-        _FICHES[("GET", "api-solde")].resume,
-        "Ce que le compte a acquis, ce qu'il a réservé, et ce qu'il peut encore engager.",
-        (
-            Section(
-                "reponse",
-                "Réponse 200",
-                (),
-                ("apps.api.views.solde", "apps.credits.services.solde"),
-                tableau="CHAMPS_REPONSE",
-            ),
-        ),
-        fiche=_FICHES[("GET", "api-solde")],
-    ),
-    Page(
-        "expediteurs",
-        ROUTES,
-        _FICHES[("GET", "api-expediteurs")].resume,
-        "Vos identifiants d'expéditeur, et leur approbation réseau par réseau.",
-        (
-            Section(
-                "reponse",
-                "Réponse 200",
-                (),
+                "corps",
+                "Corps",
                 (
-                    "apps.api.views.expediteurs",
-                    "apps.expediteurs.models.Expediteur",
-                    "apps.expediteurs.models.ExpediteurReseau",
+                    Tableau(
+                        ("Champ", "Type", "Requis", "Description"),
+                        tuple((f"`{nom}`", *reste) for nom, *reste in CHAMPS_CORPS_ENVOI),
+                    ),
                 ),
-                tableau="CHAMPS_REPONSE",
+                ("apps.api.views._envoyer", "apps.campagnes.services.accepter_unitaires"),
             ),
         ),
-        fiche=_FICHES[("GET", "api-expediteurs")],
+        refus=f"Refus message par message, dans `messages[].erreur.code` : {_codes(REFUS)}.",
+        apres=(
+            Section(
+                "idempotence",
+                "Idempotence",
+                (
+                    IDEMPOTENCE,
+                    "La clé vaut pour un compte et un environnement : une clé d'essai ne rejoue "
+                    "jamais une réponse de production. Une requête qui porte la même clé qu'une "
+                    "requête en cours attend la fin de celle-ci, puis rejoue sa réponse.",
+                    "La réponse gardée est celle du 202 comme celle du 422 où rien n'est accepté : "
+                    "un lot refusé, ou les messages refusés d'un 202, se renvoient après "
+                    "correction dans une nouvelle requête, avec une nouvelle `Idempotency-Key`. "
+                    "Seul un 503 `SOLDE_OCCUPE` rend la clé : réessayez alors avec la même.",
+                ),
+                (
+                    "apps.api.documentation.IDEMPOTENCE",
+                    "apps.api.views._envoyer",
+                    "apps.api.services.reserver",
+                ),
+            ),
+            Section(
+                "entetes",
+                "En-têtes de la réponse",
+                (
+                    "Chaque réponse authentifiée porte les en-têtes `Quota-*` de la clé et du "
+                    "compte, avec leur limite et leur reste ; une 429 ne porte que ceux de la "
+                    "clé. Un rejeu porte `Idempotent-Rejoue: true` ; un 503 porte `Retry-After`. "
+                    "[Tous les en-têtes de réponse](index#entetes).",
+                ),
+                ("apps.api.auth.route_api", "apps.api.quotas", "apps.api.views._envoyer"),
+            ),
+        ),
+        marge=(Json(REPONSE_RIEN_ACCEPTE, "Réponse 422, rien d'accepté"),),
+    ),
+    _page_de_route(
+        "messages-lire",
+        _LIRE,
+        f"Le journal de vos messages, page par page, sur une plage de {RECHERCHE_JOURS_MAX} "
+        "jours au plus.",
+        _reponse_de_lecture(_LIRE, ("apps.api.views._journal", "apps.api.views._ligne_du_journal")),
+        marge=(Exemples(source="pagination", titre="Toutes les pages"),),
+    ),
+    _page_de_route(
+        "message-statut",
+        _STATUT,
+        "Où en est un message, et pourquoi, avec chaque état franchi et son heure.",
+        _reponse_de_lecture(
+            _STATUT, ("apps.api.views.message", "apps.api.views._ligne_du_journal")
+        ),
+    ),
+    _page_de_route(
+        "solde",
+        _SOLDE,
+        "Ce que le compte a acquis, ce qu'il a réservé, et ce qu'il peut encore engager.",
+        _reponse_de_lecture(_SOLDE, ("apps.api.views.solde", "apps.credits.services.solde")),
+    ),
+    _page_de_route(
+        "expediteurs",
+        _EXPEDITEURS,
+        "Vos identifiants d'expéditeur, et leur approbation réseau par réseau.",
+        _reponse_de_lecture(
+            _EXPEDITEURS,
+            (
+                "apps.api.views.expediteurs",
+                "apps.expediteurs.models.Expediteur",
+                "apps.expediteurs.models.ExpediteurReseau",
+            ),
+        ),
+    ),
+    Page(
+        "webhooks",
+        RECEVOIR,
+        "Recevoir des webhooks",
+        "Sira annonce le sort de vos messages à votre serveur, en POST signé. Vérifiez la "
+        "signature sur le corps brut, avant toute lecture du JSON.",
+        (
+            Section(
+                "corps-brut",
+                "La signature se vérifie sur le corps brut",
+                (
+                    WEBHOOKS_SIGNATURE,
+                    "[Vérifier la signature](signature) donne le code dans quatre langages et un "
+                    "vecteur de test.",
+                ),
+                ("apps.api.documentation.WEBHOOKS", "apps.api.webhooks.verifier_signature"),
+            ),
+            Section(
+                "declarer",
+                "Déclarer un point de réception",
+                (WEBHOOKS_DECLARER, SECRET_TEL_QUEL),
+                ("apps.api.documentation.WEBHOOKS", "apps.api.webhooks.signer"),
+            ),
+            Section(
+                "requete",
+                "Ce que reçoit votre point",
+                (
+                    WEBHOOKS_RECU,
+                    Tableau(
+                        ("En-tête", "Valeur"),
+                        (
+                            (
+                                f"`{ENTETE_SIGNATURE}`",
+                                '`t=<horodatage>,v1=<HMAC-SHA256 hexadécimal de "<t>.<corps>">`',
+                            ),
+                            ("`Webhook-Id`", "Le même que le champ `id` du corps."),
+                            ("`Webhook-Evenement`", "Le même que le champ `type`."),
+                        ),
+                    ),
+                ),
+                ("apps.api.documentation.WEBHOOKS", "apps.api.webhooks.livrer"),
+            ),
+            Section(
+                "repondre",
+                "Répondre et relances",
+                (WEBHOOKS_REPONDRE,),
+                (
+                    "apps.api.documentation.WEBHOOKS",
+                    "apps.core.files.PALIERS_MS",
+                    "apps.api.webhooks.ECHECS_AVANT_DESACTIVATION",
+                ),
+            ),
+            Section(
+                "rattrapage",
+                "Après un abandon",
+                RATTRAPAGE,
+                (
+                    "apps.api.webhooks.reactiver_point",
+                    "apps.journal.selectors.RECHERCHE_JOURS_MAX",
+                ),
+            ),
+            Section(
+                "journal",
+                "Journal des livraisons",
+                (WEBHOOKS_JOURNAL,),
+                ("apps.api.documentation.WEBHOOKS", "apps.api.views.livraisons"),
+            ),
+        ),
+    ),
+    Page(
+        "evenements",
+        RECEVOIR,
+        "Événements",
+        "Quatre événements. Un point de réception ne reçoit que ceux qu'il a choisis.",
+        (
+            Section(
+                "liste",
+                "Les quatre événements",
+                (
+                    Tableau(
+                        ("Type", "Ce qu'il annonce"),
+                        tuple((f"`{nom}`", libelle) for nom, libelle in EVENEMENTS.items()),
+                    ),
+                ),
+                ("apps.api.models.PointReception.Evenement",),
+            ),
+            Section(
+                "sort",
+                "Sort d'un message",
+                (
+                    f"`{PointReception.Evenement.LIVRE.value}` et "
+                    f"`{PointReception.Evenement.ECHEC.value}` annoncent l'état final d'un envoi "
+                    "hors campagne, une seule fois, même si l'accusé du réseau arrive deux fois. "
+                    "Un message de campagne n'en produit pas. Un message resté sans accusé n'est "
+                    "annoncé par aucun événement.",
+                    _tableau_de_champs(CHAMPS_SORT, "Champ de donnees"),
+                    Json(WEBHOOK_PARCOURS, "Exemple reçu en bac à sable"),
+                ),
+                ("apps.journal.services._annoncer_sort", "apps.api.essais"),
+            ),
+            Section(
+                "entrant",
+                "Message entrant",
+                (
+                    f"`{PointReception.Evenement.ENTRANT.value}` annonce un SMS reçu, au client "
+                    "qui a écrit à ce numéro dans les soixante-douze heures, s'il est seul. Une "
+                    "désinscription (STOP) est annoncée à chacun des clients qui ont écrit à ce "
+                    "numéro.",
+                    _tableau_de_champs(CHAMPS_ENTRANT, "Champ de donnees"),
+                ),
+                ("apps.journal.services._annoncer_entrant", "apps.contacts.liste_noire"),
+            ),
+            Section(
+                "solde-bas",
+                "Solde bas",
+                (
+                    f"`{PointReception.Evenement.SOLDE_BAS.value}` part une fois quand le "
+                    "disponible passe sous le seuil réglé dans l'écran Webhooks. Il se réarme "
+                    "quand le disponible repasse au-dessus du seuil majoré de vingt pour cent. Un "
+                    "seuil nul ne surveille rien.",
+                    _tableau_de_champs(CHAMPS_SOLDE_BAS, "Champ de donnees"),
+                ),
+                ("apps.credits.services._surveiller_seuil",),
+            ),
+        ),
+    ),
+    Page(
+        "signature",
+        RECEVOIR,
+        "Vérifier la signature",
+        "Recalculez l'empreinte sur les octets reçus, comparez-la en temps constant, refusez un "
+        f"horodatage de plus de {TOLERANCE_S // 60} minutes.",
+        (
+            Section(
+                "code",
+                "Le code",
+                (
+                    "Chaque fonction prend votre secret, le corps tel que reçu et l'en-tête "
+                    "Signature. Elle rend vrai si la signature est juste et l'horodatage frais. "
+                    "L'en-tête peut porter plusieurs valeurs v1 : une seule juste suffit.",
+                    SECRET_TEL_QUEL,
+                    Exemples(source="verification", titre="Vérification"),
+                ),
+                (
+                    "apps.api.documentation.VERIFICATION_SIGNATURE",
+                    "apps.api.webhooks.verifier_signature",
+                ),
+            ),
+            Section(
+                "vecteur",
+                "Vecteur de test",
+                (
+                    "Avec ce secret, cet horodatage et ce corps, au caractère près, votre code "
+                    "doit trouver l'empreinte v1 de cet en-tête. L'horodatage est ancien : "
+                    "comparez l'empreinte sans le contrôle de la fenêtre de "
+                    f"{_lettres(TOLERANCE_S // 60)} minutes.",
+                    Tableau(
+                        ("", "Valeur"),
+                        (
+                            ("Secret", f"`{VECTEUR_SIGNATURE['secret']}`"),
+                            ("t", f"`{VECTEUR_SIGNATURE['t']}`"),
+                            ("Corps", f"`{VECTEUR_SIGNATURE['corps']}`"),
+                            ("En-tête Signature", f"`{VECTEUR_SIGNATURE['entete']}`"),
+                        ),
+                        classe="tableau vecteur",
+                    ),
+                ),
+                ("apps.api.documentation.VECTEUR_SIGNATURE", "apps.api.webhooks.signer"),
+            ),
+            Section(
+                "vecteur-utf8",
+                "Vecteur avec accents",
+                (
+                    "Le corps arrive en UTF-8, accents tels quels, sans échappement. Signez les "
+                    "octets reçus : un corps relu puis réécrit en JSON avec des accents échappés "
+                    "ne donne plus la même empreinte. Avec ce corps, encodé en UTF-8, votre code "
+                    "doit trouver l'empreinte v1 de cet en-tête.",
+                    Tableau(
+                        ("", "Valeur"),
+                        (
+                            ("Secret", f"`{VECTEUR_SIGNATURE_ACCENTS['secret']}`"),
+                            ("t", f"`{VECTEUR_SIGNATURE_ACCENTS['t']}`"),
+                            ("Corps", f"`{VECTEUR_SIGNATURE_ACCENTS['corps']}`"),
+                            ("En-tête Signature", f"`{VECTEUR_SIGNATURE_ACCENTS['entete']}`"),
+                        ),
+                        classe="tableau vecteur",
+                    ),
+                ),
+                ("apps.api.documentation.VECTEUR_SIGNATURE_ACCENTS", "apps.api.webhooks.signer"),
+            ),
+        ),
     ),
     Page(
         "depannage",
@@ -2039,11 +2806,27 @@ PAGES = (
             Section(
                 "table",
                 "Du symptôme au remède",
-                (),
-                ("apps.api.documentation.DEPANNAGE", "apps.api.documentation.ligne_de_depannage"),
-                tableau="DEPANNAGE",
+                (
+                    Tableau(
+                        ("Statut", "Symptôme", "Cause", "Que faire"),
+                        tuple(
+                            (
+                                ligne_de_depannage(symptome)[0],
+                                f"[`{symptome.code}`](erreurs#{symptome.code})"
+                                if symptome.code
+                                else symptome.constat,
+                                symptome.cause,
+                                symptome.remede,
+                            )
+                            for symptome in DEPANNAGE
+                        ),
+                        classe="tableau erreurs",
+                    ),
+                ),
+                ("apps.api.documentation.DEPANNAGE",),
             ),
         ),
+        disposition="reference",
     ),
     Page(
         "version",
@@ -2055,8 +2838,8 @@ PAGES = (
                 "chemin",
                 "La version est dans le chemin",
                 (
-                    "Toute route publique commence par sa version majeure : /v1/messages, "
-                    "/v1/solde. Il n'existe pas d'en-tête de version en requête, pas de version "
+                    "Toute route publique commence par sa version majeure : `/v1/messages`, "
+                    "`/v1/solde`. Il n'existe pas d'en-tête de version en requête, pas de version "
                     "par compte, pas de version datée. Une seule version majeure est en service à "
                     "la fois, hors période de transition. Chaque réponse porte "
                     f"`Api-Version: {VERSION}`.",
@@ -2070,22 +2853,22 @@ PAGES = (
                     "Une rupture est un changement qui peut faire échouer une intégration écrite "
                     "correctement contre la documentation de la version. Elle ne se publie jamais "
                     "dans une version en service.",
+                    TableauMarkdown("docs/api/politique-de-version.md"),
                     "Un champ qui apparaît n'est pas une rupture, à la condition que votre code "
-                    "ignore les champs qu'il ne connaît pas. Un champ inconnu dans le corps d'une "
-                    "requête est ignoré, il ne fait pas échouer l'appel.",
+                    "ignore les champs qu'il ne connaît pas. "
+                    "[À lire avant d'écrire une ligne](a-lire). Un champ inconnu dans le corps "
+                    "d'une requête est ignoré, il ne fait pas échouer l'appel.",
                 ),
                 ("docs/api/politique-de-version.md",),
-                renvois=(Renvoi("a-lire", "À lire avant d'écrire une ligne"),),
             ),
             Section(
                 "suivante",
                 "La version suivante",
                 (
                     "Une rupture attend la version majeure suivante, annoncée au journal des "
-                    "modifications.",
+                    "modifications. [Journal des modifications](modifications).",
                 ),
                 ("docs/api/politique-de-version.md",),
-                renvois=(Renvoi("modifications", "Journal des modifications"),),
             ),
             Section(
                 "bac-a-sable",
@@ -2104,11 +2887,11 @@ PAGES = (
             Section(
                 "journal",
                 "Les changements",
-                # Seules les lignes datées se publient : une ligne « à venir »
-                # annoncerait l'avenir (`lignes_datees`).
-                ("Classes : non cassant, annoncé, rupture.",),
+                (
+                    "Classes : non cassant, annoncé, rupture. [Politique de version](version).",
+                    TableauMarkdown("docs/api/journal-des-modifications.md", datees=True),
+                ),
                 ("docs/api/journal-des-modifications.md",),
-                renvois=(Renvoi("version", "Politique de version"),),
             ),
         ),
     ),
@@ -2122,8 +2905,10 @@ PAGES = (
                 "adresse",
                 "L'adresse",
                 (
-                    "/v1/openapi.json rend le schéma OpenAPI 3.1, sans clé : routes, paramètres, "
-                    "réponses et exemples. Il se charge dans tout outil qui lit OpenAPI.",
+                    "`{base}/v1/openapi.json` rend le schéma OpenAPI 3.1, sans clé : routes, "
+                    "paramètres, réponses et exemples. Il se charge dans tout outil qui lit "
+                    "OpenAPI.",
+                    Exemples(source="openapi"),
                 ),
                 ("apps.api.views.schema_openapi", "apps.api.documentation.openapi"),
             ),
@@ -2159,21 +2944,65 @@ PAGES = (
     ),
 )
 
+PAGES_PAR_ADRESSE = {page.adresse: page for page in PAGES}
+
+# Titre de document de chaque page, « Page | Sira » : descriptif et unique,
+# soixante caractères au plus avec le nom (demande de l'orchestratrice du
+# 3 décembre 2026, liste de contrôle du référencement).
+TITRES_DE_DOCUMENT = {
+    "index": "Documentation de l'API SMS",
+    "a-lire": "Trois règles avant d'intégrer l'API SMS",
+    "premier-envoi": "Premier envoi de SMS en bac à sable",
+    "controle-production": "Liste de contrôle avant la production",
+    "authentification": "Authentification et clés de l'API",
+    "securite-cles": "Sécurité des clés de l'API",
+    "bac-a-sable": "Bac à sable de l'API SMS",
+    "production": "Passer l'API SMS en production",
+    "quotas": "Quotas de l'API",
+    "idempotence": "Idempotence des envois de SMS",
+    "erreurs": "Codes d'erreur de l'API",
+    "etats": "États et motifs d'échec d'un SMS",
+    "encodage": "Numéros, segments et encodage des SMS",
+    "pagination": "Plage de dates et pagination du journal",
+    "messages-envoyer": "Envoyer des SMS : POST /v1/messages",
+    "messages-lire": "Lire le journal des SMS : GET /v1/messages",
+    "message-statut": "Statut d'un SMS : GET /v1/messages/{id}",
+    "solde": "Solde du compte : GET /v1/solde",
+    "expediteurs": "Expéditeurs du compte : GET /v1/expediteurs",
+    "webhooks": "Recevoir les webhooks de l'API SMS",
+    "evenements": "Événements des webhooks",
+    "signature": "Vérifier la signature d'un webhook",
+    "depannage": "Dépannage de l'API : symptôme et cause",
+    "version": "Politique de version de l'API",
+    "modifications": "Journal des modifications de l'API",
+    "openapi": "Schéma OpenAPI de l'API SMS",
+    "assistance": "Assistance de l'API SMS",
+}
+
+
+def lignes_de_tableau(markdown: str, rang: int = 0, datees: bool = False) -> list[list[str]]:
+    """Les lignes du tableau de rang `rang` d'un document Markdown, en-tête
+    compris, sans la ligne de séparation. Avec `datees`, seules les lignes qui
+    commencent par une date : une ligne « à venir » annonce l'avenir et ne se
+    publie pas."""
+    tableaux, courant = [], []
+    for ligne in [*markdown.splitlines(), ""]:
+        if ligne.startswith("|"):
+            cellules = [cellule.strip() for cellule in ligne.strip().strip("|").split("|")]
+            if not all(cellule and set(cellule) <= set("- :") for cellule in cellules):
+                courant.append(cellules)
+        elif courant:
+            tableaux.append(courant)
+            courant = []
+    entete, *lignes = tableaux[rang]
+    if datees:
+        lignes = [ligne for ligne in lignes if ligne[0][:1].isdigit()]
+    return [entete, *lignes]
+
 
 def lignes_datees(journal_markdown: str) -> list[list[str]]:
-    """Les lignes publiées du tableau de `docs/api/journal-des-modifications.md`,
-    en-tête compris : celles qui commencent par une date. Une ligne « à venir »
-    annonce l'avenir et ne se publie pas."""
-    lignes = []
-    for ligne in journal_markdown.splitlines():
-        if not ligne.startswith("|"):
-            continue
-        cellules = [cellule.strip() for cellule in ligne.strip("|").split("|")]
-        if all(set(cellule) <= set("- :") for cellule in cellules):
-            continue
-        if not lignes or cellules[0][:1].isdigit():
-            lignes.append(cellules)
-    return lignes
+    """Les lignes publiées du journal des modifications, en-tête compris."""
+    return lignes_de_tableau(journal_markdown, datees=True)
 
 
 # Schéma OpenAPI

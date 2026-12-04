@@ -8,7 +8,9 @@ la seule porte des envois hors campagne.
 import json
 
 from django.contrib import messages as django_messages
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -21,9 +23,9 @@ from apps.expediteurs.models import OPERATEURS
 from apps.expediteurs.selectors import du_compte
 from apps.journal import selectors as journal
 
-from . import documentation, essais, services
+from . import documentation, essais, rendu, services
 from . import webhooks as webhooks_services
-from .auth import VERSION, erreur, reponse, requete_id, route_api
+from .auth import erreur, reponse, requete_id, route_api
 from .models import Livraison, PointReception
 
 ENTETE_IDEMPOTENCE = "Idempotency-Key"
@@ -367,62 +369,53 @@ def schema_openapi(request):
     return reponse(documentation.openapi(_base(request)))
 
 
-def documentation_api(request):
-    """La documentation lisible, tirée de la même source que le schéma."""
-    base = _base(request)
-    routes = [
-        {
-            "fiche": fiche,
-            "chemin": documentation.chemin(fiche),
-            "ancre": f"{fiche.methode.lower()}-{fiche.nom}",
-            "exemples": documentation.exemples(fiche, base),
-            "reponse": json.dumps(fiche.reponse, ensure_ascii=False, indent=2),
-        }
-        for fiche in documentation.FICHES
-    ]
-    parcours = [
-        {
-            "etape": etape,
-            "exemples": documentation.exemples(etape.fiche, base) if etape.fiche else {},
-            "statut": etape.fiche.statut if etape.fiche else None,
-            "reponse": json.dumps(
-                etape.fiche.reponse if etape.fiche else etape.exemple, ensure_ascii=False, indent=2
-            )
-            if (etape.fiche or etape.exemple)
-            else "",
-        }
-        for etape in documentation.PARCOURS
-    ]
-    depannage = [
-        (*documentation.ligne_de_depannage(symptome), symptome)
-        for symptome in documentation.DEPANNAGE
-    ]
-    return render(
-        request,
-        "api/documentation.html",
-        {
-            "titre": documentation.TITRE,
-            "version": VERSION,
-            "base": base,
-            "schema": base + "/v1/openapi.json",
-            "regles": documentation.REGLES_INTEGRATEUR,
-            "parcours": parcours,
-            "depannage": depannage,
-            "production_seulement": documentation.PRODUCTION_SEULEMENT,
-            "authentification": documentation.AUTHENTIFICATION,
-            "bac_a_sable": documentation.BAC_A_SABLE,
-            "quotas": documentation.QUOTAS,
-            "idempotence": documentation.IDEMPOTENCE,
-            "routes": routes,
-            "erreurs": [
-                (code, statut, description)
-                for code, (statut, description) in documentation.ERREURS.items()
-            ],
-            "refus": list(documentation.REFUS.items()),
-            "etats": list(documentation.ETATS.items()),
-            "webhooks": documentation.WEBHOOKS,
-            "evenements": list(documentation.EVENEMENTS.items()),
-            "verification": list(documentation.VERIFICATION_SIGNATURE.items()),
-            "vecteur": documentation.VECTEUR_SIGNATURE,
-        },
+def documentation_api(request, adresse="index"):
+    """Une page de la documentation lisible, tirée de la même source que le
+    schéma : la vue d'ensemble sans adresse, une autre page par son adresse."""
+    page = documentation.PAGES_PAR_ADRESSE.get(adresse)
+    if page is None:
+        raise Http404("Page de documentation inconnue.")
+    contexte = rendu.contexte(page, _base(request))
+    contexte["canonique"] = request.build_absolute_uri(rendu.adresse_de_page(page.adresse))
+    return render(request, "api/documentation/page.html", contexte)
+
+
+def documentation_page(request, adresse):
+    """/documentation/api/<adresse> ; la vue d'ensemble n'a qu'une adresse."""
+    if adresse == "index":
+        raise Http404("Page de documentation inconnue.")
+    return documentation_api(request, adresse)
+
+
+# Référencement de la documentation publique. Le site public de Sira n'est pas
+# servi par Django : ce plan du site ne porte que la documentation.
+
+
+def plan_du_site(request):
+    """/sitemap.xml : chaque page de la documentation, dans l'ordre du menu."""
+    adresses = "".join(
+        f"<url><loc>{escape(request.build_absolute_uri(rendu.adresse_de_page(page.adresse)))}</loc></url>"
+        for page in rendu.ordre()
     )
+    corps = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{adresses}</urlset>\n'
+    )
+    return HttpResponse(corps, content_type="application/xml; charset=utf-8")
+
+
+# Le serveur Django ne sert publiquement que la documentation : tout le reste
+# est fermé aux robots, y compris ce qui viendra (décision de l'orchestratrice
+# du 3 décembre 2026).
+ROBOTS_OUVERTS = ("/documentation/api", "/documentation/", "/sitemap.xml")
+
+
+def robots(request):
+    """/robots.txt : la documentation ouverte, tout le reste fermé, le plan du site."""
+    lignes = [
+        "User-agent: *",
+        *(f"Allow: {chemin}" for chemin in ROBOTS_OUVERTS),
+        "Disallow: /",
+        f"Sitemap: {request.build_absolute_uri('/sitemap.xml')}",
+    ]
+    return HttpResponse("\n".join(lignes) + "\n", content_type="text/plain; charset=utf-8")

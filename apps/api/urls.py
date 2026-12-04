@@ -12,6 +12,13 @@ urlpatterns = [
     # Documentation publique, issue du code (T-110).
     path("v1/openapi.json", views.schema_openapi, name="api-openapi"),
     path("documentation/api", views.documentation_api, name="api-documentation"),
+    path(
+        "documentation/api/<slug:adresse>",
+        views.documentation_page,
+        name="api-documentation-page",
+    ),
+    path("sitemap.xml", views.plan_du_site, name="plan-du-site"),
+    path("robots.txt", views.robots, name="robots"),
     # Écrans du compte pour les webhooks (T-111).
     path("compte/webhooks", views.webhooks, name="webhooks"),
     path("compte/webhooks/livraisons", views.livraisons, name="webhook-livraisons"),
