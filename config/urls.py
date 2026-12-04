@@ -1,8 +1,12 @@
 from django.conf import settings
 from django.contrib import admin
+from django.templatetags.static import static
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 urlpatterns = [
+    # Les navigateurs demandent /favicon.ico d'eux-mêmes, sans lire la page.
+    path("favicon.ico", RedirectView.as_view(url=static("icones/favicon.ico"), permanent=True)),
     path("", include("apps.backoffice.urls")),
     path("", include("apps.api.urls")),
     path("", include("apps.paiements.urls")),

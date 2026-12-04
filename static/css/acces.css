@@ -35,7 +35,7 @@ body {
   min-height: 100vh;
 }
 
-/* Panneau visuel : les cartes vivantes (cartes-vivantes.css), avec le symbole sur une tuile blanche. */
+/* Panneau visuel : le panneau vivant (panneau-vivant.css), avec le symbole sur une tuile blanche. */
 .visuel {
   position: relative;
   margin: 13px 0 13px 11px;
@@ -43,17 +43,16 @@ body {
   overflow: hidden;
   background: var(--foret);
   min-height: 560px;
-  container-type: size;
 }
 .tuile {
   position: absolute; top: 13px; left: 13px;
-  width: 74px; height: 74px;
+  width: 84px; height: 84px;
   display: grid; place-items: center;
   background: var(--fond);
   border-radius: 8px;
   z-index: 1;
 }
-.tuile svg { width: 36px; height: 36px; }
+.tuile svg { width: 48px; height: 48px; }
 
 .formulaire {
   display: flex; flex-direction: column; justify-content: center; align-items: center;

@@ -1,20 +1,17 @@
-/* Cartes vivantes de Sira : les quatre actions du produit en particules, dessinées en direct.
+/* Panneau vivant de Sira : une action du produit en particules, dessinée en direct dans tout le
+ * panneau visuel des pages d'accès. Retenu par l'utilisateur le 2026-12-04 (action « Vos contacts »,
+ * sans légende), à la place des quatre cartes et, avant elles, de la vidéo.
  *
- * Remplace la vidéo des cartes. Même facture que la référence mesurée par sira-visuels
- * (docs_of_interest/interface/visuels/outils) : carrés de 4,3 px, en chaînes au pas de 5 px,
- * léger flou, couleurs du site par paliers d'éclat.
+ * Même facture que la référence mesurée par sira-visuels (docs_of_interest/interface/visuels/outils) :
+ * carrés de 4,3 unités en chaînes au pas de 5, couleurs du site par paliers d'éclat. L'action
+ * s'affiche dans sa pose finale et bouge seule : un pointeur virtuel parcourt lentement le dessin,
+ * les points s'écartent autour de lui et frémissent par à-coups, toutes les 2 à 4 images. Le vrai
+ * pointeur prend la main quand il bouge. Avec la préférence « réduire les animations », le dessin
+ * reste immobile.
  *
- * Comportement, repris de la référence :
- * - une carte ne bouge que sous le pointeur, par à-coups : elle se redessine toutes les 2 à 4
- *   images (33 à 66 ms), puis reste figée jusqu'à l'à-coup suivant ;
- * - à la première visite, chaque à-coup fait avancer son action ; une action finie ne rejoue pas,
- *   chaque à-coup fait seulement frémir ses points autour de la pose finale ;
- * - autour du pointeur, les points s'écartent et s'éclairent, puis reviennent quand il s'éloigne.
- * Sans pointeur (écran tactile), les actions se jouent seules l'une après l'autre. Avec la
- * préférence « réduire les animations », les cartes montrent leur pose finale, immobiles.
- *
- * Utilisation : <div class="cartes-vivantes" data-cartes-vivantes> avec quatre
- * <div class="carte-vivante"> contenant chacune un <canvas>. Aucun style en ligne.
+ * Utilisation : <div class="panneau-vivant" data-panneau-vivant data-actions="0"> contenant un
+ * <canvas>. data-actions choisit l'action (0 contacts, 1 message, 2 nom et heure, 3 livraisons) ;
+ * plusieurs rangs séparés par des virgules les enchaînent. Aucun style en ligne.
  */
 (function () {
   "use strict";
@@ -323,144 +320,207 @@
     return "rgb(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + ")";
   }
 
-  function Carte(element, rang, autonome) {
-    this.el = element;
-    this.canvas = element.querySelector("canvas");
+  // ------------------------------------------------------------------ panneau entier
+
+  var A_COUPS_TRANSITION = 22;     // à-coups pour passer d'une action à la suivante (1 s environ)
+  var TENUE_MS = 3200;             // une action finie reste posée ce temps avant la suivante
+
+  // Boîte englobante d'une action, sur sa pose de départ et sa pose finale.
+  function boite(pose) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    pose(0).concat(pose(1)).forEach(function (p) {
+      if (p.x < x0) x0 = p.x;
+      if (p.y < y0) y0 = p.y;
+      if (p.x > x1) x1 = p.x;
+      if (p.y > y1) y1 = p.y;
+    });
+    return [x0, y0, x1, y1];
+  }
+
+  // Trie en bandes horizontales, pour qu'un point passe d'une action à la zone voisine de la suivante.
+  function ordre(points) {
+    var p = points.slice();
+    p.sort(function (u, v) { return u.y - v.y; });
+    for (var k = 0; k < p.length; k += 120) {
+      var t = p.slice(k, k + 120).sort(function (u, v) { return u.x - v.x; });
+      for (var j = 0; j < t.length; j++) p[k + j] = t[j];
+    }
+    return p;
+  }
+
+  function placer(points, c) {
+    return points.map(function (p) { return { x: c.x + p.x * c.k, y: c.y + p.y * c.k, c: COTE * c.k, b: p.b, w: p.w, a: p.a }; });
+  }
+
+  function Panneau(el) {
+    this.el = el;
+    this.canvas = el.querySelector("canvas");
     this.ctx = this.canvas.getContext("2d");
-    this.pose = ACTIONS[rang]();
-    this.rang = rang;
+    this.rangs = (el.getAttribute("data-actions") || "0").split(",").map(Number);
+    this.legendes = el.querySelectorAll("[data-legende]");
+    this.actions = this.rangs.map(function (r) { var pose = ACTIONS[r](); return { rang: r, pose: pose, boite: boite(pose) }; });
+    this.courante = 0;
     this.t = 0;
     this.coups = 0;
-    this.pointeur = null;      // position du pointeur dans le repère de la carte
-    this.influence = 0;        // force de la réaction au pointeur, ramenée à zéro quand il s'éloigne
+    this.morphe = null;            // transition en cours
+    this.tenueJusqua = 0;
+    this.pointeur = null;
+    this.influence = 0;
     this.dernierMouvement = 0;
     this.prochainCoup = 0;
-    this.autonome = autonome;
-    this.points = this.pose(0);
+    this.montrer(0);
     this.dimensionner();
   }
 
-  Carte.prototype.dimensionner = function () {
+  Panneau.prototype.montrer = function (k) {
+    var rang = this.actions[k].rang;
+    Array.prototype.forEach.call(this.legendes, function (l) {
+      l.classList.toggle("actif", Number(l.getAttribute("data-legende")) === rang);
+    });
+  };
+
+  // Place une action dans la zone libre du panneau : à côté ou sous la tuile du symbole.
+  Panneau.prototype.cadrer = function (action) {
+    var W = this.css[0], Hh = this.css[1], b = action.boite;
+    var petit = W < 520, marge = petit ? 16 : 44, haut = petit ? 16 : 112, bas = marge;
+    var gauche = petit ? 100 : marge;
+    var zw = W - gauche - marge, zh = Hh - haut - bas;
+    var k = Math.min(zw / (b[2] - b[0]), zh / (b[3] - b[1]));
+    return { k: k, x: gauche + (zw - (b[2] - b[0]) * k) / 2 - b[0] * k, y: haut + (zh - (b[3] - b[1]) * k) / 2 - b[1] * k };
+  };
+
+  Panneau.prototype.dimensionner = function () {
     var r = this.el.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.css = [r.width, r.height];
+    this.dpr = dpr;
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * dpr));
-    this.echelle = this.canvas.width / L;
+    this.cadres = this.actions.map(this.cadrer, this);
+    if (this.morphe) this.morphe = null;
+    this.calculer();
     this.dessiner();
   };
 
-  Carte.prototype.aCoup = function () {
-    this.coups += 1;
-    if (this.t < 1) {
-      this.t = Math.min(1, this.t + 1 / A_COUPS_ACTION);
-      this.points = this.pose(this.t);
-    } else {
-      var r = hasard(this.coups * 10 + this.rang), fin = this.pose(1);
-      this.points = fin.map(function (p) { return pt(p.x + r.normale(FREMISSEMENT), p.y + r.normale(FREMISSEMENT), p.b, p.w, p.a); });
+  // Points de l'état courant, en pixels CSS du panneau, avec la taille de leur carré.
+  Panneau.prototype.calculer = function () {
+    if (this.morphe) {
+      var m = this.morphe, A = m.de, B = m.vers, n = Math.max(A.length, B.length), out = [];
+      for (var i = 0; i < n; i++) {
+        var a = A[Math.floor(i * A.length / n)], z = B[Math.floor(i * B.length / n)], ec = m.ecart[i % m.ecart.length];
+        var s = lisser((m.s - (i / n) * 0.4) / 0.6), e = Math.sin(Math.PI * s);
+        out.push({ x: a.x + (z.x - a.x) * s + ec[0] * e, y: a.y + (z.y - a.y) * s + ec[1] * e,
+          c: a.c + (z.c - a.c) * s, b: a.b + (z.b - a.b) * s, w: a.w + (z.w - a.w) * s, a: s < 0.5 ? a.a : z.a });
+      }
+      this.points = out;
+      return;
     }
-    this.dessiner();
+    var act = this.actions[this.courante], pts = act.pose(this.t);
+    if (this.t >= 1 && this.coups) {
+      var r = hasard(this.coups * 10 + act.rang);
+      pts = pts.map(function (p) { return pt(p.x + r.normale(FREMISSEMENT), p.y + r.normale(FREMISSEMENT), p.b, p.w, p.a); });
+    }
+    this.points = placer(pts, this.cadres[this.courante]);
   };
 
-  Carte.prototype.dessiner = function () {
-    var ctx = this.ctx, e = this.echelle, cote = COTE * e, demi = cote / 2;
-    var px = this.pointeur ? this.pointeur[0] : 0, py = this.pointeur ? this.pointeur[1] : 0, force = this.influence;
+  Panneau.prototype.dessiner = function () {
+    var ctx = this.ctx, d = this.dpr, force = this.influence;
+    var px = this.pointeur ? this.pointeur[0] : 0, py = this.pointeur ? this.pointeur[1] : 0;
+    var k = this.cadres[this.courante].k, R = RAYON * k;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.globalCompositeOperation = "lighten";
     for (var i = 0; i < this.points.length; i++) {
       var p = this.points[i], x = p.x, y = p.y, b = p.b;
       if (force > 0) {
-        var dx = x - px, dy = y - py, d = Math.hypot(dx, dy);
-        if (d < RAYON && d > 0.01) {
-          var k = force * (1 - d / RAYON) * (1 - d / RAYON);
-          x += dx / d * POUSSEE * k;
-          y += dy / d * POUSSEE * k;
-          b = Math.min(1, b + 0.35 * k);
+        var dx = x - px, dy = y - py, dist = Math.hypot(dx, dy);
+        if (dist < R && dist > 0.01) {
+          var f = force * (1 - dist / R) * (1 - dist / R);
+          x += dx / dist * POUSSEE * k * f;
+          y += dy / dist * POUSSEE * k * f;
+          b = Math.min(1, b + 0.35 * f);
         }
       }
-      ctx.fillStyle = couleur(b === p.b ? p : pt(x, y, b, p.w, p.a));
-      ctx.fillRect(x * e - demi, y * e - demi, cote, cote);
+      ctx.fillStyle = couleur({ b: b, w: p.w, a: p.a });
+      ctx.fillRect((x - p.c / 2) * d, (y - p.c / 2) * d, p.c * d, p.c * d);
     }
     ctx.globalCompositeOperation = "source-over";
   };
 
-  // Un à-coup toutes les 2 à 4 images (mesure de la référence), tant que la carte est active.
-  Carte.prototype.battre = function (maintenant) {
-    var active = this.autonome ? this.autonome.actif === this :
-      (this.pointeur && maintenant - this.dernierMouvement < 160);
-    if (!active) {
-      if (this.influence > 0 && maintenant >= this.prochainCoup) {
-        this.influence = Math.max(0, this.influence - 0.25);
-        this.prochainCoup = maintenant + 50;
-        this.dessiner();
-      }
-      return;
+  // Un à-coup : la transition avance, ou l'action avance, ou la pose finale frémit.
+  Panneau.prototype.aCoup = function (maintenant, enchainer) {
+    this.coups += 1;
+    if (this.morphe) {
+      this.morphe.s = Math.min(1, this.morphe.s + 1 / A_COUPS_TRANSITION);
+      if (this.morphe.s >= 0.5 && !this.morphe.legende) { this.morphe.legende = true; this.montrer(this.morphe.k); }
+      if (this.morphe.s >= 1) { this.courante = this.morphe.k; this.morphe = null; this.t = 0; this.coups = 0; }
+    } else if (this.t < 1) {
+      this.t = Math.min(1, this.t + 1 / A_COUPS_ACTION);
+      if (this.t >= 1) this.tenueJusqua = maintenant + TENUE_MS;
+    } else if (enchainer && maintenant > this.tenueJusqua) {
+      var k = (this.courante + 1) % this.actions.length, r = hasard(this.courante + 7);
+      var de = ordre(this.points), vers = ordre(placer(this.actions[k].pose(0), this.cadres[k]));
+      this.morphe = { de: de, vers: vers, s: 0, k: k, legende: false,
+        ecart: de.map(function () { return [r.normale(26), r.normale(26)]; }) };
     }
-    if (maintenant < this.prochainCoup) return;
-    this.prochainCoup = maintenant + (2 + Math.floor(Math.random() * 3)) * 1000 / 60;
-    if (!this.autonome) this.influence = Math.min(1, this.influence + 0.35);
-    this.aCoup();
+    this.calculer();
+    this.dessiner();
   };
 
-  function brancher(conteneur) {
-    var elements = conteneur.querySelectorAll(".carte-vivante");
-    if (elements.length !== 4) return;
+  function brancher(el) {
+    var p = new Panneau(el), plusieurs = p.actions.length > 1;
     var calme = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var survol = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    var autonome = survol ? null : { actif: null, rang: 0, jusqua: 0 };
-    var cartes = Array.prototype.map.call(elements, function (el, i) { return new Carte(el, i, autonome); });
-
     if (calme) {
-      cartes.forEach(function (c) { c.t = 1; c.points = c.pose(1); c.dessiner(); });
-      window.addEventListener("resize", function () { cartes.forEach(function (c) { c.dimensionner(); }); });
+      p.t = 1; p.calculer(); p.dessiner();
+      window.addEventListener("resize", function () { p.dimensionner(); });
       return;
     }
-
-    if (survol) {
-      cartes.forEach(function (c) {
-        c.el.addEventListener("pointermove", function (ev) {
-          var r = c.el.getBoundingClientRect();
-          c.pointeur = [(ev.clientX - r.left) / r.width * L, (ev.clientY - r.top) / r.height * H];
-          c.dernierMouvement = performance.now();
-        });
-        c.el.addEventListener("pointerleave", function () { c.dernierMouvement = 0; });
-      });
-    }
+    el.addEventListener("pointermove", function (ev) {
+      var r = el.getBoundingClientRect();
+      p.pointeur = [ev.clientX - r.left, ev.clientY - r.top];
+      p.dernierMouvement = performance.now();
+    });
+    el.addEventListener("pointerleave", function () { p.dernierMouvement = 0; });
 
     var visible = true;
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entrees) { visible = entrees[0].isIntersecting; }).observe(conteneur);
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(el);
+
+    // Une seule action : elle s'affiche dans sa pose finale et bouge seule, comme sous la souris.
+    // Un pointeur virtuel parcourt lentement le dessin ; le vrai pointeur prend la main quand il bouge.
+    if (!plusieurs) { p.t = 1; p.coups = 1; p.calculer(); p.dessiner(); }
+    var depart = performance.now();
+    function pointeurVirtuel(maintenant) {
+      var c = p.cadres[p.courante], b = p.actions[p.courante].boite, s = (maintenant - depart) / 1000;
+      var u = 0.5 + 0.42 * Math.sin(s * 0.53), v = 0.5 + 0.42 * Math.sin(s * 0.37 + 1.1);
+      return [c.x + (b[0] + (b[2] - b[0]) * u) * c.k, c.y + (b[1] + (b[3] - b[1]) * v) * c.k];
     }
 
     function boucle(maintenant) {
       if (visible && !document.hidden) {
-        if (autonome) {
-          // Sans pointeur : chaque action se joue à son tour, puis toutes frémissent de temps en temps.
-          var c = cartes[autonome.rang % 4];
-          if (autonome.rang < 4) {
-            autonome.actif = c;
-            if (c.t >= 1) { autonome.rang += 1; autonome.actif = null; }
-          } else if (maintenant > autonome.jusqua) {
-            // une carte au hasard frémit 0,4 s, puis tout repose 1,6 s
-            if (autonome.actif) { autonome.actif = null; autonome.jusqua = maintenant + 1600; }
-            else { autonome.actif = cartes[Math.floor(Math.random() * 4)]; autonome.jusqua = maintenant + 400; }
-          }
+        var vrai = p.pointeur && maintenant - p.dernierMouvement < 160;
+        if (!plusieurs && !vrai) { p.pointeur = pointeurVirtuel(maintenant); p.dernierMouvement = 0; }
+        var bouge = vrai || !plusieurs;
+        // Une seule action : à-coups permanents, autour du pointeur virtuel ou du vrai.
+        // Plusieurs actions : elles se jouent et s'enchaînent seules ; le pointeur les écarte en plus.
+        var actif = plusieurs ? (p.morphe || p.t < 1 || maintenant > p.tenueJusqua || bouge) : (bouge || (!survol && p.t < 1));
+        if (actif && maintenant >= p.prochainCoup) {
+          p.prochainCoup = maintenant + (2 + Math.floor(Math.random() * 3)) * 1000 / 60;
+          p.influence = bouge ? Math.min(1, p.influence + 0.35) : Math.max(0, p.influence - 0.25);
+          p.aCoup(maintenant, plusieurs);
+        } else if (!actif && p.influence > 0 && maintenant >= p.prochainCoup) {
+          p.influence = Math.max(0, p.influence - 0.25);
+          p.prochainCoup = maintenant + 50;
+          p.dessiner();
         }
-        cartes.forEach(function (carte) { carte.battre(maintenant); });
       }
       window.requestAnimationFrame(boucle);
     }
     window.requestAnimationFrame(boucle);
 
     var attente = null;
-    window.addEventListener("resize", function () {
-      clearTimeout(attente);
-      attente = setTimeout(function () { cartes.forEach(function (c) { c.dimensionner(); }); }, 120);
-    });
+    window.addEventListener("resize", function () { clearTimeout(attente); attente = setTimeout(function () { p.dimensionner(); }, 120); });
   }
 
-  function demarrer() {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-cartes-vivantes]"), brancher);
-  }
-
+  function demarrer() { Array.prototype.forEach.call(document.querySelectorAll("[data-panneau-vivant]"), brancher); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", demarrer);
   else demarrer();
 })();

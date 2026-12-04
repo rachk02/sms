@@ -12,7 +12,7 @@
   <meta property="og:title" content="{{ titre_document }} | Sira">
   <meta property="og:description" content="{{ page.chapeau }}">
   <meta property="og:url" content="{{ canonique }}">
-  <link rel="icon" href="{% static 'img/sira-symbole.svg' %}" type="image/svg+xml">
+  {% include "_icones.html" %}
   <link rel="stylesheet" href="{% static 'css/espace.css' %}">
   <link rel="stylesheet" href="{% static 'css/doc.css' %}">
 </head>

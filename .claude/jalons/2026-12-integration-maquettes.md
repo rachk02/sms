@@ -24,6 +24,7 @@
 - 2026-12-04 10:13:36 : Cartes vivantes en code (canvas, réaction au pointeur) à la place de la vidéo des pages d'accès ; 395 tests verts. Commit à suivre.
 - 2026-12-04 10:13:36 : commit de la ligne précédente : b22d2b2.
 - 2026-12-04 10:25:59 : Logo des pages d'accès en lien vers la page d'accueil du site public (SITE_PUBLIC_URL, « / » par défaut).
+- 2026-12-04 11:08:34 : Panneau vivant « Vos contacts » retenu par l'utilisateur à la place des cartes, logo agrandi ; icônes de Sira complètes et icône d'onglet tournante. 447 tests verts.
 
 ## Reste à faire et risques
 
@@ -37,5 +38,6 @@
 - 2026-12-04 09:46:15 : fait, contrôle visuel des campagnes migrées (1440 et 390 px) ; fait, rendu des 27 pages de documentation ; lot 5 (compte) des maquettes livré. Restent à valider par l'utilisateur les maquettes des lots 1 à 5 et leurs écarts, puis leur intégration.
 - Vidéos des cartes à remplacer par leur version en code, réactive à la souris (demande du 2026-12-04).
 - 2026-12-04 10:13:36 : fait pour les pages d'accès. Le site public de Sira, hors du dépôt, pourra reprendre le même module.
+- 2026-12-04 11:08:34 : les cartes ont cédé la place au panneau vivant (une action en plein panneau), retenu par l'utilisateur.
 
 ## Bilan

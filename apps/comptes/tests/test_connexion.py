@@ -189,3 +189,13 @@ def test_le_logo_de_la_page_de_connexion_mene_a_la_page_d_accueil(client, settin
     settings.SITE_PUBLIC_URL = "https://site.exemple.bf/"
     page = client.get("/connexion").content.decode()
     assert '<a class="tuile" href="https://site.exemple.bf/"' in page
+
+
+def test_les_icones_de_sira_sont_annoncees_et_favicon_ico_y_mene(client):
+    page = client.get("/connexion").content.decode()
+    icones = ("favicon.ico", "favicon.svg", "apple-touch-icon.png", "site.webmanifest")
+    for icone in icones:
+        assert f"icones/{icone}" in page, icone
+    assert "js/favicon-tournant.js" in page
+    reponse = client.get("/favicon.ico")
+    assert reponse.status_code == 301 and reponse["Location"] == "/static/icones/favicon.ico"

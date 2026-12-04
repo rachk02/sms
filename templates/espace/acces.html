@@ -5,42 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>{% block titre %}Connexion{% endblock %} | Sira</title>
-  <link rel="icon" href="{% static 'img/sira-symbole.svg' %}" type="image/svg+xml">
+  {% include "_icones.html" %}
   <link rel="stylesheet" href="{% static 'css/acces.css' %}">
-  <link rel="stylesheet" href="{% static 'css/cartes-vivantes.css' %}">
-  <script src="{% static 'js/cartes-vivantes.js' %}" defer></script>
+  <link rel="stylesheet" href="{% static 'css/panneau-vivant.css' %}">
+  <script src="{% static 'js/panneau-vivant.js' %}" defer></script>
 </head>
 <body>
   {# Pages d'accès anonymes (connexion, mot de passe, liens signés), reprises des maquettes validées. #}
   <main class="acces">
     <div class="visuel">
       <a class="tuile" href="{{ site_public_url }}" aria-label="Sira, page d'accueil">{% include "espace/_symbole.html" %}</a>
-      <div class="cartes-vivantes" data-cartes-vivantes aria-hidden="true">
-        <div class="carte-vivante">
-          <canvas></canvas>
-          <div class="carte-texte"><p class="carte-titre">Vos<br>contacts</p><p class="carte-sous-titre">Importés en un instant</p></div>
-          <span class="carte-numero">001</span>
-          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
-        </div>
-        <div class="carte-vivante">
-          <canvas></canvas>
-          <div class="carte-texte"><p class="carte-titre">Votre<br>message</p><p class="carte-sous-titre">Écrit une fois, personnalisé pour chacun</p></div>
-          <span class="carte-numero">002</span>
-          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
-        </div>
-        <div class="carte-vivante">
-          <canvas></canvas>
-          <div class="carte-texte"><p class="carte-titre">Votre nom,<br>votre heure</p><p class="carte-sous-titre">Envoyé sous votre nom, au moment choisi</p></div>
-          <span class="carte-numero">003</span>
-          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
-        </div>
-        <div class="carte-vivante">
-          <canvas></canvas>
-          <div class="carte-texte"><p class="carte-titre">Chaque livraison<br>suivie</p><p class="carte-sous-titre">Message par message</p></div>
-          <span class="carte-numero">004</span>
-          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
-        </div>
-      </div>
+      <div class="panneau-vivant" data-panneau-vivant data-actions="0" aria-hidden="true"><canvas></canvas></div>
     </div>
     <div class="formulaire">
       <div>
