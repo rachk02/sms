@@ -59,5 +59,6 @@
 - 2026-12-04 14:39:09 : test de durée de la vérification d'une clé d'API (10 ms) sensible à la charge du poste ; à surveiller si l'échec se répète.
 - 2026-12-04 15:31:27 : fait, fiche d'un message, mappage et liens « Afficher la suite » relus sous Chrome sur une démo peuplée.
 - 2026-12-04 15:33:30 : fait, index de pagination de la liste noire (migration contacts 0008).
+- 2026-12-04 15:35:27 : fait pour JavaScript, exemple de pagination exécuté sous node ; PHP reste non exécuté, faute d'interpréteur.
 
 ## Bilan

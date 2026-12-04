@@ -1528,9 +1528,9 @@ def boucle_de_pagination(
     base: str, debut: str = "2026-11-01", fin: str = "2026-11-08", limite: int = 200
 ) -> dict[str, str]:
     """Lire toutes les pages de GET /v1/messages : `suivant` se repasse tel
-    quel dans `apres` tant que `a_suivre` vaut true. L'exemple Python est
-    exécuté par les tests contre la vraie route ; PHP et JavaScript ne le
-    sont pas."""
+    quel dans `apres` tant que `a_suivre` vaut true. Les exemples Python et
+    JavaScript sont exécutés par les tests sur les réponses de la vraie route ;
+    PHP ne l'est pas, faute d'interpréteur sur le poste."""
     requete = f"debut={debut}&fin={fin}&limite={limite}"
     return {
         "cURL": (

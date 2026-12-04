@@ -797,9 +797,7 @@ def test_chaque_page_rendue_tient_la_liste_du_referencement(client):
         descriptions.add(description)
         assert lecteur.canonique == f"http://testserver{adresse}", adresse
         assert not any("noindex" in (m.get("content") or "") for m in lecteur.metas), adresse
-        partage = {
-            m.get("property") or m.get("name"): m.get("content") for m in lecteur.metas
-        }
+        partage = {m.get("property") or m.get("name"): m.get("content") for m in lecteur.metas}
         image = "http://testserver/static/img/partage-documentation.png"
         assert partage["og:image"] == partage["twitter:image"] == image, adresse
         assert partage["twitter:card"] == "summary_large_image", adresse
@@ -1020,6 +1018,67 @@ def test_la_boucle_de_pagination_python_lit_toutes_les_pages(
     lus = [ligne.split()[0] for ligne in capsys.readouterr().out.splitlines()]
     assert sorted(lus) == sorted(envoyes) and len(appels) == 3
     assert "apres" not in appels[0] and appels[1]["apres"] != appels[2]["apres"]
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "worker"])
+def test_la_boucle_de_pagination_javascript_lit_toutes_les_pages(client, cle_essai, tmp_path):
+    """L'exemple JavaScript publié, exécuté tel quel sous node. Son fetch est
+    remplacé par un relais des vraies réponses de la route, rangées par
+    paramètres de requête : un paramètre mal repassé ne trouve aucune page."""
+    from urllib.parse import parse_qsl, urlencode
+
+    from django.utils import timezone
+
+    node = shutil.which("node")
+    assert node, "node est requis pour exécuter l'exemple JavaScript publié"
+    corps = {"messages": [{"numero": f"7000000{fin}", "texte": "Bonjour"} for fin in range(5)]}
+    entetes = {"HTTP_AUTHORIZATION": f"Bearer {cle_essai}"}
+    envoi = client.post(
+        "/v1/messages", json.dumps(corps), content_type="application/json", **entetes
+    )
+    assert envoi.status_code == 202
+    envoyes = {m["id"] for m in envoi.json()["messages"]}
+
+    jour = timezone.localdate().isoformat()
+    parametres = {"debut": jour, "fin": jour, "limite": "2"}
+    pages = {}
+    while True:
+        cle = urlencode(sorted(parametres.items()))
+        page = client.get("/v1/messages", parametres, **entetes).json()
+        pages[cle] = page
+        if not page["a_suivre"]:
+            break
+        parametres["apres"] = page["suivant"]
+    assert len(pages) == 3
+
+    base = "https://api.exemple"
+    code = documentation.boucle_de_pagination(base, jour, jour, 2)["JavaScript"]
+    harnais = f"""
+const pages = {json.dumps(pages)};
+const demandes = [];
+globalThis.fetch = async (adresse, options) => {{
+  if (!adresse.startsWith("{base}/v1/messages?")) throw new Error("adresse " + adresse);
+  const jeton = options.headers.Authorization;
+  if (jeton !== "Bearer {documentation.CLE_EXEMPLE}") throw new Error("cle");
+  const requete = new URLSearchParams(adresse.split("?")[1]);
+  const cle = new URLSearchParams([...requete.entries()].sort()).toString();
+  demandes.push(cle);
+  const page = pages[cle];
+  if (!page) throw new Error("page inconnue " + cle);
+  return {{ ok: true, json: async () => page }};
+}};
+{code}
+console.error(JSON.stringify(demandes));
+"""
+    script = tmp_path / "pagination.mjs"
+    script.write_text(harnais, encoding="utf-8")
+    sortie = subprocess.run(
+        [node, str(script)], capture_output=True, text=True, encoding="utf-8", check=True
+    )
+    lus = [ligne.split()[0] for ligne in sortie.stdout.splitlines()]
+    assert sorted(lus) == sorted(envoyes)
+    demandes = json.loads(sortie.stderr)
+    assert [dict(parse_qsl(d)) for d in demandes] == [dict(parse_qsl(c)) for c in pages]
 
 
 def test_les_exemples_d_encodage_couvrent_gsm_ucs2_et_l_extension():
