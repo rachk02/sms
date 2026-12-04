@@ -1,5 +1,7 @@
-/* Icône d'onglet tournante : toutes les 6 secondes, le symbole de Sira fait un tiers de tour sur sa
- * tuile claire. Ses trois branches sont identiques, il retombe donc sur sa forme de départ.
+/* Icône d'onglet tournante : toutes les 6 secondes, le symbole de Sira fait un tiers de tour. Ses
+ * trois branches sont identiques, il retombe donc sur sa forme de départ. Symbole gris sur fond
+ * transparent, aussi grand que possible : son rayon autour du centre de rotation (100,7 unités,
+ * mesuré) tient dans l'icône à toutes les positions.
  *
  * Le navigateur ne signale pas le survol d'un onglet à la page : la rotation est périodique.
  * L'icône est redessinée dans un canvas et posée en data: sur les balises rel="icon" (Chrome,
@@ -16,7 +18,7 @@
     "M71.62 45.54L47.42 87.45A85.7 85.7 0 0 0 52.31 180.67A15.12 15.12 0 0 0 76.78 162.89A55.45 55.45 0 0 1 73.61 102.57L97.81 60.66A15.12 15.12 0 0 0 71.62 45.54Z",
     "M220.06 129.36L195.86 87.45A85.7 85.7 0 0 0 112.68 45.07A15.12 15.12 0 0 0 115.84 75.15A55.45 55.45 0 0 1 169.66 102.57L193.86 144.48A15.12 15.12 0 0 0 220.06 129.36Z"
   ];
-  var CENTRE = [121.64, 130.3], ECHELLE = 0.73;   // le symbole occupe les trois quarts de la tuile
+  var CENTRE = [121.64, 130.3], ECHELLE = 1.23, GRIS = "#86868B";
 
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (typeof Path2D === "undefined") return;
@@ -32,14 +34,10 @@
     var k = TAILLE / 256;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, TAILLE, TAILLE);
-    ctx.fillStyle = "#FDFDFD";
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(0, 0, TAILLE, TAILLE, 36 * k); else ctx.rect(0, 0, TAILLE, TAILLE);
-    ctx.fill();
     ctx.setTransform(k * ECHELLE, 0, 0, k * ECHELLE, TAILLE / 2, TAILLE / 2);
     ctx.rotate(angle);
     ctx.translate(-CENTRE[0], -CENTRE[1]);
-    ctx.fillStyle = "#3C4235";
+    ctx.fillStyle = GRIS;
     traces.forEach(function (t) { ctx.fill(t); });
     var url = canvas.toDataURL("image/png");
     Array.prototype.forEach.call(liens, function (l) { l.type = "image/png"; l.removeAttribute("sizes"); l.href = url; });
