@@ -14,6 +14,7 @@
 - 2026-12-03 12:02:53 : Une seule suite pytest à la fois sur le poste (jeton par fichier .verrou-pytest à la racine, hors git) ; un seul Chrome à la fois ; zones de fichiers disjointes entre les sessions.
 - 2026-12-03 12:20:51 : Le lien vers la documentation dans l'enveloppe d'erreur de l'API (docUrl) est reporté jusqu'à une page Erreurs avec une ancre par code ; nom envisagé : documentation.
 - 2026-12-04 12:08:02 : Pagination au choix (10, 20, 50, 100, tous) et exports sur certaines listes ; en-tête figé au défilement identique partout, comme l'accueil du site.
+- 2026-12-04 12:34:37 : Lot 1 tranché par l'utilisateur (onglets masqués sans droit, pagination 10/20/50/100/tous et export sur répertoire et liste noire, mappage qui garde la saisie, phrase redondante retirée) ; intégration lancée.
 
 ## Travaux
 
