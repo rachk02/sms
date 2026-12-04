@@ -797,6 +797,12 @@ def test_chaque_page_rendue_tient_la_liste_du_referencement(client):
         descriptions.add(description)
         assert lecteur.canonique == f"http://testserver{adresse}", adresse
         assert not any("noindex" in (m.get("content") or "") for m in lecteur.metas), adresse
+        partage = {
+            m.get("property") or m.get("name"): m.get("content") for m in lecteur.metas
+        }
+        image = "http://testserver/static/img/partage-documentation.png"
+        assert partage["og:image"] == partage["twitter:image"] == image, adresse
+        assert partage["twitter:card"] == "summary_large_image", adresse
         assert not {"em", "i"} & lecteur.balises, adresse
         assert "\N{EM DASH}" not in contenu and "italic" not in contenu, adresse
         for lien in lecteur.liens:

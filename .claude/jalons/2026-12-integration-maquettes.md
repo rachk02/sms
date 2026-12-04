@@ -38,6 +38,7 @@
 - 2026-12-04 14:39:09 : Lot 5 intégré (Mon compte, membres, mot de passe, second facteur, données), champ fautif marqué sur chaque refus.
 - 2026-12-04 15:18:03 : suite complète verte en sept parties après les cinq lots.
 - 2026-12-04 15:27:00 : Modèles de message passés sur le gabarit de l'espace client ; plus aucun écran client sur l'ancien gabarit.
+- 2026-12-04 15:28:45 : image de partage et balises Open Graph et Twitter sur les pages de la documentation de l'API.
 
 ## Reste à faire et risques
 

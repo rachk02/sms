@@ -10,6 +10,7 @@ import json
 from django.contrib import messages as django_messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -377,6 +378,8 @@ def documentation_api(request, adresse="index"):
         raise Http404("Page de documentation inconnue.")
     contexte = rendu.contexte(page, _base(request))
     contexte["canonique"] = request.build_absolute_uri(rendu.adresse_de_page(page.adresse))
+    # Les réseaux sociaux veulent une adresse absolue pour l'image de partage.
+    contexte["image_partage"] = request.build_absolute_uri(static("img/partage-documentation.png"))
     return render(request, "api/documentation/page.html", contexte)
 
 
