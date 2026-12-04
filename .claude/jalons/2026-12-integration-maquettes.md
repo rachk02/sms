@@ -19,6 +19,8 @@
 - 2026-12-03 12:20:51 : Socle (espace/base.html, espace.css, polices OFL, symbole) et quatre pages des campagnes migrées ; 119 tests des campagnes et ruff verts. Commit 6a2d611.
 - 2026-12-03 12:37:48 : Documentation de l'API en données par sira-visuels : reports, test des routes citées, 19 pages avec leurs sources. Commit c4c28f6.
 - 2026-12-03 12:37:48 : Pages d'accès (connexion, mot de passe oublié, nouveau mot de passe, invitation, pages de lien) sur espace/acces.html ; 314 tests des comptes verts. Commit 4af9411.
+- 2026-12-04 09:46:15 : Écrans du compte liés à l'API (clés, webhooks, livraisons, numéros de test) sur le socle. Commits 2fcf35a, 95f78ac, 05b0a38.
+- 2026-12-04 09:46:15 : Documentation de l'API en vingt-sept pages, sitemap.xml et robots.txt (travail de sira-visuels, vérifié et commité). Commit d3d41cd.
 
 ## Reste à faire et risques
 
@@ -29,5 +31,7 @@
 - Documentation de l'API : rendu des 27 pages par gabarits ; ligne RETENU des maquettes à corriger (ce n'est pas un motif d'échec) ; exemples PHP et JavaScript de pagination non exécutés.
 - Maquettes des lots 2 à 4 (expéditeurs, journal, crédits, factures, support) livrées avec leurs écarts, à trancher par l'utilisateur ; lot 5 (compte) en cours.
 - Pages d'accès : le pied (Conditions, Confidentialité) et « Adresse oubliée ? Contactez-nous » des maquettes attendent des pages réelles.
+- 2026-12-04 09:46:15 : fait, contrôle visuel des campagnes migrées (1440 et 390 px) ; fait, rendu des 27 pages de documentation ; lot 5 (compte) des maquettes livré. Restent à valider par l'utilisateur les maquettes des lots 1 à 5 et leurs écarts, puis leur intégration.
+- Vidéos des cartes à remplacer par leur version en code, réactive à la souris (demande du 2026-12-04).
 
 ## Bilan
