@@ -115,13 +115,14 @@ h2 { margin: 0 0 16px; font-size: 28px; line-height: 1.1; font-weight: 600; lett
 .bouton.pavot:hover { background: var(--pavot-clair); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
-/* Cartes : aplat sable sec, sans filet. */
-.carte { background: var(--sable-sec); border-radius: var(--rayon-carte); padding: 32px; }
+/* Cartes : sans aplat, un filet fin et les coins arrondis (choix de l'utilisateur du 2026-12-04). */
+.carte { background: transparent; border: 1px solid rgba(60, 66, 53, .16); border-radius: var(--rayon-carte); padding: 32px; }
 .carte.claire { background: var(--blanc); }
 .carte + .carte, .carte + .grille, .grille + .carte { margin-top: 12px; }
 .grille > .carte { margin-top: 0; }
-.carte .bouton.second { background: var(--calcaire); }
-.carte .bouton.second:hover { background: var(--blanc); }
+/* Dans une carte, ce qui reposait sur le calcaire garde une teinte pour se détacher du fond de page. */
+.carte :is(.message-sms, .choix label, .balises code, .progression, .pastille:not(.vive):not(.foret)) { background: rgba(60, 66, 53, .07); }
+.carte progress.progression::-webkit-progress-bar { background: rgba(60, 66, 53, .07); }
 .grille { display: grid; gap: 12px; }
 .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -150,7 +151,6 @@ dl { margin: 0; }
 .tableau a:hover { text-decoration: underline; }
 .tableau .nombre { text-align: right; font-variant-numeric: tabular-nums; }
 .tableau td:first-child { font-weight: 600; }
-.carte .tableau { --trait: rgba(60, 66, 53, .16); }
 
 /* Pastille d'état : la couleur du texte et du fond marque l'état, sans barre latérale. */
 .pastille {
