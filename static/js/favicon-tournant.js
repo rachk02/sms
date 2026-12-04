@@ -1,7 +1,7 @@
 /* Icône d'onglet tournante : toutes les 6 secondes, le symbole de Sira fait un tiers de tour. Ses
- * trois branches sont identiques, il retombe donc sur sa forme de départ. Symbole gris sur une tuile
- * blanche ; son rayon autour du centre de rotation (100,7 unités, mesuré) laisse une marge au bord
- * de la tuile à toutes les positions.
+ * trois branches sont identiques, il retombe donc sur sa forme de départ. Symbole noir sur fond
+ * transparent, cadré sur son dessin (x 36 à 222, y 38 à 216, mesurés) pour remplir l'icône au
+ * repos ; au milieu de la rotation, le bout des branches peut effleurer le bord.
  *
  * Le navigateur ne signale pas le survol d'un onglet à la page : la rotation est périodique.
  * L'icône est redessinée dans un canvas et posée en data: sur les balises rel="icon" (Chrome,
@@ -18,7 +18,7 @@
     "M71.62 45.54L47.42 87.45A85.7 85.7 0 0 0 52.31 180.67A15.12 15.12 0 0 0 76.78 162.89A55.45 55.45 0 0 1 73.61 102.57L97.81 60.66A15.12 15.12 0 0 0 71.62 45.54Z",
     "M220.06 129.36L195.86 87.45A85.7 85.7 0 0 0 112.68 45.07A15.12 15.12 0 0 0 115.84 75.15A55.45 55.45 0 0 1 169.66 102.57L193.86 144.48A15.12 15.12 0 0 0 220.06 129.36Z"
   ];
-  var CENTRE = [121.64, 130.3], ECHELLE = 1.1, GRIS = "#86868B";
+  var CENTRE = [121.64, 130.3], CADRE = [129, 127], ECHELLE = 1.35, NOIR = "#000000";
 
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (typeof Path2D === "undefined") return;
@@ -34,14 +34,11 @@
     var k = TAILLE / 256;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, TAILLE, TAILLE);
-    ctx.fillStyle = "#FDFDFD";
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(0, 0, TAILLE, TAILLE, 36 * k); else ctx.rect(0, 0, TAILLE, TAILLE);
-    ctx.fill();
     ctx.setTransform(k * ECHELLE, 0, 0, k * ECHELLE, TAILLE / 2, TAILLE / 2);
+    ctx.translate(CENTRE[0] - CADRE[0], CENTRE[1] - CADRE[1]);
     ctx.rotate(angle);
     ctx.translate(-CENTRE[0], -CENTRE[1]);
-    ctx.fillStyle = GRIS;
+    ctx.fillStyle = NOIR;
     traces.forEach(function (t) { ctx.fill(t); });
     var url = canvas.toDataURL("image/png");
     Array.prototype.forEach.call(liens, function (l) { l.type = "image/png"; l.removeAttribute("sizes"); l.href = url; });
