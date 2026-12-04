@@ -58,5 +58,6 @@
 - 2026-12-04 13:57:08 : le test des droits par route avait échappé aux lots 1 à 3, poussés sur des tests ciblés ; suite complète à repasser en parties avant de clore le jalon.
 - 2026-12-04 14:39:09 : test de durée de la vérification d'une clé d'API (10 ms) sensible à la charge du poste ; à surveiller si l'échec se répète.
 - 2026-12-04 15:31:27 : fait, fiche d'un message, mappage et liens « Afficher la suite » relus sous Chrome sur une démo peuplée.
+- 2026-12-04 15:33:30 : fait, index de pagination de la liste noire (migration contacts 0008).
 
 ## Bilan

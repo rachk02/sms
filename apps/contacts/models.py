@@ -207,7 +207,12 @@ class ListeNoire(models.Model):
                 name="liste_noire_unique",
             )
         ]
-        indexes = [models.Index(fields=["numero_normalise"], name="liste_noire_numero")]
+        indexes = [
+            models.Index(fields=["numero_normalise"], name="liste_noire_numero"),
+            # Pagination par curseur de l'écran et de l'export : (ajoute_le, id)
+            # décroissants, dans les entrées d'un client.
+            models.Index(fields=["client", "-ajoute_le", "-id"], name="liste_noire_client_ajout"),
+        ]
 
     def __str__(self):
         return self.numero_normalise

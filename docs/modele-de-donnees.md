@@ -251,7 +251,9 @@ ignore le cloisonnement. Index GIN (`jsonb_path_ops`) sur `champs`.
 plateforme, qui vaut pour tous les expéditeurs), `numero_normalise`, `origine`
 parmi STOP_SMS, MANUEL, IMPORT, API, RECLAMATION, `message_origine` conservé
 tel quel, `motif`, `ajoute_le`. Unicité sur `(client_id, numero_normalise)`,
-les valeurs nulles comptant comme égales. Un client lit ses entrées et celles
+les valeurs nulles comptant comme égales. Index sur `(client_id, ajoute_le
+desc, id desc)` pour la pagination par curseur de l'écran et de l'export. Un
+client lit ses entrées et celles
 de la plateforme, n'écrit que les siennes ; la liste de la plateforme est tenue
 par le back-office, chaque ajout audité. Le contrôle avant soumission est
 enregistré auprès de `apps.core.controles`.
