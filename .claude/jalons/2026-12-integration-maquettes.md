@@ -15,6 +15,7 @@
 - 2026-12-03 12:20:51 : Le lien vers la documentation dans l'enveloppe d'erreur de l'API (docUrl) est reporté jusqu'à une page Erreurs avec une ancre par code ; nom envisagé : documentation.
 - 2026-12-04 12:08:02 : Pagination au choix (10, 20, 50, 100, tous) et exports sur certaines listes ; en-tête figé au défilement identique partout, comme l'accueil du site.
 - 2026-12-04 12:34:37 : Lot 1 tranché par l'utilisateur (onglets masqués sans droit, pagination 10/20/50/100/tous et export sur répertoire et liste noire, mappage qui garde la saisie, phrase redondante retirée) ; intégration lancée.
+- 2026-12-04 13:21:21 : Lot 2 tranché par l'utilisateur (journal 10/20/50/100/tous, motifs en libellés courts, réseaux en Orange, Moov, Telecel partout) ; intégration lancée.
 
 ## Travaux
 
