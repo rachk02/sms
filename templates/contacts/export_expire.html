@@ -1,6 +1,13 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% block titre %}Export expiré{% endblock %}
+{% block actif_contacts %} aria-current="page"{% endblock %}
 {% block contenu %}
-<h1 class="mb-4 text-2xl font-semibold">Export expiré</h1>
-<p class="mb-4 text-sm">Un export de contacts reste téléchargeable sept jours. Celui-ci ne l'est plus : demandez un nouvel export depuis le répertoire.</p>
-<a class="rounded bg-slate-900 px-4 py-2 text-sm text-white" href="{% url 'contacts-repertoire' %}">Retour au répertoire</a>
+<div class="titre-ligne serre">
+  <div>
+    <p class="surtitre"><a href="{% url 'contacts-repertoire' %}">Contacts</a></p>
+    <h1>Export expiré</h1>
+    <p class="explication">Un export de contacts reste téléchargeable sept jours. Celui-ci ne l'est plus : demandez un nouvel export depuis le répertoire.</p>
+  </div>
+</div>
+<a class="bouton" href="{% url 'contacts-repertoire' %}">Retour au répertoire</a>
 {% endblock %}

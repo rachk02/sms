@@ -19,6 +19,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.postgres",
+    # intcomma : séparateur des milliers des chiffres affichés (lot 1 des maquettes).
+    "django.contrib.humanize",
     "apps.core",
     "apps.comptes",
     "apps.fichiers",

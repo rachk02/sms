@@ -1,44 +1,49 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% block titre %}Vérifier les colonnes{% endblock %}
+{% block actif_contacts %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "espace/_onglets_contacts.html" with onglet="import" %}{% endblock %}
 {% block contenu %}
-<h1 class="mb-2 text-2xl font-semibold">Vérifier les colonnes</h1>
-<p class="mb-4 text-sm text-slate-600">{{ import.nom_origine }} : aperçu des vingt premières lignes.
-  Indiquez ce que porte chaque colonne ; seule celle du numéro est obligatoire.</p>
-{% if erreur %}<p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ erreur }}</p>{% endif %}
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre"><a href="{% url 'import-deposer' %}">Importer des contacts</a></p>
+    <h1>Vérifier les colonnes</h1>
+    <p class="explication">{{ import.nom_origine }}&nbsp;: aperçu des vingt premières lignes. Indiquez ce que porte chaque colonne&nbsp;; seule celle du numéro est obligatoire.</p>
+  </div>
+</div>
+{% if erreur %}<p class="message erreur serre" role="alert" id="erreur-mappage">{{ erreur }}</p>{% endif %}
 <form method="post">
   {% csrf_token %}
-  <label class="mb-4 flex items-center gap-2 text-sm">
-    <input type="checkbox" name="entetes" value="oui"{% if entetes %} checked{% endif %}> La première ligne porte les noms des colonnes
-  </label>
-  <div class="overflow-x-auto">
-    <table class="text-sm">
-      <thead>
-        <tr>
-          {% for colonne in colonnes %}
-            <th class="p-1">
-              <select name="colonne_{{ colonne.rang }}" class="rounded border border-slate-300 px-2 py-1">
-                {% for valeur, libelle in choix %}
-                  <option value="{{ valeur }}"{% if valeur == colonne.choix %} selected{% endif %}>{{ libelle }}</option>
-                {% endfor %}
-              </select>
-            </th>
+  <div class="carte">
+    <label class="case"><input type="checkbox" name="entetes" value="oui"{% if entetes %} checked{% endif %}> La première ligne porte les noms des colonnes</label>
+    <div class="defile">
+      <table class="tableau large">
+        <thead>
+          <tr>
+            {% for colonne in colonnes %}
+              <th>
+                <select name="colonne_{{ colonne.rang }}" aria-label="Colonne {{ forloop.counter }}"{% if erreur %} aria-describedby="erreur-mappage"{% endif %}>
+                  {% for valeur, libelle in choix %}<option value="{{ valeur }}"{% if valeur == colonne.choix %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+                </select>
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for ligne in lignes %}
+            <tr>{% for valeur in ligne %}<td>{{ valeur }}</td>{% endfor %}</tr>
           {% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for ligne in lignes %}
-          <tr class="border-t border-slate-200">{% for valeur in ligne %}<td class="px-2 py-1">{{ valeur }}</td>{% endfor %}</tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </div>
+    {% if listes %}
+      <label class="champ liste-import">Ajouter les contacts importés à une liste (facultatif)
+        <select name="liste">
+          <option value="">Aucune</option>
+          {% for liste in listes %}<option value="{{ liste.id }}"{% if liste_id == liste.id|stringformat:"s" %} selected{% endif %}>{{ liste.nom }}</option>{% endfor %}
+        </select>
+      </label>
+    {% endif %}
   </div>
-  {% if listes %}
-    <label class="mt-6 flex flex-col text-sm sm:w-1/2">Ajouter les contacts importés à une liste (facultatif)
-      <select name="liste" class="rounded border border-slate-300 px-2 py-1">
-        <option value="">Aucune</option>
-        {% for liste in listes %}<option value="{{ liste.id }}">{{ liste.nom }}</option>{% endfor %}
-      </select>
-    </label>
-  {% endif %}
-  <button type="submit" class="mt-6 rounded bg-slate-900 px-4 py-2 text-white">Lancer l'import</button>
+  <div class="actions marge-28"><button class="bouton" type="submit">Lancer l'import</button></div>
 </form>
 {% endblock %}

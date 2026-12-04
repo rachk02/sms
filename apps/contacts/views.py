@@ -90,17 +90,20 @@ def mappage(request, pk):
         propose = _mappage_propose(request.user.client, lignes)
     except (FichierIllisible, imports.MappageInvalide) as erreur:
         return render(request, "contacts/illisible.html", {"import": import_, "erreur": erreur})
-    erreur = ""
+    erreur, affiche = "", propose
     if request.method == "POST":
+        saisi = _mappage_saisi(request, lignes, propose["largeur"])
         try:
-            imports.lancer(import_, _mappage_saisi(request, lignes, propose["largeur"]))
+            imports.lancer(import_, saisi)
         except imports.MappageInvalide as refus:
-            erreur = str(refus)
+            # Après un refus, l'écran rend les choix saisis, pas la proposition :
+            # l'utilisateur corrige sa saisie sans la refaire.
+            erreur, affiche = str(refus), saisi
         else:
             messages.success(request, "Import lancé : vous pouvez quitter cette page.")
             return redirect("import-suivi", import_.pk)
-    par_rang = {rang: champ for champ, rang in propose["colonnes"].items()}
-    par_rang |= {rang: f"champ:{nom}" for nom, rang in propose["personnalises"].items()}
+    par_rang = {rang: champ for champ, rang in affiche["colonnes"].items()}
+    par_rang |= {rang: f"champ:{nom}" for nom, rang in affiche["personnalises"].items()}
     contexte = {
         "import": import_,
         "lignes": lignes,
@@ -109,7 +112,8 @@ def mappage(request, pk):
         ],
         "choix": _choix_colonne(request.user.client),
         "listes": Liste.objects.filter(client=request.user.client).order_by("nom"),
-        "entetes": propose["entetes"],
+        "entetes": affiche["entetes"],
+        "liste_id": affiche.get("liste_id", ""),
         "erreur": erreur,
     }
     return render(request, "contacts/mappage.html", contexte)

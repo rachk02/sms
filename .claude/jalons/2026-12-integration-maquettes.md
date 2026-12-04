@@ -28,6 +28,7 @@
 - 2026-12-04 10:25:59 : Logo des pages d'accès en lien vers la page d'accueil du site public (SITE_PUBLIC_URL, « / » par défaut).
 - 2026-12-04 11:08:34 : Panneau vivant « Vos contacts » retenu par l'utilisateur à la place des cartes, logo agrandi ; icônes de Sira complètes et icône d'onglet tournante. 447 tests verts.
 - 2026-12-04 12:08:02 : Cartes sans aplat à filet fin ; en-tête figé au défilement repris de l'accueil du site, espace client et documentation.
+- 2026-12-04 12:50:40 : Lot 1 intégré (tableau de bord, contacts), pagination 10/20/50/100/tous sur répertoire et liste noire, export de la liste noire ; commit à suivre.
 
 ## Reste à faire et risques
 
@@ -43,5 +44,6 @@
 - 2026-12-04 10:13:36 : fait pour les pages d'accès. Le site public de Sira, hors du dépôt, pourra reprendre le même module.
 - 2026-12-04 11:08:34 : les cartes ont cédé la place au panneau vivant (une action en plein panneau), retenu par l'utilisateur.
 - 2026-12-04 12:08:02 : pages à paginer et à exporter à fixer avec l'utilisateur lot par lot ; « tous » à concilier avec la pagination par curseur et la borne de période du journal.
+- 2026-12-04 12:50:49 : Liste noire paginée par curseur sur (ajoute_le, id) sans index dédié : la lecture passe par l'index du client puis trie ; un index (client, ajoute_le, id) serait à ajouter si une liste noire dépasse quelques dizaines de milliers d'entrées. L'écran de mappage n'a pas été revu sous Chrome (il faut déposer un fichier dans la démo) ; ses tests passent.
 
 ## Bilan

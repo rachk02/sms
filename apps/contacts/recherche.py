@@ -35,7 +35,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.comptes.selectors import membre_actif
-from apps.core import courriels
+from apps.core import courriels, pagination
 from apps.core.evenements import publier
 from apps.core.tableur import cellules
 from apps.fichiers import services as fichiers
@@ -45,8 +45,8 @@ from . import segments
 from .models import ChampPersonnalise, Contact, Export
 
 TAILLE_PAGE = 50
-# Au-delà, l'écran n'affiche plus : il propose l'export.
-SEUIL_AFFICHAGE = 10_000
+# Au-delà, l'écran n'affiche plus : il propose l'export. « Tous » s'arrête là.
+SEUIL_AFFICHAGE = pagination.PLAFOND
 # Le portail sert l'export sept jours ; le lien signé qu'il rend vit cinq minutes.
 DUREE_EXPORT = timedelta(days=7)
 DUREE_LIEN_EXPORT = timedelta(minutes=5)
@@ -55,7 +55,11 @@ PAQUET = 2_000
 
 
 class RechercheInvalide(ValueError):
-    pass
+    """`champ` nomme le filtre fautif quand il y en a un, pour le signaler dans l'écran."""
+
+    def __init__(self, message: str = "", champ: str = ""):
+        super().__init__(message)
+        self.champ = champ
 
 
 class ExportIntrouvable(LookupError):
@@ -113,7 +117,7 @@ def filtrer(client, filtres: Filtres):
     if filtres.numero:
         prefixes = prefixes_numero(filtres.numero)
         if not prefixes:
-            raise RechercheInvalide("Un numéro se cherche par ses chiffres.")
+            raise RechercheInvalide("Un numéro se cherche par ses chiffres.", champ="numero")
         condition = Q()
         for prefixe in prefixes:
             condition |= Q(numero_normalise__startswith=prefixe)
@@ -137,15 +141,19 @@ def _decoder(curseur: str) -> tuple[datetime, uuid.UUID]:
         raise RechercheInvalide("Curseur de pagination invalide.") from None
 
 
-def page(client, filtres: Filtres, apres: str = "") -> tuple[list[Contact], str]:
-    """Une page de résultats et le curseur de la suivante (vide à la dernière)."""
+def page(
+    client, filtres: Filtres, apres: str = "", lignes: int | None = None
+) -> tuple[list[Contact], str]:
+    """Une page de résultats et le curseur de la suivante (vide à la dernière).
+    `lignes` est la taille choisie dans l'écran, TAILLE_PAGE par défaut."""
+    taille = lignes or TAILLE_PAGE
     requete = filtrer(client, filtres)
     if apres:
         instant, identifiant = _decoder(apres)
         requete = requete.filter(Q(cree_le__lt=instant) | Q(cree_le=instant, id__lt=identifiant))
-    contacts = list(requete.order_by("-cree_le", "-id")[: TAILLE_PAGE + 1])
-    suivante = _coder(contacts[TAILLE_PAGE - 1]) if len(contacts) > TAILLE_PAGE else ""
-    return contacts[:TAILLE_PAGE], suivante
+    contacts = list(requete.order_by("-cree_le", "-id")[: taille + 1])
+    suivante = _coder(contacts[taille - 1]) if len(contacts) > taille else ""
+    return contacts[:taille], suivante
 
 
 def depasse_l_affichage(client, filtres: Filtres) -> bool:

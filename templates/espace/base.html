@@ -38,7 +38,7 @@
   {% block bandeaux %}{% endblock %}
   <main>
     {% if messages %}
-      {% for message in messages %}{% if message.level_tag == "error" %}<p class="message erreur" role="alert">{{ message }}</p>{% else %}<p class="avis" role="status">{{ message }}</p>{% endif %}{% endfor %}
+      {% for message in messages %}{% if message.level_tag == "error" %}<p class="flash message erreur" role="alert">{{ message }}</p>{% else %}<p class="flash" role="status">{{ message }}</p>{% endif %}{% endfor %}
     {% endif %}
     {% block contenu %}{% endblock %}
   </main>

@@ -77,3 +77,30 @@ def test_l_export_se_demande_et_s_annonce(client, membre):
     assert "le lien de téléchargement vous parviendra à u@exemple.bf" in reponse.content.decode()
     export = Export.objects.using("worker").get()
     assert export.filtres["operateur"] == "ORANGE" and export.courriel == "u@exemple.bf"
+
+
+def test_la_taille_de_page_choisie_vaut_pour_la_suite(client, membre):
+    _contacts(membre.client_id, *(f"+226700000{rang:02d}" for rang in range(12)))
+    client.force_login(membre)
+    page = client.get("/contacts", {"taille": "10"}).content.decode()
+    assert page.count('<td class="mono">') == 10
+    assert '<option value="10" selected>' in page
+    suivante = re.search(r"taille=10&amp;apres=([\w-]+)", page).group(1)
+    suite = client.get("/contacts/fragments/resultats", {"taille": "10", "apres": suivante})
+    assert suite.content.decode().count('<td class="mono">') == 2
+
+
+def test_tous_affiche_jusqu_au_plafond_puis_renvoie_a_l_export(client, membre, monkeypatch):
+    monkeypatch.setattr(recherche, "SEUIL_AFFICHAGE", 3)
+    monkeypatch.setattr(recherche.pagination, "PLAFOND", 3)
+    _contacts(membre.client_id, *(f"+226700000{rang:02d}" for rang in range(5)))
+    client.force_login(membre)
+    page = client.get("/contacts", {"taille": "tous"}).content.decode()
+    assert page.count('<td class="mono">') == 3
+    assert "Afficher la suite" not in page and "Plus de 3 contacts répondent" in page
+
+
+def test_un_numero_mal_saisi_marque_le_champ(client, membre):
+    client.force_login(membre)
+    page = client.get("/contacts", {"numero": "abc"}).content.decode()
+    assert 'data-champ-fautif="numero"' in page and 'aria-invalid="true"' in page

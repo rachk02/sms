@@ -1,5 +1,13 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% block titre %}Import de {{ import.nom_origine }}{% endblock %}
+{% block actif_contacts %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "espace/_onglets_contacts.html" with onglet="import" %}{% endblock %}
 {% block contenu %}
-<h1 class="mb-4 text-2xl font-semibold">Import de {{ import.nom_origine }}</h1>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre"><a href="{% url 'import-deposer' %}">Importer des contacts</a></p>
+    <h1>Import de {{ import.nom_origine }}</h1>
+  </div>
+</div>
 {% include "contacts/_progression.html" %}
 {% endblock %}

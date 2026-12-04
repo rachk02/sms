@@ -1,30 +1,40 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% load droits %}
+{% block titre %}Contacts{% endblock %}
+{% block actif_contacts %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "espace/_onglets_contacts.html" with onglet="repertoire" %}{% endblock %}
 {% block contenu %}
-<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-semibold">Contacts</h1>
-  <a class="rounded bg-slate-900 px-4 py-2 text-sm text-white" href="{% url 'import-deposer' %}">Importer des contacts</a>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Espace client</p>
+    <h1>Contacts</h1>
+  </div>
+  {% if user|peut:"contacts.importer" %}<a class="bouton" href="{% url 'import-deposer' %}">Importer des contacts</a>{% endif %}
 </div>
-<form method="get" action="{% url 'contacts-repertoire' %}"
+{# Une erreur revient dans le fragment des résultats ; le champ fautif est marqué après chaque échange. #}
+<form class="carte" id="filtres-contacts" method="get" x-data
+      @htmx:after-settle.window="$refs.numero.setAttribute('aria-invalid', document.querySelector('[data-champ-fautif=numero]') ? 'true' : 'false')" action="{% url 'contacts-repertoire' %}"
       hx-get="{% url 'contacts-resultats' %}" hx-target="#resultats" hx-swap="outerHTML" hx-push-url="{% url 'contacts-repertoire' %}"
-      hx-trigger="submit, input changed delay:400ms from:input[type=search], change from:select, change from:input[type=date]"
-      class="mb-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
-  <label class="flex flex-col">Numéro<input type="search" name="numero" value="{{ filtres.numero }}" inputmode="tel" placeholder="70 12..." class="rounded border border-slate-300 px-2 py-1"></label>
-  <label class="flex flex-col">Nom<input type="search" name="nom" value="{{ filtres.nom }}" placeholder="Début du nom" class="rounded border border-slate-300 px-2 py-1"></label>
-  <label class="flex flex-col">Liste
-    <select name="liste" class="rounded border border-slate-300 px-2 py-1">
-      <option value="">Toutes</option>
-      {% for liste in listes %}<option value="{{ liste.id }}"{% if filtres.liste_id == liste.id|stringformat:"s" %} selected{% endif %}>{{ liste.nom }}</option>{% endfor %}
-    </select>
-  </label>
-  <label class="flex flex-col">Opérateur
-    <select name="operateur" class="rounded border border-slate-300 px-2 py-1">
-      <option value="">Tous</option>
-      {% for operateur in operateurs %}<option value="{{ operateur }}"{% if filtres.operateur == operateur %} selected{% endif %}>{{ operateur|title }}</option>{% endfor %}
-    </select>
-  </label>
-  <label class="flex flex-col">Entré depuis<input type="date" name="depuis" value="{{ filtres.depuis }}" class="rounded border border-slate-300 px-2 py-1"></label>
-  <label class="flex flex-col">Entré avant<input type="date" name="jusqu_au" value="{{ filtres.jusqu_au }}" class="rounded border border-slate-300 px-2 py-1"></label>
-  <noscript><button type="submit" class="rounded border border-slate-300 px-3 py-1">Rechercher</button></noscript>
+      hx-trigger="submit, input changed delay:400ms from:input[type=search], change from:#filtre-liste, change from:#filtre-operateur, change from:#filtre-depuis, change from:#filtre-jusqu-au">
+  <div class="grille g6">
+    <label class="champ">Numéro<input type="search" name="numero" value="{{ filtres.numero }}" inputmode="tel" placeholder="70 12..." x-ref="numero" aria-describedby="erreur-recherche"{% if champ_fautif == "numero" %} aria-invalid="true"{% endif %}></label>
+    <label class="champ">Nom<input type="search" name="nom" value="{{ filtres.nom }}" placeholder="Début du nom"></label>
+    <label class="champ">Liste
+      <select name="liste" id="filtre-liste">
+        <option value="">Toutes</option>
+        {% for liste in listes %}<option value="{{ liste.id }}"{% if filtres.liste_id == liste.id|stringformat:"s" %} selected{% endif %}>{{ liste.nom }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="champ">Opérateur
+      <select name="operateur" id="filtre-operateur">
+        <option value="">Tous</option>
+        {% for operateur in operateurs %}<option value="{{ operateur }}"{% if filtres.operateur == operateur %} selected{% endif %}>{{ operateur|title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="champ">Entré depuis<input type="date" name="depuis" id="filtre-depuis" value="{{ filtres.depuis }}"></label>
+    <label class="champ">Entré avant<input type="date" name="jusqu_au" id="filtre-jusqu-au" value="{{ filtres.jusqu_au }}"></label>
+  </div>
+  <noscript><div class="actions marge-24"><button type="submit" class="bouton second">Rechercher</button></div></noscript>
 </form>
 {% include "contacts/_resultats.html" %}
 {% endblock %}

@@ -18,6 +18,11 @@ urlpatterns = [
         name="contacts-liste-supprimer",
     ),
     path("contacts/liste-noire", vues_gestion.voir_liste_noire, name="contacts-liste-noire"),
+    path(
+        "contacts/liste-noire/export.csv",
+        vues_gestion.exporter_liste_noire,
+        name="contacts-liste-noire-exporter",
+    ),
     path("contacts/champs", vues_gestion.voir_champs, name="contacts-champs"),
     path(
         "contacts/champs/<uuid:pk>/supprimer",

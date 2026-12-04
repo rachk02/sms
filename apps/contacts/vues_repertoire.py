@@ -8,6 +8,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.comptes.permissions import permission_requise
+from apps.core import pagination
 
 from . import recherche
 from .models import Liste
@@ -27,7 +28,7 @@ def _filtres(donnees) -> Filtres:
     )
 
 
-def _requete(filtres: Filtres) -> str:
+def _requete(filtres: Filtres, taille: str = "") -> str:
     """Les filtres en chaîne de requête, pour les liens de la page suivante."""
     return urlencode(
         {
@@ -39,6 +40,7 @@ def _requete(filtres: Filtres) -> str:
                 ("operateur", filtres.operateur),
                 ("depuis", filtres.depuis),
                 ("jusqu_au", filtres.jusqu_au),
+                ("taille", taille),
             )
             if valeur
         }
@@ -48,15 +50,25 @@ def _requete(filtres: Filtres) -> str:
 def contexte_resultats(request) -> dict:
     client = request.user.client
     filtres = _filtres(request.GET)
-    contexte = {"filtres": filtres, "requete": _requete(filtres), "contacts": [], "suivante": ""}
+    taille = pagination.taille_page(request.GET.get("taille"), recherche.TAILLE_PAGE)
+    contexte = {
+        "filtres": filtres,
+        "requete": _requete(filtres, taille.code),
+        "contacts": [],
+        "suivante": "",
+        "taille": taille,
+        "tailles": pagination.CHOIX,
+    }
     try:
-        contexte["contacts"], contexte["suivante"] = recherche.page(
-            client, filtres, apres=request.GET.get("apres", "")
+        contexte["contacts"], suivante = recherche.page(
+            client, filtres, apres=request.GET.get("apres", ""), lignes=taille.lignes
         )
+        # « Tous » s'arrête au plafond d'affichage : au-delà, c'est l'export.
+        contexte["suivante"] = "" if taille.tous else suivante
         if not request.GET.get("apres"):
             contexte["au_dela"] = recherche.depasse_l_affichage(client, filtres)
     except RechercheInvalide as erreur:
-        contexte["erreur"] = str(erreur)
+        contexte["erreur"], contexte["champ_fautif"] = str(erreur), erreur.champ
     contexte["seuil"] = recherche.SEUIL_AFFICHAGE
     return contexte
 

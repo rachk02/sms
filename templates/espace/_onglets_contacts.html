@@ -1,0 +1,7 @@
+{% load droits %}<nav class="onglets" aria-label="Contacts">
+  <a href="{% url 'contacts-repertoire' %}"{% if onglet == "repertoire" %} aria-current="page"{% endif %}>Répertoire</a>
+  {% if user|peut:"contacts.gerer" %}<a href="{% url 'contacts-listes' %}"{% if onglet == "listes" %} aria-current="page"{% endif %}>Listes</a>{% endif %}
+  {% if user|peut:"contacts.parametrer" %}<a href="{% url 'contacts-champs' %}"{% if onglet == "champs" %} aria-current="page"{% endif %}>Champs personnalisés</a>{% endif %}
+  {% if user|peut:"contacts.gerer" %}<a href="{% url 'contacts-liste-noire' %}"{% if onglet == "liste-noire" %} aria-current="page"{% endif %}>Liste noire</a>{% endif %}
+  {% if user|peut:"contacts.importer" %}<a href="{% url 'import-deposer' %}"{% if onglet == "import" %} aria-current="page"{% endif %}>Importer des contacts</a>{% endif %}
+</nav>

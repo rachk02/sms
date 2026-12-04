@@ -9,10 +9,13 @@ diffusion qui dure des heures. Le second contrôle est enregistré auprès de
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.comptes.models import Client
+from apps.core import pagination
 from apps.core.evenements import publier
 from apps.core.numeros import normaliser
+from apps.core.tableur import cellules
 
 from .models import ListeNoire
 
@@ -133,3 +136,55 @@ def destinataires(client_id, contacts):
     return contacts.filter(client_id=client_id, actif=True).exclude(
         numero_normalise__in=numeros_bloques(client_id)
     )
+
+
+# Écran et export de la liste noire du client
+
+
+def du_client(client):
+    """Les entrées du client seul : celles de la plateforme valent pour lui mais
+    tiennent à d'autres réclamations que les siennes."""
+    return ListeNoire.objects.filter(client=client)
+
+
+def page(entrees, *, apres: str = "", lignes: int):
+    """Une page d'entrées, de la plus récente à la plus ancienne, par curseur
+    sur (ajoute_le, id), et le curseur de la suivante (vide à la dernière).
+    Lève pagination.CurseurInvalide sur un curseur trafiqué."""
+    if apres:
+        instant, identifiant = pagination.decoder(apres)
+        entrees = entrees.filter(
+            Q(ajoute_le__lt=instant) | Q(ajoute_le=instant, id__lt=identifiant)
+        )
+    lues = list(entrees.order_by("-ajoute_le", "-id")[: lignes + 1])
+    if len(lues) <= lignes:
+        return lues, ""
+    derniere = lues[lignes - 1]
+    return lues[:lignes], pagination.coder(derniere.ajoute_le, derniere.id)
+
+
+ENTETE_CSV = ["numero", "origine", "motif", "message_origine", "ajoute_le"]
+
+
+def lignes_csv(client):
+    """Les lignes de l'export, cellules neutralisées pour un tableur, de la plus
+    ancienne à la plus récente. À lire dans une transaction où le client est posé."""
+    yield cellules(ENTETE_CSV)
+    entrees = du_client(client).order_by("ajoute_le", "id").iterator(chunk_size=2_000)
+    for entree in entrees:
+        yield cellules(
+            [
+                entree.numero_normalise,
+                entree.get_origine_display(),
+                entree.motif,
+                entree.message_origine,
+                timezone.localtime(entree.ajoute_le).isoformat(timespec="seconds"),
+            ]
+        )
+
+
+def tracer_export(*, client, auteur):
+    """L'export sort des numéros et des messages reçus : il est tracé au journal d'audit."""
+    from apps.core.audit import auditer
+
+    auditer("contacts.liste_noire.export", client, auteur=auteur, client=client)

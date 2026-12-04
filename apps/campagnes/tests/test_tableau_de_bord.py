@@ -218,3 +218,20 @@ def test_un_million_de_messages_se_lit_en_moins_d_une_seconde(client, membre):
         .explain()
     )
     assert "journal_message" not in plan
+
+
+def test_les_chiffres_s_affichent_avec_le_separateur_des_milliers(client, membre):
+    Compteur.objects.create(
+        client=membre.client,
+        campagne_id=uuid.UUID(int=1),
+        operateur="ORANGE",
+        expediteur_libelle="FASORIZ",
+        heure=timezone.now() - timedelta(hours=1),
+        emis=12_345,
+        livres=12_000,
+        latence_cumulee_ms=4_000,
+        latences=2,
+    )
+    client.force_login(membre)
+    page = client.get("/tableau-de-bord").content.decode()
+    assert "12\xa0345" in page and "12\xa0000 livré(s)" in page
