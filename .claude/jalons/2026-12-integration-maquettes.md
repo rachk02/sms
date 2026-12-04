@@ -62,5 +62,6 @@
 - 2026-12-04 15:35:27 : fait pour JavaScript, exemple de pagination exécuté sous node ; PHP reste non exécuté, faute d'interpréteur.
 - 2026-12-04 15:43:18 : fait, solde disponible dans l'en-tête, en lecture seule du cache, pour les rôles qui consultent les crédits.
 - 2026-12-04 15:58:54 : fait, page de confidentialité provisoire et contact public (pied des pages, mot de passe oublié, rechargement) ; reste la page Conditions.
+- 2026-12-04 16:27:22 : fait, page Conditions provisoire, liée depuis le pied des pages comme sur la maquette ; les deux textes juridiques restent à faire relire.
 
 ## Bilan

@@ -39,6 +39,12 @@ def confidentialite(request):
     return render(request, "comptes/confidentialite.html")
 
 
+def conditions(request):
+    """Conditions générales d'utilisation, publiques, sans compte. Version
+    provisoire demandée par l'utilisateur le 4 décembre 2026."""
+    return render(request, "comptes/conditions.html")
+
+
 def connexion(request):
     contexte = {"suivant": _suivant(request), "courriel": "", "erreur": ""}
     contexte["expiree"] = bool(request.GET.get("next")) and request.method == "GET"

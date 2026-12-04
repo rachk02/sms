@@ -1,0 +1,63 @@
+{% extends "espace/base.html" %}
+{% block titre %}Conditions{% endblock %}
+{% block contenu %}
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Sira</p>
+    <h1>Conditions générales d'utilisation</h1>
+    <p class="explication">Version provisoire du 4 décembre 2026. Elle fixe les règles entre Sira et les entreprises et organisations qui l'utilisent pour envoyer des SMS.</p>
+  </div>
+</div>
+<div class="texte-legal">
+  <h2 id="objet">Objet</h2>
+  <p>Sira est une plateforme d'envoi de SMS professionnels éditée par EL-IMMEKA, au Burkina Faso. Elle permet à un client d'envoyer des messages à ses contacts depuis son espace ou par son API, vers les réseaux Orange, Moov et Telecel, et d'en suivre la livraison. Utiliser Sira vaut acceptation des présentes conditions et de la <a href="{% url 'confidentialite' %}">politique de confidentialité</a>.</p>
+
+  <h2 id="compte">Le compte</h2>
+  <ul>
+    <li>Le compte est ouvert au nom d'une entreprise ou d'une organisation. Les informations fournies à l'inscription et dans le dossier de vérification doivent être exactes et tenues à jour.</li>
+    <li>Tant que le dossier n'est pas vérifié, le compte reste en découverte : il n'envoie qu'aux numéros de test qu'il a lui-même vérifiés.</li>
+    <li>Le client répond des membres qu'il invite et des clés d'API qu'il crée. Chacun garde ses accès pour lui ; une clé ou un mot de passe compromis se révoque ou se change sans attendre.</li>
+  </ul>
+
+  <h2 id="expediteurs">Les noms d'expéditeur</h2>
+  <p>Un nom d'expéditeur s'utilise après validation. Le client ne déclare que des noms qu'il a le droit d'utiliser : sa raison sociale, sa marque, ou un nom pour lequel il détient une autorisation. Un nom refusé à répétition par les réseaux peut être suspendu.</p>
+
+  <h2 id="usage">Ce qui est permis et ce qui ne l'est pas</h2>
+  <ul>
+    <li>Le client n'écrit qu'à des personnes qui ont accepté de recevoir ses messages, et il est en mesure de le prouver.</li>
+    <li>Chaque destinataire peut refuser les envois en répondant STOP. Un numéro inscrit sur la liste noire ne reçoit plus rien de l'expéditeur, et le client ne cherche pas à contourner ce refus.</li>
+    <li>Les messages marketing partent du lundi au samedi, de 8 h à 20 h, heure de Ouagadougou, ni le dimanche ni les jours fériés. Une campagne en cours à la fermeture de cette fenêtre reprend seule à l'ouverture suivante. Les messages transactionnels et les codes à usage unique ne sont pas soumis à cette fenêtre.</li>
+    <li>Sont interdits les messages trompeurs, frauduleux ou illicites, l'usurpation d'identité, l'hameçonnage, et tout envoi destiné à gonfler artificiellement un trafic.</li>
+  </ul>
+
+  <h2 id="credits">Crédits, prix et factures</h2>
+  <ul>
+    <li>Sira fonctionne par crédits achetés d'avance, en francs CFA. Les crédits sont hors taxes : la TVA de 18 % s'ajoute à l'achat, et chaque achat donne lieu à une facture.</li>
+    <li>Le prix d'un message dépend du réseau du destinataire et du volume envoyé depuis le début du mois. Un message long compte autant de fois que de segments. Le coût d'une campagne est annoncé avant sa confirmation et ne change pas en cours de diffusion.</li>
+    <li>Le montant d'une campagne est réservé à sa confirmation. Les messages refusés avant le réseau, non livrés ou expirés rendent leur part.</li>
+    <li>Les crédits n'expirent pas.</li>
+  </ul>
+
+  <h2 id="service">Le service</h2>
+  <p>Sira achemine chaque message vers le réseau du destinataire et rend compte de sa livraison selon les accusés que les réseaux renvoient. La livraison finale dépend des réseaux et du téléphone du destinataire : un téléphone éteint, hors couverture ou saturé peut retarder ou empêcher la réception. Sira peut interrompre le service pour une maintenance, en l'annonçant autant que possible à l'avance.</p>
+
+  <h2 id="suspension">Suspension</h2>
+  <p>Sira peut suspendre un compte qui ne respecte pas ces conditions, qui dépasse ses plafonds d'envoi de façon anormale, ou qui fait l'objet de plaintes de destinataires. Pendant la suspension, les campagnes en cours sont mises en pause et aucun nouveau message ne part ; les messages déjà transmis aux réseaux finissent leur chemin. Le client en est informé et peut demander la réactivation au support.</p>
+
+  <h2 id="cloture">Clôture et remboursement</h2>
+  <ul>
+    <li>Le client peut demander la clôture de son compte à tout moment, en écrivant au support.</li>
+    <li>À la clôture, le solde payé et non consommé est remboursé sur demande écrite, et donne lieu à un avoir. Les crédits offerts ou recrédités ne se remboursent pas.</li>
+    <li>Les contacts d'un compte clos sont effacés trente jours après sa clôture. Avant cela, le client peut exporter son répertoire, son journal d'envois et ses factures depuis la page Mes données.</li>
+  </ul>
+
+  <h2 id="responsabilite">Responsabilités</h2>
+  <p>Le client est seul responsable du contenu de ses messages, du choix de ses destinataires et de leur consentement. Sira est tenue de mettre en œuvre les moyens nécessaires à l'acheminement des messages ; elle ne répond pas d'un retard ou d'une non-livraison due à un réseau, à un téléphone ou à une information inexacte fournie par le client.</p>
+
+  <h2 id="contact">Contact</h2>
+  <p>Pour toute question sur ces conditions, écrivez à <a href="mailto:{{ contact_courriel }}">{{ contact_courriel }}</a> ou appelez le <a href="tel:{{ contact_telephone }}">{{ contact_telephone }}</a>.</p>
+
+  <h2 id="modifications">Modifications et droit applicable</h2>
+  <p>Ces conditions peuvent évoluer avec le service ; la date de la version en vigueur figure en haut de cette page. Elles sont soumises au droit burkinabè.</p>
+</div>
+{% endblock %}
