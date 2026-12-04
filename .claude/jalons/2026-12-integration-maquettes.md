@@ -16,6 +16,7 @@
 - 2026-12-04 12:08:02 : Pagination au choix (10, 20, 50, 100, tous) et exports sur certaines listes ; en-tête figé au défilement identique partout, comme l'accueil du site.
 - 2026-12-04 12:34:37 : Lot 1 tranché par l'utilisateur (onglets masqués sans droit, pagination 10/20/50/100/tous et export sur répertoire et liste noire, mappage qui garde la saisie, phrase redondante retirée) ; intégration lancée.
 - 2026-12-04 13:21:21 : Lot 2 tranché par l'utilisateur (journal 10/20/50/100/tous, motifs en libellés courts, réseaux en Orange, Moov, Telecel partout) ; intégration lancée.
+- 2026-12-04 13:34:34 : Lots 3 à 5 tranchés par l'utilisateur (pagination des factures et du support, signature Sira, contexte lisible, liens Membres et Mes données) ; intégration lancée.
 
 ## Travaux
 
