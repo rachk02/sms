@@ -29,6 +29,7 @@
 - 2026-12-04 11:08:34 : Panneau vivant « Vos contacts » retenu par l'utilisateur à la place des cartes, logo agrandi ; icônes de Sira complètes et icône d'onglet tournante. 447 tests verts.
 - 2026-12-04 12:08:02 : Cartes sans aplat à filet fin ; en-tête figé au défilement repris de l'accueil du site, espace client et documentation.
 - 2026-12-04 12:50:40 : Lot 1 intégré (tableau de bord, contacts), pagination 10/20/50/100/tous sur répertoire et liste noire, export de la liste noire ; commit à suivre.
+- 2026-12-04 12:51:12 : Lot 1 poussé, commit f4f40eb.
 
 ## Reste à faire et risques
 
