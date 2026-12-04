@@ -36,6 +36,7 @@
 - 2026-12-04 13:43:46 : Lot 3 intégré (rechargement, paiement, factures paginées), montants groupés par milliers.
 - 2026-12-04 13:57:08 : Lot 4 intégré (support : liste paginée 10/20/50/100/tous, contexte en clair, réponses signées Sira) ; route d'export de la liste noire déclarée au test des droits.
 - 2026-12-04 14:39:09 : Lot 5 intégré (Mon compte, membres, mot de passe, second facteur, données), champ fautif marqué sur chaque refus.
+- 2026-12-04 15:18:03 : suite complète verte en sept parties après les cinq lots.
 
 ## Reste à faire et risques
 
