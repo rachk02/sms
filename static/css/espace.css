@@ -533,3 +533,11 @@ label.champ > .erreur-texte { font-size: 15px; }
 
 /* Mappage : chaque liste de choix remplit sa colonne, quel que soit le nombre de colonnes du fichier. */
 .tableau.large th select { width: 100%; }
+
+/* Texte suivi (politique de confidentialité). */
+.texte-legal { max-width: 760px; font-size: 17px; line-height: 1.6; color: var(--foret); }
+.texte-legal h2 { margin: 40px 0 12px; font-size: 24px; }
+.texte-legal h2:first-child { margin-top: 0; }
+.texte-legal p { margin: 0 0 14px; }
+.texte-legal ul { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; }
+.texte-legal a { text-decoration: underline; text-underline-offset: 4px; }

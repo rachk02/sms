@@ -61,5 +61,6 @@
 - 2026-12-04 15:33:30 : fait, index de pagination de la liste noire (migration contacts 0008).
 - 2026-12-04 15:35:27 : fait pour JavaScript, exemple de pagination exécuté sous node ; PHP reste non exécuté, faute d'interpréteur.
 - 2026-12-04 15:43:18 : fait, solde disponible dans l'en-tête, en lecture seule du cache, pour les rôles qui consultent les crédits.
+- 2026-12-04 15:58:54 : fait, page de confidentialité provisoire et contact public (pied des pages, mot de passe oublié, rechargement) ; reste la page Conditions.
 
 ## Bilan

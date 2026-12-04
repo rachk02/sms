@@ -169,6 +169,10 @@ PAGE_ETAT = {
 # Page d'accueil du site public de Sira, visée par le logo des pages d'accès. Tant que le
 # site n'a pas d'adresse, « / » mène à l'espace client (ou à la connexion).
 SITE_PUBLIC_URL = env("SITE_PUBLIC_URL", "") or "/"
+# Contact public de Sira (page de confidentialité, « Contactez-nous ») : donné
+# par l'utilisateur le 4 décembre 2026, remplaçable par l'environnement.
+CONTACT_COURRIEL = env("CONTACT_COURRIEL", "") or "y81jzr@gmail.com"
+CONTACT_TELEPHONE = env("CONTACT_TELEPHONE", "") or "+22670805042"
 # Quotas de l'API publique par clé (T-107) : seau à jetons dans Redis, limite
 # en rafale par seconde et limite soutenue par minute. Valeurs provisoires.
 API_QUOTAS = {

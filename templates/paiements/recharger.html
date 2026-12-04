@@ -25,6 +25,6 @@
     <div class="actions marge-28"><button class="bouton pavot" type="submit">Payer</button></div>
   </form>
 {% else %}
-  <div class="carte"><p class="vide fort">Aucun moyen de paiement en ligne n'est encore disponible. Contactez-nous pour un règlement par virement.</p></div>
+  <div class="carte"><p class="vide fort">Aucun moyen de paiement en ligne n'est encore disponible. <a href="mailto:{{ contact_courriel }}">Contactez-nous</a> pour un règlement par virement, ou appelez le <a href="tel:{{ contact_telephone }}">{{ contact_telephone }}</a>.</p></div>
 {% endif %}
 {% endblock %}

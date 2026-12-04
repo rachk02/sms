@@ -137,3 +137,13 @@ form { margin: 0; }
   .sous-titre { font-size: 17px; }
   .liens a { font-size: 17px; }
 }
+
+/* Pied des pages d'accès, repris de la maquette. */
+.pied {
+  background: var(--sable-sec);
+  padding: 28px 28px 40px;
+  font-size: 14px; color: var(--sable-mouille-fonce);
+  display: flex; gap: 24px; flex-wrap: wrap;
+}
+.pied a { color: inherit; text-decoration: none; }
+.pied a:hover { text-decoration: underline; }

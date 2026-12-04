@@ -4,6 +4,7 @@ from . import views, vues_second_facteur
 
 urlpatterns = [
     path("connexion", views.connexion, name="connexion"),
+    path("confidentialite", views.confidentialite, name="confidentialite"),
     path("deconnexion", views.deconnexion, name="deconnexion"),
     path("invitation/<str:jeton>", views.invitation, name="invitation"),
     path("verification/<str:jeton>", views.verification, name="verification"),

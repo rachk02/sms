@@ -1,0 +1,62 @@
+{% extends "espace/base.html" %}
+{% block titre %}Confidentialité{% endblock %}
+{% block contenu %}
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Sira</p>
+    <h1>Politique de confidentialité</h1>
+    <p class="explication">Version provisoire du 4 décembre 2026. Elle décrit les données que Sira traite, pourquoi, combien de temps et avec qui.</p>
+  </div>
+</div>
+<div class="texte-legal">
+  <h2 id="responsable">Qui traite vos données</h2>
+  <p>Sira est une plateforme d'envoi de SMS professionnels éditée par EL-IMMEKA, au Burkina Faso. Pour toute question sur vos données, écrivez à <a href="mailto:{{ contact_courriel }}">{{ contact_courriel }}</a> ou appelez le <a href="tel:{{ contact_telephone }}">{{ contact_telephone }}</a>.</p>
+  <p>Pour les comptes clients et leurs membres, EL-IMMEKA est responsable du traitement. Pour les contacts qu'un client importe et à qui il écrit, le client reste responsable du traitement : Sira agit pour son compte, selon ses instructions, et n'utilise jamais ces contacts pour elle-même.</p>
+
+  <h2 id="donnees">Les données traitées</h2>
+  <ul>
+    <li><strong>Compte et membres</strong> : raison sociale, nom, adresse électronique et rôle de chaque membre, mot de passe conservé sous forme d'empreinte seulement, réglage du second facteur.</li>
+    <li><strong>Sécurité</strong> : date et adresse IP des connexions et des actions sensibles, inscrites au journal d'audit.</li>
+    <li><strong>Contacts du client</strong> : numéro de téléphone, et selon ce que le client fournit, nom, prénom, ville et champs personnalisés.</li>
+    <li><strong>Messages</strong> : numéro du destinataire, texte, expéditeur, réseau, coût, dates et états de livraison.</li>
+    <li><strong>Liste noire</strong> : numéros qui ont demandé à ne plus recevoir de messages, avec l'origine et la date de la demande.</li>
+    <li><strong>Paiements et factures</strong> : montants, références des paiements et factures. Les données de paiement elles-mêmes restent chez le prestataire de paiement choisi.</li>
+    <li><strong>Support</strong> : demandes, échanges et pièces jointes envoyés à l'équipe.</li>
+  </ul>
+
+  <h2 id="finalites">Pourquoi</h2>
+  <ul>
+    <li>Fournir le service : acheminer les messages vers les réseaux Orange, Moov et Telecel, suivre leur livraison, facturer.</li>
+    <li>Protéger les comptes : authentification, second facteur, détection des abus.</li>
+    <li>Respecter le choix des destinataires : un numéro inscrit sur la liste noire ne reçoit plus rien.</li>
+    <li>Répondre aux demandes du support et aux obligations légales et comptables.</li>
+  </ul>
+  <p>Sira ne vend aucune donnée et ne s'en sert pas pour de la publicité.</p>
+
+  <h2 id="destinataires">Qui y a accès</h2>
+  <p>Les membres du compte, selon leur rôle ; l'équipe de Sira, pour le support et l'exploitation ; les opérateurs de téléphonie, qui reçoivent le numéro et le texte de chaque message à livrer ; le prestataire de paiement, pour chaque achat de crédits. Les données d'un client ne sont jamais visibles d'un autre client.</p>
+
+  <h2 id="conservation">Combien de temps</h2>
+  <ul>
+    <li>Le journal des messages est conservé au moins douze mois, durée qui permet de prouver un envoi ou une désinscription.</li>
+    <li>Les contacts d'un compte clos sont effacés trente jours après sa clôture.</li>
+    <li>La liste noire est conservée : elle prouve qu'un destinataire s'est opposé aux envois.</li>
+    <li>Un fichier d'export de contacts reste disponible sept jours.</li>
+    <li>Les factures sont conservées le temps imposé par les obligations comptables.</li>
+  </ul>
+
+  <h2 id="temoins">Témoins de connexion</h2>
+  <p>L'espace client n'utilise que des témoins techniques : celui de la session, qui expire après trente minutes sans activité, et celui qui protège les formulaires. Aucun témoin publicitaire ni de mesure d'audience.</p>
+
+  <h2 id="securite">Sécurité</h2>
+  <p>Les échanges sont chiffrés, les mots de passe ne sont jamais conservés en clair, le second facteur est exigé pour les administrateurs, et chaque compte est cloisonné en base : une requête ne voit que les données de son propre compte.</p>
+
+  <h2 id="droits">Vos droits</h2>
+  <p>Vous pouvez demander l'accès à vos données, leur rectification, leur effacement ou vous opposer à leur traitement, en écrivant à <a href="mailto:{{ contact_courriel }}">{{ contact_courriel }}</a>. Un client exporte à tout moment son répertoire, son journal et ses factures depuis la page Mes données de son espace.</p>
+  <p>Si vous recevez des SMS envoyés par Sira et ne le souhaitez plus, répondez STOP : votre numéro est inscrit sur la liste noire de l'expéditeur. Vous pouvez aussi nous écrire avec le nom de l'expéditeur.</p>
+  <p>Vous pouvez enfin saisir la Commission de l'informatique et des libertés (CIL) du Burkina Faso.</p>
+
+  <h2 id="modifications">Modifications</h2>
+  <p>Cette politique peut évoluer avec le service. La date de la version en vigueur figure en haut de cette page.</p>
+</div>
+{% endblock %}

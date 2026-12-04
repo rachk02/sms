@@ -33,6 +33,12 @@ def _ip(request) -> str | None:
     return request.META.get("REMOTE_ADDR")
 
 
+def confidentialite(request):
+    """Politique de confidentialité, publique, sans compte. Version provisoire
+    demandée par l'utilisateur le 4 décembre 2026."""
+    return render(request, "comptes/confidentialite.html")
+
+
 def connexion(request):
     contexte = {"suivant": _suivant(request), "courriel": "", "erreur": ""}
     contexte["expiree"] = bool(request.GET.get("next")) and request.method == "GET"
