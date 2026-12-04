@@ -526,3 +526,7 @@ label.champ > .erreur-texte { font-size: 15px; }
 .actions.bas-aligne { align-items: flex-end; }
 @media (max-width: 1023px) { .formulaire-ligne.f-membre { grid-template-columns: 1fr 1fr; } .formulaire-ligne.f-membre .bouton { justify-self: start; } }
 @media (max-width: 767px) { .formulaire-ligne.f-membre { grid-template-columns: 1fr; } }
+
+/* Modèles de message, sur le gabarit de l'espace client. */
+.marge-40 { margin-top: 40px; }
+.tableau td.texte-modele { font-weight: 400; color: var(--ecorce); }

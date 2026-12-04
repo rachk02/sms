@@ -1,15 +1,18 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
 {% load static %}
+{% block titre %}{{ modele.nom }}{% endblock %}
+{% block actif_campagnes %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "campagnes/_onglets.html" with onglet="modeles" %}{% endblock %}
 {% block scripts %}
   <script src="{% static 'js/encodage.js' %}" defer></script>
   <script src="{% static 'js/compositeur.js' %}" defer></script>
 {% endblock %}
 {% block contenu %}
-<p class="mb-2 text-sm"><a class="underline" href="{% url 'campagnes-modeles' %}">Modèles de message</a></p>
-<h1 class="mb-4 text-2xl font-semibold">{{ modele.nom }}</h1>
-<form method="post" class="space-y-4">
+<p class="surtitre"><a href="{% url 'campagnes-modeles' %}">Modèles de message</a></p>
+<div class="titre-ligne"><h1>{{ modele.nom }}</h1></div>
+<form method="post">
   {% csrf_token %}
   {% include "campagnes/_editeur.html" %}
-  <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-white">Enregistrer les modifications</button>
+  <div class="actions marge-24"><button class="bouton" type="submit">Enregistrer les modifications</button></div>
 </form>
 {% endblock %}

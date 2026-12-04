@@ -1,23 +1,36 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
 {% load static %}
+{% block titre %}Modèles de message{% endblock %}
+{% block actif_campagnes %} aria-current="page"{% endblock %}
+{% block onglets %}{% include "campagnes/_onglets.html" with onglet="modeles" %}{% endblock %}
 {% block scripts %}
   <script src="{% static 'js/encodage.js' %}" defer></script>
   <script src="{% static 'js/compositeur.js' %}" defer></script>
 {% endblock %}
 {% block contenu %}
-<h1 class="mb-4 text-2xl font-semibold">Modèles de message</h1>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Campagnes</p>
+    <h1>Modèles de message</h1>
+    <p class="explication">Un texte prêt à reprendre dans une nouvelle campagne.</p>
+  </div>
+</div>
 {% if modeles %}
-  <ul class="mb-8 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
-    {% for modele in modeles %}
-      <li class="px-3 py-2"><a class="underline" href="{% url 'campagnes-modele' modele.id %}">{{ modele.nom }}</a>
-        <span class="block truncate text-slate-500">{{ modele.texte }}</span></li>
-    {% endfor %}
-  </ul>
+  <table class="tableau">
+    <thead><tr><th>Nom</th><th>Message</th></tr></thead>
+    <tbody>
+      {% for modele in modeles %}
+        <tr><td><a href="{% url 'campagnes-modele' modele.id %}">{{ modele.nom }}</a></td><td data-libelle="Message" class="texte-modele">{{ modele.texte|truncatechars:90 }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <div class="carte claire"><p class="vide">Aucun modèle pour l'instant.</p></div>
 {% endif %}
-<h2 class="mb-2 text-lg font-semibold">Nouveau modèle</h2>
-<form method="post" class="space-y-4">
+<form method="post" class="marge-40">
   {% csrf_token %}
+  <h2>Nouveau modèle</h2>
   {% include "campagnes/_editeur.html" %}
-  <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-white">Enregistrer le modèle</button>
+  <div class="actions marge-24"><button class="bouton" type="submit">Enregistrer le modèle</button></div>
 </form>
 {% endblock %}
