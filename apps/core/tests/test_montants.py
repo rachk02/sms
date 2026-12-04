@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.core.montants import en_lettres, francs_cfa
+from apps.core.montants import en_chiffres, en_lettres, francs_cfa
 
 
 @pytest.mark.parametrize(
@@ -62,3 +62,9 @@ def test_un_montant_s_ecrit_en_francs_cfa(montant, lettres):
 def test_un_nombre_negatif_est_refuse():
     with pytest.raises(ValueError):
         en_lettres(-5)
+
+
+def test_les_montants_en_chiffres_groupent_les_milliers():
+    assert en_chiffres(50) == "50"
+    assert en_chiffres(50_000) == "50\xa0000"
+    assert en_chiffres(1_250_000) == "1\xa0250\xa0000"

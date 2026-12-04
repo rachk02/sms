@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.comptes.permissions import permission_requise
+from apps.core import pagination
 from apps.core.evenements import publier
 from apps.core.files import TOPOLOGIE
 from apps.fichiers.services import ouvrir
@@ -19,6 +20,7 @@ from .rappels import FILE
 @permission_requise("credits.recharger")
 def recharger(request):
     reglage = services.reglage()
+    fautif, saisie = "", request.POST.get("credits", "")
     if request.method == "POST":
         try:
             credits_ht = int(request.POST.get("credits", ""))
@@ -33,12 +35,15 @@ def recharger(request):
             )
         except services.RechargementRefuse as refus:
             messages.error(request, str(refus))
+            fautif = refus.champ
         else:
             return redirect(adresse)
     contexte = {
         "fournisseurs": fournisseurs.actifs(),
         "reglage": reglage,
         "pas": services.pas_d_achat(reglage),
+        "fautif": fautif,
+        "saisie": saisie,
     }
     return render(request, "paiements/recharger.html", contexte)
 
@@ -98,11 +103,29 @@ def simuler(request, reference: str):
 
 # Factures (T-88)
 
+TAILLE_FACTURES = 20
+
 
 @permission_requise("credits.consulter")
 def factures(request):
     # paiements_facture est cloisonnée : seules celles du compte remontent.
-    contexte = {"factures": selectors.factures(request.user.client)}
+    taille = pagination.taille_page(request.GET.get("taille"), TAILLE_FACTURES)
+    erreur = ""
+    try:
+        lues, suivante = selectors.factures(
+            request.user.client, apres=request.GET.get("apres", ""), lignes=taille.lignes
+        )
+    except pagination.CurseurInvalide as refus:
+        erreur, lues, suivante = str(refus), [], ""
+    contexte = {
+        "factures": lues,
+        # Sans export des factures côté client, la suite reste offerte même après
+        # « tous » : chaque lecture garde sa borne de 10 000 lignes.
+        "suivante": suivante,
+        "taille": taille,
+        "tailles": pagination.CHOIX,
+        "erreur": erreur,
+    }
     return render(request, "paiements/factures.html", contexte)
 
 

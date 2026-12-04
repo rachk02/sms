@@ -1,23 +1,49 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% load humanize droits %}
+{% block titre %}Factures{% endblock %}
+{% block actif_factures %} aria-current="page"{% endblock %}
 {% block contenu %}
-<h1 class="mb-1 text-2xl font-semibold">Factures</h1>
-<p class="mb-6 text-sm text-slate-600">Une facture par achat de crédits, acquittée ; un avoir quand une facture est corrigée.</p>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Espace client</p>
+    <h1>Factures</h1>
+    <p class="explication">Une facture par achat de crédits, acquittée&nbsp;; un avoir quand une facture est corrigée.</p>
+  </div>
+  {% if user|peut:"credits.recharger" %}<a class="bouton" href="{% url 'recharger' %}">Recharger mes crédits</a>{% endif %}
+</div>
+{% if erreur %}<p class="message erreur" role="alert">{{ erreur }}</p>{% endif %}
 {% if factures %}
-  <table class="w-full max-w-3xl text-left text-sm">
-    <thead class="text-slate-600"><tr><th class="py-1">Numéro</th><th class="py-1">Émise le</th><th class="py-1">Hors taxes</th><th class="py-1">TTC</th><th class="py-1"></th></tr></thead>
-    <tbody>
+  <div class="entete-liste">
+    <p>Des plus récentes aux plus anciennes.</p>
+    <div class="outils">
+      <form method="get" action="{% url 'factures' %}">
+        <label class="champ par-page">Lignes par page
+          <select name="taille" x-data @change="$el.form.requestSubmit()">
+            {% include "espace/_tailles.html" %}
+          </select>
+        </label>
+        <noscript><button class="bouton second" type="submit">Afficher</button></noscript>
+      </form>
+    </div>
+  </div>
+  <table class="tableau">
+    <thead><tr><th>Numéro</th><th>Émise le</th><th class="nombre">Hors taxes</th><th class="nombre">TTC</th><th><span class="sr">Action</span></th></tr></thead>
+    <tbody id="lignes-factures">
       {% for facture in factures %}
-        <tr class="border-t border-slate-200">
-          <td class="py-1">{{ facture.get_type_display }} {{ facture.numero }}</td>
-          <td class="py-1">{{ facture.emise_le|date:"d/m/Y" }}</td>
-          <td class="py-1">{{ facture.montant_ht }} FCFA</td>
-          <td class="py-1">{{ facture.montant_ttc }} FCFA</td>
-          <td class="py-1"><a class="underline" href="{% url 'facture' facture.id %}">Télécharger</a></td>
-        </tr>
+        <tr><td>{{ facture.get_type_display }} {{ facture.numero }}</td><td data-libelle="Émise le">{{ facture.emise_le|date:"d/m/Y" }}</td><td class="nombre" data-libelle="Hors taxes">{{ facture.montant_ht|intcomma }} FCFA</td><td class="nombre" data-libelle="TTC">{{ facture.montant_ttc|intcomma }} FCFA</td><td class="action"><a class="lien-action" href="{% url 'facture' facture.id %}">Télécharger</a></td></tr>
       {% endfor %}
+      {% if suivante %}
+        <tr class="suite" id="suite">
+          <td colspan="5">
+            <a href="{% url 'factures' %}?taille={{ taille.code }}&amp;apres={{ suivante }}"
+               hx-get="{% url 'factures' %}?taille={{ taille.code }}&amp;apres={{ suivante }}"
+               hx-select="#lignes-factures > tr" hx-target="#suite" hx-swap="outerHTML">Afficher la suite</a>
+          </td>
+        </tr>
+      {% endif %}
     </tbody>
   </table>
-{% else %}
-  <p class="text-sm">Aucune facture pour l'instant. Elle est émise après chaque achat de crédits confirmé.</p>
+{% elif not erreur %}
+  <p class="vide">Aucune facture pour l'instant. Elle est émise après chaque achat de crédits confirmé.</p>
 {% endif %}
 {% endblock %}

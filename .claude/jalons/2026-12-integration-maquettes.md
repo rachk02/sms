@@ -33,6 +33,7 @@
 - 2026-12-04 12:50:40 : Lot 1 intégré (tableau de bord, contacts), pagination 10/20/50/100/tous sur répertoire et liste noire, export de la liste noire ; commit à suivre.
 - 2026-12-04 12:51:12 : Lot 1 poussé, commit f4f40eb.
 - 2026-12-04 13:31:40 : Lot 2 intégré (expéditeurs, journal, fiche d'un message), journal 10/20/50/100/tous, motifs en clair, réseaux en nom propre.
+- 2026-12-04 13:43:46 : Lot 3 intégré (rechargement, paiement, factures paginées), montants groupés par milliers.
 
 ## Reste à faire et risques
 

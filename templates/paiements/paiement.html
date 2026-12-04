@@ -1,6 +1,13 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% load humanize %}
+{% block titre %}Rechargement de {{ transaction.credits|intcomma }} FCFA{% endblock %}
 {% block contenu %}
-<h1 class="mb-1 text-2xl font-semibold">Rechargement de {{ transaction.credits }} FCFA</h1>
-<p class="mb-6 text-sm text-slate-600">Montant payé : {{ transaction.montant }} FCFA ; référence {{ transaction.reference_transaction|default:"en cours d'attribution" }}.</p>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre"><a href="{% url 'recharger' %}">Recharger mes crédits</a></p>
+    <h1>Rechargement de {{ transaction.credits|intcomma }} FCFA</h1>
+    <p class="explication">Montant payé&nbsp;: {{ transaction.montant|intcomma }} FCFA&nbsp;; référence {{ transaction.reference_transaction|default:"en cours d'attribution" }}.</p>
+  </div>
+</div>
 {% include "paiements/_statut.html" %}
 {% endblock %}

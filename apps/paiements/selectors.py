@@ -2,8 +2,12 @@
 
 from dataclasses import dataclass, field
 
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+
+from apps.core import pagination
+from apps.core.montants import en_chiffres
 
 from .models import Facture, Transaction
 
@@ -28,7 +32,7 @@ def suivi(transaction_: Transaction, maintenant=None) -> Suivi:
     if transaction_.etat == Etat.CONFIRME:
         return Suivi(
             "Rechargement confirmé",
-            f"{transaction_.credits} FCFA de crédits sont portés à votre solde.",
+            f"{en_chiffres(transaction_.credits)} FCFA de crédits sont portés à votre solde.",
             termine=True,
             reussi=True,
             suites=[("Composer une campagne", reverse("campagne-nouvelle")), recharger],
@@ -60,6 +64,16 @@ def suivi(transaction_: Transaction, maintenant=None) -> Suivi:
     )
 
 
-def factures(client, limite: int = 200):
-    """Les factures et avoirs du compte, les plus récents d'abord."""
-    return list(Facture.objects.filter(client=client).order_by("-emise_le", "-id")[:limite])
+def factures(client, *, apres: str = "", lignes: int):
+    """Une page des factures et avoirs du compte, les plus récents d'abord, par
+    curseur sur (emise_le, id), et le curseur de la suivante (vide à la dernière).
+    Lève pagination.CurseurInvalide sur un curseur trafiqué."""
+    requete = Facture.objects.filter(client=client)
+    if apres:
+        instant, identifiant = pagination.decoder(apres)
+        requete = requete.filter(Q(emise_le__lt=instant) | Q(emise_le=instant, id__lt=identifiant))
+    lues = list(requete.order_by("-emise_le", "-id")[: lignes + 1])
+    if len(lues) <= lignes:
+        return lues, ""
+    derniere = lues[lignes - 1]
+    return lues[:lignes], pagination.coder(derniere.emise_le, derniere.id)

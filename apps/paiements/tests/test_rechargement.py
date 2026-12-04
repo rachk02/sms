@@ -4,6 +4,7 @@ Le test lit la base par la connexion du worker : sous le rôle applicatif, sans
 client posé, le cloisonnement lui masquerait tout.
 """
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -16,7 +17,7 @@ from apps.comptes.services import creer_client, creer_utilisateur
 from apps.core.redis import client_redis
 from apps.credits.models import Ecriture
 from apps.paiements import fournisseurs, services
-from apps.paiements.models import Reglage, Transaction
+from apps.paiements.models import Facture, Reglage, Transaction
 
 pytestmark = pytest.mark.django_db(transaction=True, databases=["default", "worker"])
 
@@ -203,3 +204,46 @@ def test_la_confirmation_ne_part_pas_vers_un_initiateur_retire(
     services.relancer()
     livrer_courriels()
     assert [m.to for m in mail.outbox] == [["admin@fasoriz.bf"]]
+
+
+def test_un_montant_refuse_garde_la_saisie_et_marque_le_champ(client):
+    client.force_login(_membre())
+    page = client.post("/paiements/recharger", {"credits": "125", "fournisseur": "simule"})
+    contenu = page.content.decode()
+    assert "multiples de 50" in contenu and 'value="125"' in contenu
+    assert 'aria-invalid="true"' in contenu and "bouton pavot" in contenu
+
+
+def test_les_factures_se_lisent_par_pages_choisies(client):
+    membre = _membre()
+    debut = timezone.now() - timedelta(days=30)
+    for rang in range(12):
+        achat = Transaction.objects.using("worker").create(
+            client_id=membre.client_id,
+            fournisseur=Transaction.Fournisseur.SIMULE,
+            reference_transaction=f"SIM-{rang:04d}",
+            montant=11_800,
+            credits=10_000,
+            etat=Etat.CONFIRME,
+        )
+        Facture.objects.using("worker").create(
+            client_id=membre.client_id,
+            transaction=achat,
+            serie="F",
+            annee=2026,
+            sequence=rang + 1,
+            numero=f"F-2026-{rang + 1:06d}",
+            emise_le=debut + timedelta(days=rang),
+            montant_ht=10_000,
+            taux_tva=18,
+            tva=1_800,
+            montant_ttc=11_800,
+            mentions={},
+        )
+    client.force_login(membre)
+    page = client.get("/paiements/factures", {"taille": "10"}).content.decode()
+    assert page.count("Télécharger</a>") == 10 and "11\xa0800 FCFA" in page
+    assert "F-2026-000012" in page and "F-2026-000001" not in page
+    suivante = re.search(r"taille=10&amp;apres=([\w-]+)", page).group(1)
+    suite = client.get("/paiements/factures", {"taille": "10", "apres": suivante}).content.decode()
+    assert suite.count("Télécharger</a>") == 2 and "F-2026-000001" in suite

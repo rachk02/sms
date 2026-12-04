@@ -30,6 +30,7 @@ from django.utils import timezone
 from apps.core.audit import auditer
 from apps.core.courriels import envoyer
 from apps.core.evenements import publier
+from apps.core.montants import en_chiffres
 from apps.credits import services as credits
 from apps.fichiers.models import Fichier
 from apps.fichiers.services import FichierRefuse, deposer
@@ -186,7 +187,12 @@ def _confirmer(transaction_: Transaction, statut: fournisseurs.Statut) -> None:
 
 
 class RechargementRefuse(ValueError):
-    pass
+    """`champ` nomme la saisie fautive, pour la marquer dans l'écran : le montant
+    de crédits, sauf mention contraire."""
+
+    def __init__(self, message: str = "", champ: str = "credits"):
+        super().__init__(message)
+        self.champ = champ
 
 
 @dataclass(frozen=True)
@@ -240,11 +246,17 @@ def montants(credits_ht: int, reglage_: Reglage | None = None, *, bornes=True) -
         raise RechargementRefuse("Le montant de crédits est un nombre entier de FCFA.")
     pas = pas_d_achat(reglage_)
     if credits_ht % pas:
-        raise RechargementRefuse(f"Les crédits s'achètent par multiples de {pas} FCFA.")
+        raise RechargementRefuse(
+            f"Les crédits s'achètent par multiples de {en_chiffres(pas)} FCFA."
+        )
     if bornes and reglage_.credits_min is not None and credits_ht < reglage_.credits_min:
-        raise RechargementRefuse(f"Rechargement minimal : {reglage_.credits_min} FCFA.")
+        raise RechargementRefuse(
+            f"Rechargement minimal : {en_chiffres(reglage_.credits_min)} FCFA."
+        )
     if bornes and reglage_.credits_max is not None and credits_ht > reglage_.credits_max:
-        raise RechargementRefuse(f"Rechargement maximal : {reglage_.credits_max} FCFA.")
+        raise RechargementRefuse(
+            f"Rechargement maximal : {en_chiffres(reglage_.credits_max)} FCFA."
+        )
     tva = credits_ht * reglage_.taux_tva // 100 if reglage_.tva_active else 0
     return Montants(credits_ht, tva, credits_ht + tva)
 
@@ -255,7 +267,7 @@ def initier(client, *, credits_ht: int, fournisseur_nom: str, auteur) -> tuple[T
     sa référence. Rend l'adresse où envoyer le client payer."""
     fournisseur = fournisseurs.actifs().get(fournisseur_nom)
     if fournisseur is None:
-        raise RechargementRefuse("Moyen de paiement indisponible.")
+        raise RechargementRefuse("Moyen de paiement indisponible.", champ="fournisseur")
     reglage_ = reglage()
     calcul = montants(credits_ht, reglage_)
     transaction_ = Transaction.objects.create(

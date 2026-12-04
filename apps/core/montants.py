@@ -89,3 +89,9 @@ def francs_cfa(montant: int) -> str:
     if montant >= 10**6 and montant % 10**6 == 0:
         return f"{lettres} de francs CFA"
     return f"{lettres} franc{'s' if montant > 1 else ''} CFA"
+
+
+def en_chiffres(montant: int) -> str:
+    """« 50 000 » : les milliers séparés par une espace insécable, comme les
+    gabarits les écrivent (intcomma), pour les textes composés par un service."""
+    return f"{montant:,}".replace(",", " ")

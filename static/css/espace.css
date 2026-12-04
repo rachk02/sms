@@ -457,3 +457,12 @@ body > main { flex: 1 0 auto; width: 100%; }
 .details dt { font-size: 14px; color: var(--ecorce); }
 .signaler { margin: 24px 0 40px; }
 .avis + .carte { margin-top: 12px; }
+
+/* Lot 3 des maquettes : rechargement, suivi d'un paiement, factures. */
+.carte.etroite { max-width: 620px; }
+.carte.large-statut { max-width: 820px; }
+.aide-champ { margin-top: 8px; }
+fieldset.moyens { border: 0; padding: 0; margin: 24px 0 0; }
+fieldset.moyens legend { padding: 0; margin: 0 0 10px; font-size: 15px; font-weight: 500; color: var(--ecorce); }
+.choix input[aria-invalid="true"] { outline: 1px solid var(--pavot); outline-offset: 2px; }
+.carte > p.statut-texte { margin: 0; color: var(--foret); }
