@@ -466,3 +466,25 @@ fieldset.moyens { border: 0; padding: 0; margin: 24px 0 0; }
 fieldset.moyens legend { padding: 0; margin: 0 0 10px; font-size: 15px; font-weight: 500; color: var(--ecorce); }
 .choix input[aria-invalid="true"] { outline: 1px solid var(--pavot); outline-offset: 2px; }
 .carte > p.statut-texte { margin: 0; color: var(--foret); }
+
+/* Lot 4 des maquettes : support. */
+.champs-pile { display: grid; gap: 20px; }
+label.champ > .note { margin: 0; }
+label.champ > .erreur-texte { font-size: 15px; }
+.champ textarea.redaction { font-family: "Manrope", system-ui, sans-serif; font-size: 17px; }
+.champ textarea.redaction.courte { min-height: 120px; }
+.carte > .message.erreur.bloc-erreur { margin: 0 0 20px; }
+.avis.contexte { margin-bottom: 12px; }
+.avis.contexte + .carte { margin-top: 0; }
+.avis .avis-titre { margin: 0; }
+.avis-sous { margin: 4px 0 12px; }
+.contexte-lignes { gap: 4px 24px; font-size: 14px; margin: 0; }
+.contexte-lignes dt { display: inline; color: var(--sable-mouille); }
+.contexte-lignes dd { display: inline; margin: 0; }
+.avis.avis-fil { margin-bottom: 20px; }
+.fil { display: grid; gap: 12px; margin: 0; padding: 0; }
+.fil > li { list-style: none; }
+.fil > .carte + .carte { margin-top: 0; }
+.fil .fil-auteur { margin: 0 0 6px; }
+.fil .fil-corps { margin: 0; white-space: pre-wrap; }
+.fil .fil-piece { margin: 8px 0 0; }

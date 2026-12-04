@@ -7,6 +7,7 @@ from django.shortcuts import redirect, render
 from django.utils.dateparse import parse_datetime
 
 from apps.comptes.permissions import permission_requise
+from apps.core import pagination
 from apps.fichiers.services import FichierRefuse
 
 from . import selectors, services
@@ -15,11 +16,23 @@ from .forms import OuvertureForm, ReponseForm
 
 @permission_requise("support.consulter")
 def liste(request):
-    return render(
-        request,
-        "support/liste.html",
-        {"tickets": selectors.tickets_du_compte(request.user.client_id)},
-    )
+    taille = pagination.taille_page(request.GET.get("taille"), selectors.TAILLE_LISTE)
+    erreur = ""
+    try:
+        tickets, suivante = selectors.tickets_du_compte(
+            request.user.client_id, apres=request.GET.get("apres", ""), lignes=taille.lignes
+        )
+    except pagination.CurseurInvalide as refus:
+        erreur, tickets, suivante = str(refus), [], ""
+    contexte = {
+        "tickets": tickets,
+        # Comme aux factures : sans export, la suite reste offerte après « tous ».
+        "suivante": suivante,
+        "taille": taille,
+        "tailles": pagination.CHOIX,
+        "erreur": erreur,
+    }
+    return render(request, "support/liste.html", contexte)
 
 
 def _contexte(client_id, donnees) -> tuple[dict, str]:
@@ -86,7 +99,11 @@ def nouveau(request):
     return render(
         request,
         "support/nouveau.html",
-        {"formulaire": formulaire, "contexte": contexte, "rattache": rattache},
+        {
+            "formulaire": formulaire,
+            "rattache": rattache,
+            "lignes_contexte": selectors.contexte_lisible(contexte) if rattache else [],
+        },
     )
 
 

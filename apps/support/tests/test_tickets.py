@@ -136,6 +136,12 @@ def test_un_ticket_ouvert_depuis_une_fiche_message_porte_son_contexte(
     adresse = f"/support/nouveau?{urlencode({'message': message.id, 'recu': recu})}"
     page = client.get(adresse)
     assert page.status_code == 200 and connecteur.nom in page.content.decode()
+    # Le contexte se lit en clair ; celui joint au ticket garde ses codes.
+    lu = page.content.decode()
+    assert "<dt>Réseau :</dt> <dd>Orange</dd>" in lu
+    assert "<dt>État :</dt> <dd>Non livré</dd>" in lu
+    assert "<dt>Référence chez l&#x27;opérateur :</dt> <dd>A1B2C3</dd>" in lu
+    assert "message_id" not in lu and "historique" not in lu
 
     # Le client ne saisit que la catégorie, l'objet et sa demande.
     reponse = client.post(
@@ -302,6 +308,8 @@ def test_une_note_interne_n_est_jamais_montree_au_client(
         page = client.get(adresse).content.decode()
         assert "Nous regardons votre accès." in page
         assert "surveiller de près" not in page
+        # Les réponses de l'équipe sont signées du nom de la marque.
+        assert "Sira, le" in page and "EL-IMMEKA" not in page
     livrer_courriels()
     assert all("surveiller de près" not in m.body for m in mail.outbox)
     # Une note interne ne compte pas comme première réponse ; la réponse publique, si.
@@ -382,3 +390,70 @@ def test_un_membre_retire_ne_recoit_plus_le_fil_du_support(compte, membre, agent
     livrer_courriels()
     assert [m.to for m in mail.outbox] == [["chef@fasoriz.bf"]]
     assert all("awa@fasoriz.bf" not in m.to for m in mail.outbox)
+
+
+def test_la_liste_se_pagine_par_curseur(client, compte, membre):
+    for rang in range(12):
+        services.ouvrir(
+            client=compte,
+            demandeur=membre,
+            categorie=C.USAGE,
+            objet=f"Question {rang:02d}",
+            corps="Bonjour.",
+            maintenant=LUNDI_9H + timedelta(minutes=rang),
+        )
+    client.force_login(membre)
+    premiere = client.get("/support?taille=10").content.decode()
+    assert premiere.count('data-libelle="Objet"') == 10
+    assert "Question 11" in premiere and "Question 01" not in premiere
+    assert "Afficher la suite" in premiere
+    apres = premiere.split("apres=")[1].split('"')[0]
+    suite = client.get(f"/support?taille=10&apres={apres}").content.decode()
+    assert suite.count('data-libelle="Objet"') == 2
+    assert "Question 01" in suite and "Question 00" in suite
+    assert "Afficher la suite" not in suite
+    tous = client.get("/support?taille=tous").content.decode()
+    assert tous.count('data-libelle="Objet"') == 12
+    trafique = client.get("/support?apres=nimporte-quoi")
+    assert trafique.status_code == 200 and 'role="alert"' in trafique.content.decode()
+
+
+def test_une_demande_incomplete_signale_ses_champs(client, membre):
+    client.force_login(membre)
+    page = client.post("/support/nouveau", {}).content.decode()
+    for nom in ("categorie", "objet", "corps"):
+        balise = page.split(f'name="{nom}"')[1].split(">")[0]
+        assert 'aria-invalid="true"' in balise
+    assert page.count('class="erreur-texte"') == 3
+    assert not Ticket.objects.exists()
+
+
+def test_le_contexte_d_une_campagne_se_lit_en_clair():
+    from apps.support.selectors import contexte_lisible
+
+    lignes = dict(
+        contexte_lisible(
+            {
+                "objet": "campagne",
+                "campagne_id": str(uuid.uuid4()),
+                "nom": "Rappel",
+                "type": "MARKETING",
+                "etat": "TERMINEE",
+                "expediteur": "",
+                "destinataires_prevus": 12345,
+                "cout_estime": 308625,
+                "cout_reel": None,
+                "terminee_le": "2026-12-03T09:12:04+00:00",
+                "livres": 0,
+            }
+        )
+    )
+    assert lignes == {
+        "Campagne": "Rappel",
+        "Type": "Marketing",
+        "État": "Terminée",
+        "Destinataires prévus": "12 345",
+        "Coût estimé": "308 625 FCFA",
+        "Terminée le": "03/12/2026 à 09:12",
+        "Livrés": "0",
+    }

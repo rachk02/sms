@@ -10,7 +10,9 @@ class OuvertureForm(forms.Form):
         help_text="Elle fixe la priorité et le délai de première réponse.",
     )
     objet = forms.CharField(label="Objet", max_length=200)
-    corps = forms.CharField(label="Votre demande", widget=forms.Textarea(attrs={"rows": 6}))
+    corps = forms.CharField(
+        label="Votre demande", widget=forms.Textarea(attrs={"rows": 6, "class": "redaction"})
+    )
     piece = forms.FileField(label="Pièce jointe (PDF, JPEG ou PNG, 5 Mo au plus)", required=False)
     # L'objet d'où le ticket est ouvert : relu côté serveur, sur le compte.
     message = forms.UUIDField(required=False, widget=forms.HiddenInput)
@@ -19,5 +21,8 @@ class OuvertureForm(forms.Form):
 
 
 class ReponseForm(forms.Form):
-    corps = forms.CharField(label="Votre réponse", widget=forms.Textarea(attrs={"rows": 4}))
+    corps = forms.CharField(
+        label="Votre réponse",
+        widget=forms.Textarea(attrs={"rows": 4, "class": "redaction courte"}),
+    )
     piece = forms.FileField(label="Pièce jointe (PDF, JPEG ou PNG, 5 Mo au plus)", required=False)

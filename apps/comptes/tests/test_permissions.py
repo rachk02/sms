@@ -103,6 +103,7 @@ ATTENDUS = {
     "contacts-listes": ("get", {ANONYME: CONNEXION, UTILISATEUR: 200, ADMIN: 200}),
     "contacts-liste-supprimer": ("post", {ANONYME: CONNEXION, UTILISATEUR: 404, ADMIN: 404}),
     "contacts-liste-noire": ("get", {ANONYME: CONNEXION, UTILISATEUR: 200, ADMIN: 200}),
+    "contacts-liste-noire-exporter": ("get", {ANONYME: CONNEXION, UTILISATEUR: 200, ADMIN: 200}),
     "contacts-champs": ("get", {ANONYME: CONNEXION, UTILISATEUR: 403, ADMIN: 200}),
     "contacts-champ-supprimer": ("post", {ANONYME: CONNEXION, UTILISATEUR: 403, ADMIN: 404}),
     "expediteurs": ("get", {ANONYME: CONNEXION, UTILISATEUR: 200, ADMIN: 200}),

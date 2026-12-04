@@ -1,0 +1,4 @@
+<label class="champ{% if champ.widget_type == 'clearablefile' or champ.widget_type == 'file' %} fichier{% endif %}">{{ champ.label }}{{ champ }}{% if champ.help_text %}
+  <span class="note aide-champ" id="{{ champ.auto_id }}_helptext">{{ champ.help_text }}</span>{% endif %}{% for erreur in champ.errors %}
+  <span class="erreur-texte">{{ erreur }}</span>{% endfor %}
+</label>
