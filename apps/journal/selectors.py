@@ -15,6 +15,7 @@ from apps.core.etats import Etat
 from apps.core.numeros import NumeroInvalide, normaliser
 from apps.core.tableur import ligne as ligne_csv
 from apps.telecom import correlation
+from apps.telecom.noms import nom_reseau
 from apps.telecom.supervision import etat_publie
 
 from .models import HORS_CAMPAGNE, Compteur, Evenement, Message
@@ -226,7 +227,11 @@ TAILLE_PAGE = 50
 
 
 class RechercheRefusee(ValueError):
-    pass
+    """`champ` nomme le filtre fautif quand il y en a un, pour le signaler dans l'écran."""
+
+    def __init__(self, message: str = "", champ: str = ""):
+        super().__init__(message)
+        self.champ = champ
 
 
 @dataclass(frozen=True)
@@ -283,21 +288,21 @@ def lire_filtres(params, maintenant: datetime | None = None) -> Filtres:
     try:
         depart, arrivee = periode_d_export(debut, fin)
     except ValueError as refus:
-        raise RechercheRefusee(str(refus)) from None
+        raise RechercheRefusee(str(refus), champ="dates") from None
     etat = params.get("etat", "")
     if etat and etat not in Etat.values:
-        raise RechercheRefusee("État inconnu.")
+        raise RechercheRefusee("État inconnu.", champ="etat")
     campagne = params.get("campagne", "").strip()
     try:
         campagne_id = uuid.UUID(campagne) if campagne else None
     except ValueError:
-        raise RechercheRefusee("Identifiant de campagne invalide.") from None
+        raise RechercheRefusee("Identifiant de campagne invalide.", champ="campagne") from None
     numero = params.get("numero", "").strip()
     if numero:
         try:
             numero = normaliser(numero)
         except NumeroInvalide:
-            raise RechercheRefusee(f"Numéro invalide : {numero}.") from None
+            raise RechercheRefusee(f"Numéro invalide : {numero}.", champ="numero") from None
     return Filtres(depart, arrivee, debut, fin, etat, campagne_id, numero)
 
 
@@ -370,7 +375,26 @@ def rechercher(client_id, filtres: Filtres, apres: str | None = None, taille: in
     curseur sur (date de réception, id) : la page cent coûte la page une."""
     lot = list(requete_de_recherche(client_id, filtres, apres)[: taille + 1])
     suivant = _curseur(lot[taille - 1]) if len(lot) > taille else None
+    for message in lot:
+        message.motif_lisible = libelle_motif(message.motif_echec)
     return Page(lot[:taille], suivant)
+
+
+# Libellés courts des motifs posés par la plateforme, pour la colonne État du
+# journal et la fiche (décision de l'utilisateur du 4 décembre 2026). Les codes
+# rendus par l'opérateur (UNDELIV, EXPIRED...) restent tels quels : ce sont ses mots.
+LIBELLES_MOTIFS = {
+    "LISTE_NOIRE": "Liste noire",
+    "EXPEDITEUR_NON_APPROUVE": "Expéditeur non approuvé",
+    "BAC_A_SABLE_NUMERO_NON_VERIFIE": "Bac à sable : numéro non vérifié",
+    "ANNULE_PAR_LE_CLIENT": "Annulé avec la campagne",
+    "RETENU_PAR_LE_CLIENT": "Retenu : campagne en pause",
+    "SOUMISSION_INTERROMPUE_SORT_INCONNU": "Soumission interrompue",
+}
+
+
+def libelle_motif(code: str) -> str:
+    return LIBELLES_MOTIFS.get(code, code)
 
 
 # Fiche d'un message (T-94)
@@ -432,6 +456,10 @@ class Fiche:
     latence_s: float | None
     diagnostic: str
 
+    @property
+    def motif(self) -> str:
+        return libelle_motif(self.message.motif_echec)
+
     def contexte_ticket(self) -> dict:
         """Ce qu'un ticket ouvert depuis la fiche emporte, sans saisie (T-102)."""
         m = self.message
@@ -472,7 +500,8 @@ def _reponse_operateur(etapes: list) -> str:
 def diagnostic(message: Message, etapes: list) -> str:
     """Pourquoi ce message en est là, en une ou deux phrases : la question la
     plus fréquente posée au support."""
-    etat, reseau = message.etat, message.operateur or "le réseau"
+    etat = message.etat
+    reseau = nom_reseau(message.operateur) if message.operateur else "le réseau"
     explication = EXPLICATIONS.get(message.motif_echec, "")
     reponse = _reponse_operateur(etapes)
     if etat in (Etat.RECU, Etat.EN_FILE):

@@ -102,7 +102,7 @@ def test_la_fiche_dit_pourquoi_le_message_n_est_pas_arrive(compte, liaison):
     fiche = selectors.fiche(compte.id, message.id, message.date_reception)
     assert [e.etat for e in fiche.etapes] == [Etat.RECU, Etat.SOUMIS, Etat.NON_LIVRE]
     assert fiche.liaison == liaison.nom
-    assert "ORANGE a renoncé à le livrer" in fiche.diagnostic
+    assert "Orange a renoncé à le livrer" in fiche.diagnostic
     assert "UNDELIV" in fiche.diagnostic
 
     contexte = fiche.contexte_ticket()

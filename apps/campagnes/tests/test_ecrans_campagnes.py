@@ -336,4 +336,4 @@ def test_sans_grille_publiee_le_brouillon_explique_le_refus(client, membre):
     with override_settings(SMS_PRIX_SEGMENT_PROVISOIRE=None):
         reponse = client.get(f"/campagnes/{campagne.id}")
     assert reponse.status_code == 200
-    assert "Aucun tarif en vigueur pour le réseau ORANGE (BF)." in reponse.content.decode()
+    assert "Aucun tarif en vigueur pour le réseau Orange (BF)." in reponse.content.decode()

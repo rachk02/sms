@@ -432,3 +432,28 @@ body > main { flex: 1 0 auto; width: 100%; }
   .tableau td[data-libelle]:empty { display: none; }
   .suite td { text-align: left; }
 }
+
+/* Lot 2 des maquettes : identifiants d'expéditeur, journal, fiche d'un message. */
+.cellule-bouton { display: flex; align-items: flex-end; }
+.cellule-bouton .bouton { width: 100%; }
+.marge-28.avis, .marge-28.message.erreur { margin-top: 28px; }
+.tableau td.ligne-vide { font-weight: 400; color: var(--ecorce); }
+.pages { display: flex; gap: 24px; margin-top: 20px; }
+.tableau td.reseau { vertical-align: top; }
+.tableau tr.haut td { vertical-align: top; }
+.tableau .libelle-exp { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+.tableau .sous.fort { color: var(--foret); }
+.tableau .pastille + .sous { margin-top: 6px; }
+.carte > .aide-declaration { margin: 0 0 20px; color: var(--ecorce); }
+.champ .mono-saisie { font-family: "Geist Mono", ui-monospace, monospace; }
+.declaration { margin-top: 40px; }
+.avis-titre { margin: 0 0 4px; font-weight: 600; }
+.diagnostic { margin: 0; font-size: 18px; }
+.historique { list-style: none; margin: 0; padding: 0; }
+.historique li { padding: 14px 0; border-bottom: 1px solid rgba(60, 66, 53, .16); }
+.historique li:last-child { border-bottom: 0; }
+.historique .sous { display: block; margin-top: 2px; font-size: 14px; color: var(--ecorce); }
+.details dd { margin: 4px 0 0; font-size: 17px; font-weight: 500; }
+.details dt { font-size: 14px; color: var(--ecorce); }
+.signaler { margin: 24px 0 40px; }
+.avis + .carte { margin-top: 12px; }

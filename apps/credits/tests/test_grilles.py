@@ -186,7 +186,7 @@ def test_une_grille_sans_version_publiee_n_est_jamais_appliquee(
     publique, client, agent, sans_secours
 ):
     _version(publique, PRIX)  # brouillon complet, jamais publié
-    with pytest.raises(tarifs.AucunTarif, match="Aucun tarif en vigueur pour le réseau ORANGE"):
+    with pytest.raises(tarifs.AucunTarif, match="Aucun tarif en vigueur pour le réseau Orange"):
         tarifs.prix_segment(client.id, "ORANGE")
 
 

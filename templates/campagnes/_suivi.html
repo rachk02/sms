@@ -40,7 +40,7 @@
     <thead><tr><th>Réseau</th><th>Expéditeur</th><th class="nombre">Partis</th></tr></thead>
     <tbody>
       {% for operateur, expediteur, nombre in suivi.par_expediteur %}
-        <tr><td>{{ operateur }}</td><td data-libelle="Expéditeur">{{ expediteur }}</td><td class="nombre" data-libelle="Partis">{{ nombre }}</td></tr>
+        <tr><td>{{ operateur|title }}</td><td data-libelle="Expéditeur">{{ expediteur }}</td><td class="nombre" data-libelle="Partis">{{ nombre }}</td></tr>
       {% empty %}
         <tr><td colspan="3">Aucun message parti pour l'instant.</td></tr>
       {% endfor %}

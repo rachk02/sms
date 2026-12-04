@@ -1,65 +1,62 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% load humanize %}
+{% block titre %}Journal des messages{% endblock %}
+{% block actif_journal %} aria-current="page"{% endblock %}
 {% block contenu %}
-<h1 class="mb-4 text-2xl font-semibold">Journal des messages</h1>
-
-<form method="get" action="{% url 'journal' %}" class="mb-4 grid grid-cols-1 gap-3 rounded border border-slate-200 bg-white p-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
-  <label class="flex flex-col gap-1">Du
-    <input type="date" name="debut" required value="{% if filtres %}{{ filtres.jour_debut }}{% else %}{{ saisie.debut }}{% endif %}" class="rounded border border-slate-300 px-2 py-1">
-  </label>
-  <label class="flex flex-col gap-1">Au
-    <input type="date" name="fin" required value="{% if filtres %}{{ filtres.jour_fin }}{% else %}{{ saisie.fin }}{% endif %}" class="rounded border border-slate-300 px-2 py-1">
-  </label>
-  <label class="flex flex-col gap-1">État
-    <select name="etat" class="rounded border border-slate-300 px-2 py-1">
-      <option value="">Tous</option>
-      {% for valeur, libelle in etats %}<option value="{{ valeur }}"{% if valeur == saisie.etat %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
-    </select>
-  </label>
-  <label class="flex flex-col gap-1">Campagne (identifiant)
-    <input type="text" name="campagne" value="{{ saisie.campagne }}" class="rounded border border-slate-300 px-2 py-1">
-  </label>
-  <label class="flex flex-col gap-1">Numéro
-    <input type="tel" name="numero" value="{{ saisie.numero }}" class="rounded border border-slate-300 px-2 py-1">
-  </label>
-  <div class="flex items-end"><button type="submit" class="rounded bg-slate-900 px-4 py-1.5 text-white">Rechercher</button></div>
+<div class="titre-ligne">
+  <div>
+    <p class="surtitre">Espace client</p>
+    <h1>Journal des messages</h1>
+  </div>
+</div>
+<form class="carte" id="filtres-journal" method="get" action="{% url 'journal' %}">
+  <div class="grille g6">
+    <label class="champ">Du<input type="date" name="debut" required value="{% if filtres %}{{ filtres.jour_debut }}{% else %}{{ saisie.debut }}{% endif %}"{% if champ_fautif == "dates" %} aria-invalid="true" aria-describedby="erreur-journal"{% endif %}></label>
+    <label class="champ">Au<input type="date" name="fin" required value="{% if filtres %}{{ filtres.jour_fin }}{% else %}{{ saisie.fin }}{% endif %}"{% if champ_fautif == "dates" %} aria-invalid="true" aria-describedby="erreur-journal"{% endif %}></label>
+    <label class="champ">État
+      <select name="etat"{% if champ_fautif == "etat" %} aria-invalid="true" aria-describedby="erreur-journal"{% endif %}>
+        <option value="">Tous</option>
+        {% for valeur, libelle in etats %}<option value="{{ valeur }}"{% if valeur == saisie.etat %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="champ">Campagne (identifiant)<input type="text" name="campagne" value="{{ saisie.campagne }}"{% if champ_fautif == "campagne" %} aria-invalid="true" aria-describedby="erreur-journal"{% endif %}></label>
+    <label class="champ">Numéro<input type="tel" name="numero" value="{{ saisie.numero }}"{% if champ_fautif == "numero" %} aria-invalid="true" aria-describedby="erreur-journal"{% endif %}></label>
+    <div class="cellule-bouton"><button class="bouton" type="submit">Rechercher</button></div>
+  </div>
 </form>
 
 {% if erreur %}
-  <p class="mb-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">{{ erreur }}</p>
+  <p class="message erreur marge-28" role="alert" id="erreur-journal">{{ erreur }}</p>
 {% elif seuil %}
-  <div class="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-    La période couvre {{ filtres.jours }} jours : au-delà de 31 jours, la recherche ne s'affiche pas à l'écran.
-    <a class="underline" href="{% url 'journal-export' %}?{{ export }}">Exporter ces messages en CSV</a> (un an au plus), ou réduisez la période.
-  </div>
+  <div class="avis marge-28" role="status">La période couvre {{ filtres.jours }} jours : au-delà de 31 jours, la recherche ne s'affiche pas à l'écran. <a href="{% url 'journal-export' %}?{{ export }}">Exporter ces messages en CSV</a> (un an au plus), ou réduisez la période.</div>
 {% elif page %}
-  <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-    <p>Du plus récent au plus ancien, {{ page.messages|length }} message(s) sur cette page.</p>
-    <a class="underline" href="{% url 'journal-export' %}?{{ export }}">Exporter en CSV</a>
+  <div class="entete-liste">
+    <p>{% if au_dela %}Plus de {{ plafond|intcomma }} messages sur la période : la suite se lit dans l'export.{% else %}Du plus récent au plus ancien, {{ page.messages|length }} message(s) sur cette page.{% endif %}</p>
+    <div class="outils">
+      {# La taille de page appartient au formulaire des filtres : elle suit chaque recherche. #}
+      <label class="champ par-page">Lignes par page
+        <select name="taille" form="filtres-journal" x-data @change="$el.form.requestSubmit()">
+          {% include "espace/_tailles.html" %}
+        </select>
+      </label>
+      <a class="bouton second" href="{% url 'journal-export' %}?{{ export }}">Exporter en CSV</a>
+    </div>
   </div>
-  <div class="overflow-x-auto rounded border border-slate-200 bg-white">
-    <table class="w-full text-left text-sm">
-      <thead class="bg-slate-50 text-slate-600">
-        <tr><th class="px-3 py-2">Reçu le</th><th class="px-3 py-2">Numéro</th><th class="px-3 py-2">Réseau</th><th class="px-3 py-2">Expéditeur</th><th class="px-3 py-2">État</th><th class="px-3 py-2">Coût</th></tr>
-      </thead>
-      <tbody>
-        {% for message in page.messages %}
-          <tr class="border-t border-slate-200">
-            <td class="px-3 py-2"><a class="underline" href="{% url 'journal-message' message.id %}?recu={{ message.date_reception.isoformat|urlencode }}">{{ message.date_reception|date:"d/m/Y H:i:s" }}</a></td>
-            <td class="px-3 py-2">{{ message.numero_normalise }}</td>
-            <td class="px-3 py-2">{{ message.operateur }}</td>
-            <td class="px-3 py-2">{{ message.expediteur_libelle }}</td>
-            <td class="px-3 py-2">{{ message.get_etat_display }}{% if message.motif_echec %}<span class="block text-xs text-slate-500">{{ message.motif_echec }}</span>{% endif %}</td>
-            <td class="px-3 py-2">{{ message.cout_total }} FCFA</td>
-          </tr>
-        {% empty %}
-          <tr class="border-t border-slate-200"><td class="px-3 py-4 text-slate-600" colspan="6">Aucun message ne répond à ces critères sur la période.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <nav class="mt-3 flex gap-4 text-sm" aria-label="Pages">
-    {% if not premiere %}<a class="underline" href="{% url 'journal' %}?{{ debut_recherche }}">Revenir au début</a>{% endif %}
-    {% if suivante %}<a class="underline" href="{% url 'journal' %}?{{ suivante }}">Page suivante</a>{% endif %}
-  </nav>
+  <table class="tableau">
+    <thead><tr><th>Reçu le</th><th>Numéro</th><th>Réseau</th><th>Expéditeur</th><th>État</th><th class="nombre">Coût</th></tr></thead>
+    <tbody>
+      {% for message in page.messages %}
+        <tr><td><a href="{% url 'journal-message' message.id %}?recu={{ message.date_reception.isoformat|urlencode }}">{{ message.date_reception|date:"d/m/Y H:i:s" }}</a></td><td class="mono" data-libelle="Numéro">{{ message.numero_normalise }}</td><td data-libelle="Réseau">{{ message.operateur|title }}</td><td data-libelle="Expéditeur">{{ message.expediteur_libelle }}</td><td data-libelle="État">{{ message.get_etat_display }}{% if message.motif_echec %}<span class="sous">{{ message.motif_lisible }}</span>{% endif %}</td><td class="nombre" data-libelle="Coût">{{ message.cout_total|intcomma }} FCFA</td></tr>
+      {% empty %}
+        <tr><td colspan="6" class="ligne-vide">Aucun message ne répond à ces critères sur la période.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if suivante or not premiere %}
+    <nav class="pages" aria-label="Pages">
+      {% if not premiere %}<a class="lien-action" href="{% url 'journal' %}?{{ debut_recherche }}">Revenir au début</a>{% endif %}
+      {% if suivante %}<a class="lien-action" href="{% url 'journal' %}?{{ suivante }}">Page suivante</a>{% endif %}
+    </nav>
+  {% endif %}
 {% endif %}
 {% endblock %}

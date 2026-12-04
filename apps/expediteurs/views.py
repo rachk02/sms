@@ -25,7 +25,11 @@ def liste(request):
     ):
         par_operateur = {reseau.operateur: reseau for reseau in expediteur.reseaux.all()}
         expediteurs.append(
-            {"expediteur": expediteur, "reseaux": [par_operateur.get(o) for o in OPERATEURS]}
+            # Chaque case garde son réseau : le libellé d'une case en lecture sur mobile.
+            {
+                "expediteur": expediteur,
+                "reseaux": [(o, par_operateur.get(o)) for o in OPERATEURS],
+            }
         )
     contexte = {
         "expediteurs": expediteurs,

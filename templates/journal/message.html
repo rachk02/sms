@@ -1,41 +1,44 @@
-{% extends "base.html" %}
+{% extends "espace/base.html" %}
+{% load humanize %}
+{% block titre %}Message vers {{ m.numero_normalise }}{% endblock %}
+{% block actif_journal %} aria-current="page"{% endblock %}
 {% block contenu %}
-<p class="mb-2 text-sm"><a class="underline" href="{% url 'journal' %}">Journal des messages</a></p>
-<h1 class="mb-1 text-2xl font-semibold">Message vers {{ m.numero_normalise }}</h1>
-<p class="mb-4 text-sm text-slate-600">Reçu le {{ m.date_reception|date:"d/m/Y à H:i:s" }}, {{ m.get_etat_display|lower }}.</p>
-
-<div class="mb-4 rounded border border-slate-300 bg-slate-50 p-4 text-sm" role="status">
-  <p class="font-semibold">Où en est ce message</p>
-  <p class="mt-1">{{ fiche.diagnostic }}</p>
+<p class="surtitre"><a href="{% url 'journal' %}">Journal des messages</a></p>
+<div class="titre-ligne serre">
+  <div>
+    <h1>Message vers {{ m.numero_normalise }}</h1>
+    <p class="chapeau">Reçu le {{ m.date_reception|date:"d/m/Y à H:i:s" }}, {{ m.get_etat_display|lower }}.</p>
+  </div>
 </div>
-
-<dl class="mb-4 grid grid-cols-1 gap-3 rounded border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-  <div><dt class="text-slate-500">Réseau atteint</dt><dd>{{ m.operateur|default:"non déterminé" }}</dd></div>
-  <div><dt class="text-slate-500">Liaison empruntée</dt><dd>{{ fiche.liaison|default:"aucune, le message n'est pas parti" }}</dd></div>
-  <div><dt class="text-slate-500">Expéditeur</dt><dd>{{ m.expediteur_libelle }}</dd></div>
-  <div><dt class="text-slate-500">Coût</dt><dd>{{ m.cout_total }} FCFA ({{ m.segments }} segment{{ m.segments|pluralize }}, {{ m.get_encodage_display }})</dd></div>
-  <div><dt class="text-slate-500">Motif d'échec</dt><dd>{{ m.motif_echec|default:"aucun" }}</dd></div>
-  <div><dt class="text-slate-500">Référence chez l'opérateur</dt><dd>{{ m.reference_smsc|default:"aucune" }}</dd></div>
-  {% if m.date_soumission %}<div><dt class="text-slate-500">Soumis au réseau</dt><dd>{{ m.date_soumission|date:"d/m/Y à H:i:s" }}</dd></div>{% endif %}
-  {% if m.date_accuse %}<div><dt class="text-slate-500">Accusé reçu</dt><dd>{{ m.date_accuse|date:"d/m/Y à H:i:s" }}</dd></div>{% endif %}
-  {% if fiche.latence_s is not None %}<div><dt class="text-slate-500">Délai de livraison</dt><dd>{{ fiche.latence_s|floatformat:1 }} s</dd></div>{% endif %}
-  {% if m.campagne_id %}<div><dt class="text-slate-500">Campagne</dt><dd><a class="underline" href="{% url 'campagne' m.campagne_id %}">voir la campagne</a></dd></div>{% endif %}
-</dl>
-
-<p class="mb-4 text-sm"><a class="underline" href="{% url 'support-nouveau' %}?message={{ m.id }}&amp;recu={{ m.date_reception.isoformat|urlencode }}">Signaler un problème sur ce message</a> : la demande emporte tout ce qui précède, sans rien saisir.</p>
-
-<h2 class="mb-2 text-lg font-semibold">Texte</h2>
-<p class="mb-4 whitespace-pre-wrap rounded border border-slate-200 bg-white p-4 text-sm">{{ m.texte }}</p>
-
-<h2 class="mb-2 text-lg font-semibold">Historique</h2>
-<ol class="rounded border border-slate-200 bg-white text-sm">
-  {% for etape in fiche.etapes %}
-    <li class="border-t border-slate-200 px-4 py-2 first:border-t-0">
-      <span class="font-semibold">{{ etape.libelle }}</span>, le {{ etape.horodatage|date:"d/m/Y à H:i:s" }} ({{ etape.source|lower }})
-      {% for libelle, valeur in etape.details %}<span class="block text-xs text-slate-600">{{ libelle }} : {{ valeur }}</span>{% endfor %}
-    </li>
-  {% empty %}
-    <li class="px-4 py-2 text-slate-600">Aucun événement enregistré.</li>
-  {% endfor %}
-</ol>
+<div class="avis" role="status">
+  <p class="avis-titre">Où en est ce message</p>
+  <p class="diagnostic">{{ fiche.diagnostic }}</p>
+</div>
+<div class="carte">
+  <dl class="grille g3 details">
+    <div><dt>Réseau atteint</dt><dd>{% if m.operateur %}{{ m.operateur|title }}{% else %}non déterminé{% endif %}</dd></div>
+    <div><dt>Liaison empruntée</dt><dd>{{ fiche.liaison|default:"aucune, le message n'est pas parti" }}</dd></div>
+    <div><dt>Expéditeur</dt><dd>{{ m.expediteur_libelle }}</dd></div>
+    <div><dt>Coût</dt><dd>{{ m.cout_total|intcomma }} FCFA ({{ m.segments }} segment{{ m.segments|pluralize }}, {{ m.get_encodage_display }})</dd></div>
+    <div><dt>Motif d'échec</dt><dd>{{ fiche.motif|default:"aucun" }}</dd></div>
+    <div><dt>Référence chez l'opérateur</dt><dd>{{ m.reference_smsc|default:"aucune" }}</dd></div>
+    {% if m.date_soumission %}<div><dt>Soumis au réseau</dt><dd>{{ m.date_soumission|date:"d/m/Y à H:i:s" }}</dd></div>{% endif %}
+    {% if m.date_accuse %}<div><dt>Accusé reçu</dt><dd>{{ m.date_accuse|date:"d/m/Y à H:i:s" }}</dd></div>{% endif %}
+    {% if fiche.latence_s is not None %}<div><dt>Délai de livraison</dt><dd>{{ fiche.latence_s|floatformat:1 }} s</dd></div>{% endif %}
+    {% if m.campagne_id %}<div><dt>Campagne</dt><dd><a href="{% url 'campagne' m.campagne_id %}">voir la campagne</a></dd></div>{% endif %}
+  </dl>
+</div>
+<p class="signaler"><a href="{% url 'support-nouveau' %}?message={{ m.id }}&amp;recu={{ m.date_reception.isoformat|urlencode }}">Signaler un problème sur ce message</a> : la demande emporte tout ce qui précède, sans rien saisir.</p>
+<div class="grille g2">
+  <div class="carte"><h2>Texte</h2><p class="message-sms">{{ m.texte }}</p></div>
+  <div class="carte"><h2>Historique</h2>
+    <ol class="historique">
+      {% for etape in fiche.etapes %}
+        <li><strong>{{ etape.libelle }}</strong>, le {{ etape.horodatage|date:"d/m/Y à H:i:s" }} ({{ etape.source|lower }}){% for libelle, valeur in etape.details %}<span class="sous">{{ libelle }} : {{ valeur }}</span>{% endfor %}</li>
+      {% empty %}
+        <li>Aucun événement enregistré.</li>
+      {% endfor %}
+    </ol>
+  </div>
+</div>
 {% endblock %}

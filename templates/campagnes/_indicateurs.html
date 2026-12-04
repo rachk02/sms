@@ -28,7 +28,7 @@
         <thead><tr><th>Réseau</th><th class="nombre">Émis</th><th class="nombre">Part</th></tr></thead>
         <tbody>
           {% for reseau in tableau.reseaux %}
-            <tr><td>{{ reseau.operateur }}</td><td class="nombre" data-libelle="Émis">{{ reseau.emis|intcomma }}</td><td class="nombre" data-libelle="Part">{{ reseau.part }} %</td></tr>
+            <tr><td>{{ reseau.operateur|title }}</td><td class="nombre" data-libelle="Émis">{{ reseau.emis|intcomma }}</td><td class="nombre" data-libelle="Part">{{ reseau.part }} %</td></tr>
           {% empty %}
             <tr><td colspan="3">Aucun message émis sur la période.</td></tr>
           {% endfor %}

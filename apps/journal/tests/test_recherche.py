@@ -195,3 +195,41 @@ def test_l_ecran_affiche_une_page_et_le_lien_suivant(client, membre):
     page_deux = client.get("/journal?" + suivante.replace("&amp;", "&")).content.decode()
     assert page_deux.count("+22670") == 10 and "Page suivante" not in page_deux
     assert "Revenir au début" in page_deux
+
+
+def test_la_taille_de_page_choisie_suit_la_page_suivante(client, membre):
+    _inserer(membre.client, 12)
+    client.force_login(membre)
+    page = client.get("/journal", {"taille": "10"}).content.decode()
+    assert page.count("+22670") == 10 and '<option value="10" selected>' in page
+    suivante = re.search(r'href="/journal\?([^"]+apres=[^"]+)"', page).group(1)
+    assert "taille=10" in suivante
+    page_deux = client.get("/journal?" + suivante.replace("&amp;", "&")).content.decode()
+    assert page_deux.count("+22670") == 2
+
+
+def test_tous_s_arrete_au_plafond_et_renvoie_a_l_export(client, membre, monkeypatch):
+    from apps.core import pagination
+
+    monkeypatch.setattr(pagination, "PLAFOND", 5)
+    _inserer(membre.client, 7)
+    client.force_login(membre)
+    page = client.get("/journal", {"taille": "tous"}).content.decode()
+    assert page.count("+22670") == 5
+    assert "Plus de 5 messages sur la période" in page and "Page suivante" not in page
+
+
+def test_un_motif_de_la_plateforme_s_affiche_en_clair(client, membre):
+    _inserer(membre.client, 1, etat=Etat.REJETE)
+    with connection.cursor() as curseur:
+        curseur.execute("UPDATE journal_message SET motif_echec = 'LISTE_NOIRE'")
+    client.force_login(membre)
+    page = client.get("/journal").content.decode()
+    assert '<span class="sous">Liste noire</span>' in page and "LISTE_NOIRE" not in page
+    assert ">Orange</td>" in page
+
+
+def test_des_dates_a_l_envers_marquent_les_deux_champs(client, membre):
+    client.force_login(membre)
+    page = client.get("/journal", {"debut": "2026-12-03", "fin": "2026-11-27"}).content.decode()
+    assert page.count('aria-invalid="true"') == 2 and 'id="erreur-journal"' in page

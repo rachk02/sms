@@ -30,6 +30,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.comptes.models import Client
+from apps.telecom.noms import nom_reseau
 
 from .models import Grille, PalierGrille, VersionGrille
 
@@ -39,7 +40,7 @@ Nature = Grille.Nature
 class AucunTarif(ValueError):
     def __init__(self, operateur: str, pays: str):
         self.operateur, self.pays = operateur, pays
-        super().__init__(f"Aucun tarif en vigueur pour le réseau {operateur} ({pays}).")
+        super().__init__(f"Aucun tarif en vigueur pour le réseau {nom_reseau(operateur)} ({pays}).")
 
 
 @dataclass(frozen=True)

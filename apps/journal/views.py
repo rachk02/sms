@@ -13,6 +13,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.http import urlencode
 
 from apps.comptes.permissions import permission_requise
+from apps.core import pagination
 from apps.core.cloisonnement import poser_client
 from apps.core.etats import Etat
 
@@ -49,19 +50,32 @@ def rechercher(request):
     # Chaque champ présent, vide au besoin : un argument de filtre absent fait
     # échouer le gabarit au lieu de valoir une chaîne vide.
     saisie = {cle: request.GET.get(cle, "") for cle in CHAMPS_DE_RECHERCHE}
-    contexte = {"etats": Etat.choices, "saisie": saisie}
+    taille = pagination.taille_page(request.GET.get("taille"), selectors.TAILLE_PAGE)
+    contexte = {
+        "etats": Etat.choices,
+        "saisie": saisie,
+        "taille": taille,
+        "tailles": pagination.CHOIX,
+    }
     try:
         filtres = selectors.lire_filtres(request.GET)
     except selectors.RechercheRefusee as refus:
-        return render(request, "journal/recherche.html", contexte | {"erreur": str(refus)})
+        fautif = {"erreur": str(refus), "champ_fautif": refus.champ}
+        return render(request, "journal/recherche.html", contexte | fautif)
     contexte |= {"filtres": filtres, "export": urlencode(filtres.parametres())}
     if filtres.au_dela_du_seuil:
         return render(request, "journal/recherche.html", contexte | {"seuil": True})
     try:
-        page = selectors.rechercher(request.user.client_id, filtres, request.GET.get("apres"))
+        page = selectors.rechercher(
+            request.user.client_id, filtres, request.GET.get("apres"), taille.lignes
+        )
     except selectors.RechercheRefusee as refus:
         return render(request, "journal/recherche.html", contexte | {"erreur": str(refus)})
-    suivante = urlencode(filtres.parametres() | {"apres": page.suivant}) if page.suivant else None
+    parametres = filtres.parametres() | {"taille": taille.code}
+    # « Tous » s'arrête au plafond d'affichage : au-delà, c'est l'export.
+    suivante = None
+    if page.suivant and not taille.tous:
+        suivante = urlencode(parametres | {"apres": page.suivant})
     return render(
         request,
         "journal/recherche.html",
@@ -69,8 +83,10 @@ def rechercher(request):
         | {
             "page": page,
             "suivante": suivante,
+            "au_dela": bool(page.suivant) and taille.tous,
+            "plafond": pagination.PLAFOND,
             "premiere": not request.GET.get("apres"),
-            "debut_recherche": urlencode(filtres.parametres()),
+            "debut_recherche": urlencode(parametres),
         },
     )
 
