@@ -13,6 +13,7 @@
 - 2026-12-03 12:02:53 : Les écrans migrés reçoivent leur propre gabarit de base, pour ne pas restyler les écrans encore en Tailwind.
 - 2026-12-03 12:02:53 : Une seule suite pytest à la fois sur le poste (jeton par fichier .verrou-pytest à la racine, hors git) ; un seul Chrome à la fois ; zones de fichiers disjointes entre les sessions.
 - 2026-12-03 12:20:51 : Le lien vers la documentation dans l'enveloppe d'erreur de l'API (docUrl) est reporté jusqu'à une page Erreurs avec une ancre par code ; nom envisagé : documentation.
+- 2026-12-04 12:08:02 : Pagination au choix (10, 20, 50, 100, tous) et exports sur certaines listes ; en-tête figé au défilement identique partout, comme l'accueil du site.
 
 ## Travaux
 
@@ -25,6 +26,7 @@
 - 2026-12-04 10:13:36 : commit de la ligne précédente : b22d2b2.
 - 2026-12-04 10:25:59 : Logo des pages d'accès en lien vers la page d'accueil du site public (SITE_PUBLIC_URL, « / » par défaut).
 - 2026-12-04 11:08:34 : Panneau vivant « Vos contacts » retenu par l'utilisateur à la place des cartes, logo agrandi ; icônes de Sira complètes et icône d'onglet tournante. 447 tests verts.
+- 2026-12-04 12:08:02 : Cartes sans aplat à filet fin ; en-tête figé au défilement repris de l'accueil du site, espace client et documentation.
 
 ## Reste à faire et risques
 
@@ -39,5 +41,6 @@
 - Vidéos des cartes à remplacer par leur version en code, réactive à la souris (demande du 2026-12-04).
 - 2026-12-04 10:13:36 : fait pour les pages d'accès. Le site public de Sira, hors du dépôt, pourra reprendre le même module.
 - 2026-12-04 11:08:34 : les cartes ont cédé la place au panneau vivant (une action en plein panneau), retenu par l'utilisateur.
+- 2026-12-04 12:08:02 : pages à paginer et à exporter à fixer avec l'utilisateur lot par lot ; « tous » à concilier avec la pagination par curseur et la borne de période du journal.
 
 ## Bilan

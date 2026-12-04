@@ -29,8 +29,8 @@
 
 /* Barre de navigation. */
 .barre {
-  position: sticky; top: 16px; align-self: start;
-  max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain;
+  position: sticky; top: calc(var(--entete-visible, 64px) + 16px); align-self: start;
+  max-height: calc(100vh - var(--entete-visible, 64px) - 32px); overflow-y: auto; overscroll-behavior: contain;
   padding-right: 4px; font-size: 15px;
 }
 .recherche {
@@ -167,7 +167,7 @@ h2:hover .ancre, h3:hover .ancre, .ancre:focus-visible { opacity: 1; }
 .operation.trois .exemple { grid-area: exemple; }
 .operation .texte { min-width: 0; }
 .operation .texte h2:first-child, .etape h2 { margin-top: 0; }
-.exemple { display: flex; flex-direction: column; gap: 12px; min-width: 0; position: sticky; top: 16px; align-self: start; }
+.exemple { display: flex; flex-direction: column; gap: 12px; min-width: 0; position: sticky; top: calc(var(--entete-visible, 64px) + 16px); align-self: start; }
 .etape { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px; }
 .etape .num {
   display: grid; place-items: center; width: 28px; height: 28px; margin-top: 2px;
@@ -231,7 +231,7 @@ h2:hover .ancre, h3:hover .ancre, .ancre:focus-visible { opacity: 1; }
 .voisin.suivant { text-align: right; }
 
 /* Sommaire de droite, qui suit la lecture. */
-.toc { position: sticky; top: 16px; align-self: start; padding-top: 24px; font-size: 14px; }
+.toc { position: sticky; top: calc(var(--entete-visible, 64px) + 16px); align-self: start; padding-top: 24px; font-size: 14px; }
 .toc p { margin: 0 0 8px; font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--sable-mouille-fonce); }
 .toc ul { list-style: none; margin: 0; padding: 0; }
 .toc a { display: block; padding: 5px 10px; border-radius: var(--rayon-doc); color: var(--ecorce); text-decoration: none; line-height: 1.35; }

@@ -22,6 +22,7 @@
   --rayon-carte: 12px;
   --rayon-bouton: 4px;
   --rayon-champ: 4px;
+  --courbe: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 * { box-sizing: border-box; }
@@ -38,11 +39,33 @@ body {
 a { color: inherit; }
 .mono { font-family: "Geist Mono", ui-monospace, monospace; }
 
-/* En-tête, repris du site. */
+/* En-tête, repris du site, et son comportement au défilement (static/js/entete.js) : la barre reste
+   en haut, ne laisse voir que son bas (--entete-escamote est la part masquée), se resserre, arrondit
+   ses coins du bas et prend un filet et une ombre ; ses boutons passent de 56 à 44 px et leur
+   surtitre s'efface. Mêmes valeurs et même courbe que l'accueil du site (0,45 s). */
 .entete {
-  display: flex; align-items: center; gap: 34px;
-  padding: 28px 28px 24px;
+  --entete-escamote: 48px;
+  position: sticky; top: calc(-1 * var(--entete-escamote)); z-index: 50;
+  display: flex; align-items: flex-end; align-content: flex-end; gap: 34px;
+  width: 100%; margin: 0 auto; padding: 28px;
+  background: rgba(239, 235, 229, .82);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;
+  transition: width .45s var(--courbe), border-radius .45s var(--courbe), box-shadow .45s var(--courbe), padding .45s var(--courbe);
 }
+.entete.condense {
+  width: calc(100% - 56px); padding-bottom: 10px;
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 0 0 1px var(--sable-sec), 0 8px 24px rgba(0, 0, 0, .06);
+}
+.entete .logo, .entete nav { display: flex; align-items: center; min-height: 56px; transition: min-height .45s var(--courbe); }
+.entete .droite { min-height: 56px; }
+.entete.condense .logo, .entete.condense nav, .entete.condense .droite, .entete.condense .double { min-height: 44px; }
+.entete .double { transition: background-color .2s ease, min-height .45s var(--courbe); }
+.entete .double small { max-height: 16px; transition: opacity .45s var(--courbe), max-height .45s var(--courbe); }
+.entete.condense .double small { opacity: 0; max-height: 0; }
+.entete.sans-transition, .entete.sans-transition * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .entete, .entete * { transition: none !important; } }
 .entete .logo svg { width: 36px; height: 36px; display: block; }
 .entete nav { display: flex; gap: 34px; flex-wrap: wrap; }
 .entete nav a { white-space: nowrap; text-decoration: none; font-size: 16px; font-weight: 500; color: var(--ecorce); }
@@ -213,14 +236,17 @@ dialog strong { color: var(--foret); }
 
 @media (max-width: 1023px) {
   .entete { flex-wrap: wrap; gap: 18px 24px; }
-  .entete nav { order: 3; width: 100%; gap: 20px; overflow-x: auto; flex-wrap: nowrap; }
+  .entete nav { order: 3; width: 100%; gap: 20px; overflow-x: auto; flex-wrap: nowrap; min-height: 0; }
+  .entete.condense nav { min-height: 0; }
   .entete .droite { gap: 12px; }
   .entete .droite > a.texte { display: none; }
   .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g3, .g2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 767px) {
-  .entete { padding: 16px 15px; }
+  .entete { --entete-escamote: 28px; padding: 16px 15px; }
+  .entete.condense { width: calc(100% - 48px); padding-bottom: 8px; }
+  .entete .logo, .entete .droite { min-height: 48px; }
   .double { min-height: 48px; padding: 6px 12px; }
   .double span { font-size: 14px; }
   .double.solde { display: none; }
