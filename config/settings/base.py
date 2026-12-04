@@ -78,6 +78,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.core.contexte.site_public",
             ],
         },
     },
@@ -162,6 +163,9 @@ PAGE_ETAT = {
     "secret": env("PAGE_ETAT_SECRET", ""),
     "seau": env("PAGE_ETAT_SEAU", "page-etat"),
 }
+# Page d'accueil du site public de Sira, visée par le logo des pages d'accès. Tant que le
+# site n'a pas d'adresse, « / » mène à l'espace client (ou à la connexion).
+SITE_PUBLIC_URL = env("SITE_PUBLIC_URL", "") or "/"
 # Quotas de l'API publique par clé (T-107) : seau à jetons dans Redis, limite
 # en rafale par seconde et limite soutenue par minute. Valeurs provisoires.
 API_QUOTAS = {

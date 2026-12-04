@@ -181,3 +181,11 @@ def test_redis_indisponible_la_connexion_reste_fermee(utilisateur, monkeypatch):
     )
     assert reponse.status_code == 500
     assert "_auth_user_id" not in navigateur.session
+
+
+def test_le_logo_de_la_page_de_connexion_mene_a_la_page_d_accueil(client, settings):
+    page = client.get("/connexion").content.decode()
+    assert '<a class="tuile" href="/" aria-label="Sira, page d\'accueil">' in page
+    settings.SITE_PUBLIC_URL = "https://site.exemple.bf/"
+    page = client.get("/connexion").content.decode()
+    assert '<a class="tuile" href="https://site.exemple.bf/"' in page

@@ -22,6 +22,8 @@
 - 2026-12-04 09:46:15 : Écrans du compte liés à l'API (clés, webhooks, livraisons, numéros de test) sur le socle. Commits 2fcf35a, 95f78ac, 05b0a38.
 - 2026-12-04 09:46:15 : Documentation de l'API en vingt-sept pages, sitemap.xml et robots.txt (travail de sira-visuels, vérifié et commité). Commit d3d41cd.
 - 2026-12-04 10:13:36 : Cartes vivantes en code (canvas, réaction au pointeur) à la place de la vidéo des pages d'accès ; 395 tests verts. Commit à suivre.
+- 2026-12-04 10:13:36 : commit de la ligne précédente : b22d2b2.
+- 2026-12-04 10:25:59 : Logo des pages d'accès en lien vers la page d'accueil du site public (SITE_PUBLIC_URL, « / » par défaut).
 
 ## Reste à faire et risques
 

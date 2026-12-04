@@ -14,7 +14,7 @@
   {# Pages d'accès anonymes (connexion, mot de passe, liens signés), reprises des maquettes validées. #}
   <main class="acces">
     <div class="visuel">
-      <span class="tuile" role="img" aria-label="Sira">{% include "espace/_symbole.html" %}</span>
+      <a class="tuile" href="{{ site_public_url }}" aria-label="Sira, page d'accueil">{% include "espace/_symbole.html" %}</a>
       <div class="cartes-vivantes" data-cartes-vivantes aria-hidden="true">
         <div class="carte-vivante">
           <canvas></canvas>
