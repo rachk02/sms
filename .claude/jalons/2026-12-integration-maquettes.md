@@ -60,5 +60,6 @@
 - 2026-12-04 15:31:27 : fait, fiche d'un message, mappage et liens « Afficher la suite » relus sous Chrome sur une démo peuplée.
 - 2026-12-04 15:33:30 : fait, index de pagination de la liste noire (migration contacts 0008).
 - 2026-12-04 15:35:27 : fait pour JavaScript, exemple de pagination exécuté sous node ; PHP reste non exécuté, faute d'interpréteur.
+- 2026-12-04 15:43:18 : fait, solde disponible dans l'en-tête, en lecture seule du cache, pour les rôles qui consultent les crédits.
 
 ## Bilan

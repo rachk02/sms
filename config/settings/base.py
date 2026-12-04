@@ -81,6 +81,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.contexte.site_public",
+                "apps.credits.contexte.solde_entete",
             ],
         },
     },

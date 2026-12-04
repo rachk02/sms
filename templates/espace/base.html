@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static humanize droits %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -29,7 +29,7 @@
     <div class="droite">
       <a class="texte" href="{% url 'support' %}">Support</a>
       <a class="texte" href="{% url 'accueil' %}"{% block actif_compte %}{% endblock %}>Mon compte</a>
-      <a class="double solde" href="{% url 'recharger' %}"><small>Crédits</small><span>Recharger</span></a>
+      {% if user|peut:"credits.consulter" %}{% with disponible=solde_entete %}<a class="double solde" href="{% url 'recharger' %}" aria-label="Crédits disponibles : {{ disponible|intcomma }} FCFA, recharger"><small>Crédits</small><span>{{ disponible|intcomma }} FCFA</span></a>{% endwith %}{% else %}<a class="double solde" href="{% url 'recharger' %}"><small>Crédits</small><span>Recharger</span></a>{% endif %}
       <a class="double pavot" href="{% url 'campagne-nouvelle' %}"><small>Campagne</small><span>Nouvelle campagne</span></a>
     </div>
   </header>
