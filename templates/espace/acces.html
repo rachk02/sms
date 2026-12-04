@@ -7,13 +7,40 @@
   <title>{% block titre %}Connexion{% endblock %} | Sira</title>
   <link rel="icon" href="{% static 'img/sira-symbole.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/acces.css' %}">
+  <link rel="stylesheet" href="{% static 'css/cartes-vivantes.css' %}">
+  <script src="{% static 'js/cartes-vivantes.js' %}" defer></script>
 </head>
 <body>
   {# Pages d'accès anonymes (connexion, mot de passe, liens signés), reprises des maquettes validées. #}
   <main class="acces">
     <div class="visuel">
       <span class="tuile" role="img" aria-label="Sira">{% include "espace/_symbole.html" %}</span>
-      <video src="{% static 'medias/acces-cartes.mp4' %}" poster="{% static 'medias/acces-cartes-affiche.webp' %}" autoplay muted loop playsinline aria-hidden="true"></video>
+      <div class="cartes-vivantes" data-cartes-vivantes aria-hidden="true">
+        <div class="carte-vivante">
+          <canvas></canvas>
+          <div class="carte-texte"><p class="carte-titre">Vos<br>contacts</p><p class="carte-sous-titre">Importés en un instant</p></div>
+          <span class="carte-numero">001</span>
+          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
+        </div>
+        <div class="carte-vivante">
+          <canvas></canvas>
+          <div class="carte-texte"><p class="carte-titre">Votre<br>message</p><p class="carte-sous-titre">Écrit une fois, personnalisé pour chacun</p></div>
+          <span class="carte-numero">002</span>
+          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
+        </div>
+        <div class="carte-vivante">
+          <canvas></canvas>
+          <div class="carte-texte"><p class="carte-titre">Votre nom,<br>votre heure</p><p class="carte-sous-titre">Envoyé sous votre nom, au moment choisi</p></div>
+          <span class="carte-numero">003</span>
+          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
+        </div>
+        <div class="carte-vivante">
+          <canvas></canvas>
+          <div class="carte-texte"><p class="carte-titre">Chaque livraison<br>suivie</p><p class="carte-sous-titre">Message par message</p></div>
+          <span class="carte-numero">004</span>
+          <span class="carte-symbole">{% include "espace/_symbole.html" %}</span>
+        </div>
+      </div>
     </div>
     <div class="formulaire">
       <div>

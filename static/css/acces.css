@@ -35,7 +35,7 @@ body {
   min-height: 100vh;
 }
 
-/* Panneau visuel : la vidéo aux cartes, avec le symbole sur une tuile blanche. */
+/* Panneau visuel : les cartes vivantes (cartes-vivantes.css), avec le symbole sur une tuile blanche. */
 .visuel {
   position: relative;
   margin: 13px 0 13px 11px;
@@ -43,11 +43,7 @@ body {
   overflow: hidden;
   background: var(--foret);
   min-height: 560px;
-}
-.visuel video {
-  position: absolute; inset: 0;
-  width: 100%; height: 100%;
-  object-fit: cover;
+  container-type: size;
 }
 .tuile {
   position: absolute; top: 13px; left: 13px;

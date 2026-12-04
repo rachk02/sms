@@ -21,6 +21,7 @@
 - 2026-12-03 12:37:48 : Pages d'accès (connexion, mot de passe oublié, nouveau mot de passe, invitation, pages de lien) sur espace/acces.html ; 314 tests des comptes verts. Commit 4af9411.
 - 2026-12-04 09:46:15 : Écrans du compte liés à l'API (clés, webhooks, livraisons, numéros de test) sur le socle. Commits 2fcf35a, 95f78ac, 05b0a38.
 - 2026-12-04 09:46:15 : Documentation de l'API en vingt-sept pages, sitemap.xml et robots.txt (travail de sira-visuels, vérifié et commité). Commit d3d41cd.
+- 2026-12-04 10:13:36 : Cartes vivantes en code (canvas, réaction au pointeur) à la place de la vidéo des pages d'accès ; 395 tests verts. Commit à suivre.
 
 ## Reste à faire et risques
 
@@ -33,5 +34,6 @@
 - Pages d'accès : le pied (Conditions, Confidentialité) et « Adresse oubliée ? Contactez-nous » des maquettes attendent des pages réelles.
 - 2026-12-04 09:46:15 : fait, contrôle visuel des campagnes migrées (1440 et 390 px) ; fait, rendu des 27 pages de documentation ; lot 5 (compte) des maquettes livré. Restent à valider par l'utilisateur les maquettes des lots 1 à 5 et leurs écarts, puis leur intégration.
 - Vidéos des cartes à remplacer par leur version en code, réactive à la souris (demande du 2026-12-04).
+- 2026-12-04 10:13:36 : fait pour les pages d'accès. Le site public de Sira, hors du dépôt, pourra reprendre le même module.
 
 ## Bilan
