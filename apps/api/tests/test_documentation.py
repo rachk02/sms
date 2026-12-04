@@ -798,7 +798,7 @@ def test_chaque_page_rendue_tient_la_liste_du_referencement(client):
         assert lecteur.canonique == f"http://testserver{adresse}", adresse
         assert not any("noindex" in (m.get("content") or "") for m in lecteur.metas), adresse
         assert not {"em", "i"} & lecteur.balises, adresse
-        assert "—" not in contenu and "italic" not in contenu, adresse
+        assert "\N{EM DASH}" not in contenu and "italic" not in contenu, adresse
         for lien in lecteur.liens:
             cible, _, ancre = lien.partition("#")
             if not cible:
